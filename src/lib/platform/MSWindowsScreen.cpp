@@ -210,8 +210,12 @@ MSWindowsScreen::enable()
     m_events->add_handler(EventType::TIMER, m_fixTimer,
                           [this](const auto& e){ handle_fixes(); });
 
-    // install our clipboard snooper
-    m_nextClipboardWindow = SetClipboardViewer(m_window);
+    // listen for clipboard changes.  AddClipboardFormatListener replaces the
+    // old clipboard viewer chain, where a single misbehaving program in the
+    // chain could stop change notifications from ever reaching us.
+    if (!AddClipboardFormatListener(m_window)) {
+        LOG_WARN("failed to add clipboard listener: %d", GetLastError());
+    }
 
     // track the active desk and (re)install the hooks
     m_desks->enable();
@@ -253,9 +257,8 @@ MSWindowsScreen::disable()
     // tell key state
     m_keyState->disable();
 
-    // stop snooping the clipboard
-    ChangeClipboardChain(m_window, m_nextClipboardWindow);
-    m_nextClipboardWindow = nullptr;
+    // stop listening for clipboard changes
+    RemoveClipboardFormatListener(m_window);
 
     // uninstall fix timer
     if (m_fixTimer != nullptr) {
@@ -1009,24 +1012,8 @@ MSWindowsScreen::onEvent(HWND, UINT msg,
                 WPARAM wParam, LPARAM lParam, LRESULT* result)
 {
     switch (msg) {
-    case WM_DRAWCLIPBOARD:
-        // first pass on the message
-        if (m_nextClipboardWindow != nullptr) {
-            SendMessage(m_nextClipboardWindow, msg, wParam, lParam);
-        }
-
-        // now handle the message
+    case WM_CLIPBOARDUPDATE:
         return onClipboardChange();
-
-    case WM_CHANGECBCHAIN:
-        if (m_nextClipboardWindow == (HWND)wParam) {
-            m_nextClipboardWindow = (HWND)lParam;
-            LOG_DEBUG("clipboard chain: new next: 0x%08x", m_nextClipboardWindow);
-        }
-        else if (m_nextClipboardWindow != nullptr) {
-            SendMessage(m_nextClipboardWindow, msg, wParam, lParam);
-        }
-        return true;
 
     case WM_DISPLAYCHANGE:
         return onDisplayChange();
