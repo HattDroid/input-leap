@@ -185,6 +185,7 @@ public slots:
         AppConnectionState connection_state_ = AppConnectionState::DISCONNECTED;
         ServerConfig m_ServerConfig;
         QTemporaryFile* m_pTempConfigFile;
+        QString m_ServerConfigFilename;     // passed to the last server started
         QSystemTrayIcon* m_pTrayIcon;
         QMenu* m_pTrayIconMenu;
         bool m_AlreadyHidden;

@@ -669,7 +669,12 @@ void MainWindow::start_cmd_app()
 
     appendLogDebug(QString("command: %1 %2").arg(app, args.join(" ")));
 
-    appendLogInfo("config file: " + configFilename());
+    // the file passed to the server: asking configFilename() again wrote
+    // another temporary file, so the one logged was not the one used, and
+    // the first one was leaked
+    if (app_role() == AppRole::Server) {
+        appendLogInfo("config file: " + m_ServerConfigFilename);
+    }
     appendLogInfo("log level: " + appConfig().logLevelText());
 
     if (appConfig().logToFile())
@@ -763,6 +768,12 @@ QString MainWindow::configFilename()
     {
         // TODO: no need to use a temporary file, since we need it to
         // be permanent (since it'll be used for Windows services, etc).
+#if !defined(Q_OS_WIN)
+        // the previous one, if not deleted on stopping (e.g. on an automatic
+        // restart), would be left behind.  (kept on Windows, where the
+        // service may still use it, as when stopping.)
+        delete m_pTempConfigFile;
+#endif
         m_pTempConfigFile = new QTemporaryFile();
         if (!m_pTempConfigFile->open())
         {
@@ -847,6 +858,7 @@ bool MainWindow::serverArgs(QStringList& args, QString& app)
     }
 
     QString configFilename = this->configFilename();
+    m_ServerConfigFilename = configFilename;
 #if defined(Q_OS_WIN)
     // wrap in quotes in case username contains spaces.
     configFilename = QString("\"%1\"").arg(configFilename);
