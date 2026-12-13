@@ -2243,7 +2243,7 @@ void Server::onMouseMoveSecondary(std::int32_t dx, std::int32_t dy)
 					break;
 
 				case kBottom:
-					clearWait = (m_y <= ay + ah - 1 + zoneSize);
+					clearWait = (m_y <= ay + ah - 1 - zoneSize);
 					break;
 
 				default:
