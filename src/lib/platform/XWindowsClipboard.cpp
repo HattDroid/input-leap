@@ -36,6 +36,7 @@
 
 #include <X11/Xatom.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -562,13 +563,28 @@ XWindowsClipboard::icccmFillCache()
             continue;
         }
 
+        // the owner promised targets it lists in TARGETS, so give it more
+        // time to produce those (encoding a big image can take a while)
+        const bool advertised = std::find(targets, targets + numTargets, target) !=
+                                targets + numTargets;
+
         // get the data
         Atom actualTarget;
         IClipboard::EFormat format = converter->getFormat();
         std::string targetData;
-        if (!icccmGetSelection(target, &actualTarget, &targetData)) {
+        bool timedOut = false;
+        if (!icccmGetSelection(target, &actualTarget, &targetData,
+                               advertised ? kAdvertisedTargetTimeout : kDefaultTimeout,
+                               &timedOut)) {
             LOG_DEBUG1("  no data for target %s", XWindowsUtil::atomToString(m_display, target).c_str());
             m_added[format] = false;
+            if (advertised && timedOut) {
+                // it promised this target and did not deliver: it is hung,
+                // don't wait for it again for every remaining target
+                LOG_WARN("clipboard owner did not deliver advertised target %s, giving up",
+                         XWindowsUtil::atomToString(m_display, target).c_str());
+                break;
+            }
             continue;
         }
 
@@ -602,15 +618,20 @@ XWindowsClipboard::icccmFillCache()
 
 bool
 XWindowsClipboard::icccmGetSelection(Atom target,
-                Atom* actualTarget, std::string* data) const
+                Atom* actualTarget, std::string* data,
+                double timeout, bool* timedOut) const
 {
     assert(actualTarget != nullptr);
     assert(data != nullptr);
 
     // request data conversion
     CICCCMGetClipboard getter(m_window, m_time, m_atomData);
-    if (!getter.readClipboard(m_display, m_selection,
-                                target, actualTarget, data)) {
+    const bool ok = getter.readClipboard(m_display, m_selection,
+                                         target, actualTarget, data, timeout);
+    if (timedOut != nullptr) {
+        *timedOut = getter.m_timedOut;
+    }
+    if (!ok) {
         LOG_DEBUG1("can't get data for selection target %s", XWindowsUtil::atomToString(m_display, target).c_str());
         if (getter.m_error) LOG_WARN("ICCCM violation by clipboard owner");
         return false;
@@ -1314,7 +1335,8 @@ XWindowsClipboard::CICCCMGetClipboard::CICCCMGetClipboard(
     m_reading(false),
     m_data(nullptr),
     m_actualTarget(nullptr),
-    m_error(false)
+    m_error(false),
+    m_timedOut(false)
 {
     // do nothing
 }
@@ -1326,7 +1348,8 @@ XWindowsClipboard::CICCCMGetClipboard::~CICCCMGetClipboard()
 
 bool
 XWindowsClipboard::CICCCMGetClipboard::readClipboard(Display* display,
-                Atom selection, Atom target, Atom* actualTarget, std::string* data)
+                Atom selection, Atom target, Atom* actualTarget, std::string* data,
+                double timeout)
 {
     assert(actualTarget != nullptr);
     assert(data != nullptr);
@@ -1367,13 +1390,13 @@ XWindowsClipboard::CICCCMGetClipboard::readClipboard(Display* display,
     // by badly behaved selection owners.
     XEvent xevent;
     std::vector<XEvent> events;
-    Stopwatch timeout(false);    // timer not stopped, not triggered
-    static const double s_timeout = 0.25;    // FIXME -- is this too short?
+    Stopwatch timer(false);    // timer not stopped, not triggered
     bool noWait = false;
     while (!m_done && !m_failed) {
         // fail if timeout has expired
-        if (timeout.getTime() >= s_timeout) {
+        if (timer.getTime() >= timeout) {
             m_failed = true;
+            m_timedOut = true;
             break;
         }
 
@@ -1387,7 +1410,7 @@ XWindowsClipboard::CICCCMGetClipboard::readClipboard(Display* display,
                 }
                 else {
                     // reset timer since we've made some progress
-                    timeout.reset();
+                    timer.reset();
 
                     // don't sleep anymore, just block waiting for events.
                     // we're assuming here that the clipboard owner will
@@ -1411,7 +1434,7 @@ XWindowsClipboard::CICCCMGetClipboard::readClipboard(Display* display,
     XSelectInput(display, m_requestor, attr.your_event_mask);
 
     // return success or failure
-    LOG_DEBUG1("request %s after %fs", m_failed ? "failed" : "succeeded", timeout.getTime());
+    LOG_DEBUG1("request %s after %fs", m_failed ? "failed" : "succeeded", timer.getTime());
     return !m_failed;
 }
 

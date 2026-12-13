@@ -145,9 +145,11 @@ private:
         // convert the given selection to the given type.  returns
         // true iff the conversion was successful or the conversion
         // cannot be performed (in which case *actualTarget == None).
+        // fails if the owner makes no progress for timeout seconds.
         bool readClipboard(Display* display,
                             Atom selection, Atom target,
-                            Atom* actualTarget, std::string* data);
+                            Atom* actualTarget, std::string* data,
+                            double timeout);
 
     private:
         bool processEvent(Display* display, XEvent* event);
@@ -177,6 +179,9 @@ private:
     public:
         // true iff the selection owner didn't follow ICCCM conventions
         bool m_error;
+
+        // true iff readClipboard() failed because the timeout expired
+        bool m_timedOut;
     };
 
     // Motif structure IDs
@@ -253,7 +258,17 @@ private:
 
     // ICCCM interoperability methods
     void icccmFillCache();
-    bool icccmGetSelection(Atom target, Atom* actualTarget, std::string* data) const;
+    bool icccmGetSelection(Atom target, Atom* actualTarget, std::string* data,
+                           double timeout = kDefaultTimeout,
+                           bool* timedOut = nullptr) const;
+
+    // how long to wait for the selection owner to make progress.  owners
+    // that silently ignore requests for targets they don't support cost
+    // this much per target, so it is short.  targets the owner advertised
+    // in TARGETS get longer: it may need time to produce them, e.g. to
+    // encode a large image.
+    static constexpr double kDefaultTimeout = 0.25;
+    static constexpr double kAdvertisedTargetTimeout = 1.0;
     Time icccmGetTime() const;
 
     // motif interoperability methods
