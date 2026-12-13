@@ -161,8 +161,10 @@ void ClientProxyUnknown::handle_data()
             throw XBadClient();
         }
 
-        // disallow invalid version numbers
-        if (major <= 0 || minor < 0) {
+        // disallow invalid version numbers, and versions we have no proxy
+        // for.  (checked before the stream is handed to the proxy: once it
+        // was, the reply below wrote to a null stream and crashed.)
+        if (major <= 0 || minor < 0 || !(major == 1 && minor == 6)) {
             throw XIncompatibleClient(major, minor);
         }
 
