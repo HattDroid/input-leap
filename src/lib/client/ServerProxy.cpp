@@ -573,6 +573,10 @@ ServerProxy::leave()
 void
 ServerProxy::setClipboard()
 {
+    // clipboard data from the server proves it's alive as well as a keep
+    // alive does: a large transfer may take longer than the alarm
+    resetKeepAliveAlarm();
+
     // parse
     ClipboardID id;
     std::uint32_t seq;

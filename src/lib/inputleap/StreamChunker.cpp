@@ -33,6 +33,7 @@
 namespace inputleap {
 
 static const size_t g_chunkSize = 32 * 1024; //32kb
+static const std::size_t g_chunksPerKeepAlive = 16;
 
 bool StreamChunker::s_isChunkingFile = false;
 bool StreamChunker::s_interruptFile = false;
@@ -118,9 +119,15 @@ void StreamChunker::sendClipboard(const std::string& data, std::size_t size, Cli
     // send clipboard chunk with a fixed size
     size_t sentLength = 0;
     size_t chunkSize = g_chunkSize;
+    std::size_t chunkCount = 0;
 
     while (true) {
-        events->add_event(EventType::FILE_KEEPALIVE, event_target);
+        // the receiver resets its keep alive alarm on these: one per
+        // 512 KiB is plenty for that, a keep alive (and its echo) per
+        // 32 KiB chunk was a message more each way for every chunk
+        if (chunkCount++ % g_chunksPerKeepAlive == 0) {
+            events->add_event(EventType::FILE_KEEPALIVE, event_target);
+        }
 
         // make sure we don't read too much from the mock data.
         if (sentLength + chunkSize > size) {
