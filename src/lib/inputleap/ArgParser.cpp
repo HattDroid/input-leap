@@ -25,6 +25,7 @@
 #include "base/Log.h"
 #include "base/String.h"
 #include "io/filesystem.h"
+#include <iterator>
 
 #ifdef WINAPI_MSWINDOWS
 #include <VersionHelpers.h>
@@ -560,6 +561,11 @@ std::string ArgParser::assembleCommand(std::vector<std::string>& argsArray,
 
     for (auto it = argsArray.begin(); it != argsArray.end(); ++it) {
         if (it->compare(ignoreArg) == 0) {
+            // skip its parameters too.  (stepping past them unchecked went
+            // past the end when the argument was the last one.)
+            if (std::distance(it, argsArray.end()) <= parametersRequired) {
+                break;
+            }
             it = it + parametersRequired;
             continue;
         }
