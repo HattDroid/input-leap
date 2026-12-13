@@ -103,24 +103,29 @@ const EventTarget* TCPListenSocket::get_event_target() const
 
 std::unique_ptr<IDataSocket> TCPListenSocket::accept()
 {
-    std::unique_ptr<IDataSocket> socket;
+    // listening stops on each incoming connection until accepted: resume it
+    // whatever happens.  (it resumed only once the socket was created, so a
+    // connection failing before that, e.g. reset by the client, stopped the
+    // server from accepting any other client.)
     try {
-        socket = std::make_unique<TCPSocket>(m_events, m_socketMultiplexer,
-                                             ARCH->acceptSocket(m_socket, nullptr));
+        ArchSocket accepted = ARCH->acceptSocket(m_socket, nullptr);
+        if (accepted == nullptr) {
+            // nothing to accept after all (would block): it was passed on
+            // as a null socket
+            setListeningJob();
+            return nullptr;
+        }
+        auto socket = std::make_unique<TCPSocket>(m_events, m_socketMultiplexer, accepted);
         setListeningJob();
         return socket;
     }
     catch (XArchNetwork&) {
-        if (socket) {
-            setListeningJob();
-        }
+        setListeningJob();
         return nullptr;
     }
-    catch (std::exception &ex) {
-        if (socket) {
-            setListeningJob();
-        }
-        throw ex;
+    catch (std::exception&) {
+        setListeningJob();
+        throw;
     }
 }
 
