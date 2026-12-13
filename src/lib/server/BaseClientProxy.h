@@ -66,6 +66,17 @@ public:
         (void) id; (void) source; (void) fill;
     }
 
+    //! Send a clipboard whose marshalled contents \c data are known
+    /*!
+    Like setClipboard(), without marshalling \c clipboard again.
+    */
+    virtual void setClipboardData(ClipboardID id, const IClipboard* clipboard,
+                                  const std::string& data)
+    {
+        (void) data;
+        setClipboard(id, clipboard);
+    }
+
     //@}
     //! @name accessors
     //@{

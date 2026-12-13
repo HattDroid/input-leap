@@ -41,13 +41,13 @@ ClipboardChunk ClipboardChunk::start(ClipboardID id, std::uint32_t sequence,
 }
 
 ClipboardChunk ClipboardChunk::data(ClipboardID id, std::uint32_t sequence,
-                                    const std::string& data)
+                                    std::string data)
 {
     ClipboardChunk chunk;
     chunk.id_ = id;
     chunk.sequence_ = sequence;
     chunk.mark_ = kDataChunk;
-    chunk.data_ = data;
+    chunk.data_ = std::move(data);
     return chunk;
 }
 

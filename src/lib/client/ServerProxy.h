@@ -52,7 +52,8 @@ public:
 
     void onInfoChanged();
     bool onGrabClipboard(ClipboardID);
-    void onClipboardChanged(ClipboardID, const IClipboard*);
+    //! Send a clipboard, already marshalled
+    void onClipboardChanged(ClipboardID, const std::string& data);
 
     //@}
     //! @name accessors

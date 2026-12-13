@@ -27,7 +27,7 @@ namespace inputleap {
 class StreamChunker {
 public:
     static void sendFile(const char* filename, IEventQueue* events, const EventTarget* event_target);
-    static void sendClipboard(std::string& data, std::size_t size, ClipboardID id,
+    static void sendClipboard(const std::string& data, std::size_t size, ClipboardID id,
                               std::uint32_t sequence, IEventQueue* events,
                               const EventTarget* event_target);
     static void interruptFile();

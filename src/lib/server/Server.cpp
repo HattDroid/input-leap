@@ -1183,7 +1183,8 @@ void Server::sendClipboard(BaseClientProxy* dst, ClipboardID id)
 			return;
 		}
 	}
-	dst->setClipboard(id, &clipboardContents(id).m_clipboard);
+	const ClipboardInfo& contents = clipboardContents(id);
+	dst->setClipboardData(id, &contents.m_clipboard, contents.m_clipboardData);
 }
 
 const Server::ClipboardInfo& Server::clipboardContents(ClipboardID id) const

@@ -105,7 +105,7 @@ void StreamChunker::sendFile(const char* filename, IEventQueue* events,
     s_isChunkingFile = false;
 }
 
-void StreamChunker::sendClipboard(std::string& data, std::size_t size, ClipboardID id,
+void StreamChunker::sendClipboard(const std::string& data, std::size_t size, ClipboardID id,
                                   std::uint32_t sequence, IEventQueue* events,
                                   const EventTarget* event_target)
 {
@@ -113,7 +113,7 @@ void StreamChunker::sendClipboard(std::string& data, std::size_t size, Clipboard
     ClipboardChunk size_message = ClipboardChunk::start(id, sequence, size);
 
     events->add_event(EventType::CLIPBOARD_SENDING, event_target,
-                      create_event_data<ClipboardChunk>(size_message));
+                      create_event_data<ClipboardChunk>(std::move(size_message)));
 
     // send clipboard chunk with a fixed size
     size_t sentLength = 0;
@@ -127,11 +127,12 @@ void StreamChunker::sendClipboard(std::string& data, std::size_t size, Clipboard
             chunkSize = size - sentLength;
         }
 
-        std::string chunk(data.substr(sentLength, chunkSize).c_str(), chunkSize);
-        ClipboardChunk data_chunk = ClipboardChunk::data(id, sequence, chunk);
+        // the only copy of the data: into the chunk, which is then moved
+        ClipboardChunk data_chunk =
+            ClipboardChunk::data(id, sequence, data.substr(sentLength, chunkSize));
 
         events->add_event(EventType::CLIPBOARD_SENDING, event_target,
-                          create_event_data<ClipboardChunk>(data_chunk));
+                          create_event_data<ClipboardChunk>(std::move(data_chunk)));
 
         sentLength += chunkSize;
         if (sentLength == size) {
@@ -143,7 +144,7 @@ void StreamChunker::sendClipboard(std::string& data, std::size_t size, Clipboard
     ClipboardChunk end = ClipboardChunk::end(id, sequence);
 
     events->add_event(EventType::CLIPBOARD_SENDING, event_target,
-                      create_event_data<ClipboardChunk>(end));
+                      create_event_data<ClipboardChunk>(std::move(end)));
 
     LOG_DEBUG("sent clipboard size=%zd", sentLength);
 }
