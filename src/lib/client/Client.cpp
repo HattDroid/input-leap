@@ -338,21 +338,20 @@ Client::resetOptions()
 void
 Client::setOptions(const OptionsList& options)
 {
-    for (auto index = options.begin(); index != options.end(); ++index) {
-        const OptionID id       = *index;
+    // id/value pairs.  (this went one entry at a time, testing values as
+    // ids too, and stopped at the clipboard sharing option: options come
+    // sorted by id, which puts the size limit after it, so the server's
+    // limit was never applied here.)
+    for (std::size_t i = 0; i + 1 < options.size(); i += 2) {
+        const OptionID id = options[i];
+        const OptionValue value = options[i + 1];
         if (id == kOptionClipboardSharing) {
-            index++;
-            if (*index == static_cast<OptionValue>(false)) {
+            if (value == static_cast<OptionValue>(false)) {
                 LOG_NOTE("clipboard sharing is disabled");
             }
-            m_enableClipboard = *index;
-
-            break;
+            m_enableClipboard = (value != 0);
         } else if (id == kOptionClipboardSharingSize) {
-            index++;
-            if (index != options.end()) {
-                m_maximumClipboardSize = *index;
-            }
+            m_maximumClipboardSize = (value <= 0) ? 0 : static_cast<size_t>(value);
         }
     }
 
@@ -403,7 +402,8 @@ Client::sendClipboard(ClipboardID id)
 
         // marshall the data
         std::string data = clipboard.marshall();
-        if (data.size() >= m_maximumClipboardSize) {
+        // (as the server checks it: up to the limit is allowed)
+        if (data.size() > m_maximumClipboardSize) {
             LOG_NOTE("Skipping clipboard transfer because the clipboard"
                 " contents (%zu bytes) exceed the %zu byte size limit set by the server",
                 data.size(), m_maximumClipboardSize);
