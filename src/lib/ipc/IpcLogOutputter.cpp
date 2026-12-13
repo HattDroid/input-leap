@@ -42,7 +42,7 @@ IpcLogOutputter::IpcLogOutputter(IpcServer& ipcServer, EIpcClientType clientType
     m_ipcServer(ipcServer),
     m_sending(false),
     m_bufferThread(nullptr),
-    m_running(false),
+    m_running(useThread),
     m_bufferWaiting(false),
     m_bufferThreadId(0),
     m_bufferMaxSize(kBufferMaxSize),
@@ -78,7 +78,8 @@ void
 IpcLogOutputter::close()
 {
     if (m_bufferThread != nullptr) {
-        std::lock_guard<std::mutex> lock(m_runningMutex);
+        // the thread checks m_running, so don't hold anything it needs
+        // while waiting for it: that made every close wait the full 5 s
         m_running = false;
         notifyBuffer();
         m_bufferThread->wait(5);
@@ -135,23 +136,34 @@ void IpcLogOutputter::appendBuffer(const std::string& text)
 bool
 IpcLogOutputter::isRunning()
 {
-    std::lock_guard<std::mutex> lock(m_runningMutex);
     return m_running;
+}
+
+bool IpcLogOutputter::isBufferEmpty()
+{
+    std::lock_guard<std::mutex> lock(m_bufferMutex);
+    return m_buffer.empty();
 }
 
 void IpcLogOutputter::buffer_thread()
 {
     m_bufferThreadId = m_bufferThread->getID();
-    m_running = true;
 
     try {
         while (isRunning()) {
-            if (m_buffer.empty() || !m_ipcServer.hasClients(m_clientType)) {
+            // wait for a notification.  one sent while we weren't waiting
+            // is remembered, so that no log line waits for the next one.
+            {
                 std::unique_lock<std::mutex> lock(notify_mutex_);
-                ARCH->wait_cond_var(notify_cv_, lock, -1);
+                while (!m_notified && isRunning()) {
+                    ARCH->wait_cond_var(notify_cv_, lock, -1);
+                }
+                m_notified = false;
             }
 
-            sendBuffer();
+            while (isRunning() && !isBufferEmpty() && m_ipcServer.hasClients(m_clientType)) {
+                sendBuffer();
+            }
         }
     }
     catch (std::runtime_error& e) {
@@ -164,7 +176,10 @@ void IpcLogOutputter::buffer_thread()
 void
 IpcLogOutputter::notifyBuffer()
 {
-    std::lock_guard<std::mutex> lock(notify_mutex_);
+    {
+        std::lock_guard<std::mutex> lock(notify_mutex_);
+        m_notified = true;
+    }
     notify_cv_.notify_all();
 }
 
@@ -188,7 +203,7 @@ std::string IpcLogOutputter::getChunk(size_t count)
 void
 IpcLogOutputter::sendBuffer()
 {
-    if (m_buffer.empty() || !m_ipcServer.hasClients(m_clientType)) {
+    if (isBufferEmpty() || !m_ipcServer.hasClients(m_clientType)) {
         return;
     }
 
