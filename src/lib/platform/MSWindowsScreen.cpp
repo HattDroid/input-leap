@@ -110,7 +110,6 @@ MSWindowsScreen::MSWindowsScreen(
     m_screensaverNotify(false),
     m_screensaverActive(false),
     m_window(nullptr),
-    m_nextClipboardWindow(nullptr),
     m_ownClipboard(false),
     m_desks(nullptr),
     m_keyState(nullptr),
@@ -422,16 +421,9 @@ void
 MSWindowsScreen::checkClipboards()
 {
     // if we think we own the clipboard but we don't then somebody
-    // grabbed the clipboard on this screen without us knowing.
-    // tell the server that this screen grabbed the clipboard.
-    //
-    // this works around bugs in the clipboard viewer chain.
-    // sometimes NT will simply never send WM_DRAWCLIPBOARD
-    // messages for no apparent reason and rebooting fixes the
-    // problem.  since we don't want a broken clipboard until the
-    // next reboot we do this double check.  clipboard ownership
-    // won't be reflected on other screens until we leave but at
-    // least the clipboard itself will work.
+    // grabbed the clipboard on this screen without us knowing (e.g. a
+    // missed WM_CLIPBOARDUPDATE).  tell the server that this screen
+    // grabbed the clipboard.
     if (m_ownClipboard && !MSWindowsClipboard::is_owned_by_us()) {
         LOG_DEBUG("clipboard changed: lost ownership and no notification received");
         m_ownClipboard = false;
@@ -525,18 +517,6 @@ const EventTarget* MSWindowsScreen::get_event_target() const
 bool
 MSWindowsScreen::getClipboard(ClipboardID, IClipboard* dst) const
 {
-    // windows has a single clipboard: when it's read again unchanged (the
-    // next clipboard id), reuse the last read instead of reading and
-    // converting it again.  the copy is freed after that second use.
-    const DWORD seq = GetClipboardSequenceNumber();
-    if (m_readCache && seq != 0 && seq == m_readCacheSeq &&
-            m_readCachePngOnly == m_clipboardPngOnly) {
-        Clipboard::copy(dst, m_readCache.get());
-        m_readCache.reset();
-        return true;
-    }
-    m_readCache.reset();
-
     // don't read from a clipboard owner that doesn't respond: reading data it
     // renders on request waits for it with no time limit.  the wait for a
     // response is configurable (clipboardOwnerTimeout); since the server
@@ -563,11 +543,6 @@ MSWindowsScreen::getClipboard(ClipboardID, IClipboard* dst) const
     MSWindowsClipboard src(m_window);
     src.setPngOnly(m_clipboardPngOnly);
     Clipboard::copy(dst, &src);
-
-    m_readCache = std::make_unique<Clipboard>();
-    Clipboard::copy(m_readCache.get(), dst);
-    m_readCacheSeq = seq;
-    m_readCachePngOnly = m_clipboardPngOnly;
     return true;
 }
 
@@ -1519,9 +1494,6 @@ MSWindowsScreen::onDisplayChange()
 bool
 MSWindowsScreen::onClipboardChange()
 {
-    // a read from before the change can't be reused anymore
-    m_readCache.reset();
-
     // now notify client that somebody changed the clipboard (unless
     // we're the owner).
     if (!MSWindowsClipboard::is_owned_by_us()) {
@@ -1631,30 +1603,10 @@ MSWindowsScreen::updateScreenShape()
 
 void MSWindowsScreen::handle_fixes()
 {
-    // fix clipboard chain
-    fixClipboardViewer();
-
     // update keys if keyboard layouts have changed
     if (m_keyState->didGroupsChange()) {
         updateKeys();
     }
-}
-
-void
-MSWindowsScreen::fixClipboardViewer()
-{
-    // XXX -- disable this code for now.  somehow it can cause an infinite
-    // recursion in the WM_DRAWCLIPBOARD handler.  either we're sending
-    // the message to our own window or some window farther down the chain
-    // forwards the message to our window or a window farther up the chain.
-    // i'm not sure how that could happen.  the m_nextClipboardWindow = nullptr
-    // was not in the code that infinite loops and may fix the bug but i
-    // doubt it.
-/*
-    ChangeClipboardChain(m_window, m_nextClipboardWindow);
-    m_nextClipboardWindow = nullptr;
-    m_nextClipboardWindow = SetClipboardViewer(m_window);
-*/
 }
 
 void

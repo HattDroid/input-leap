@@ -81,7 +81,7 @@ enum EDirectionMask {
 };
 
 // Data transfer constants
-//! Clipboard features a screen reports with kMsgDClipboardImageFormats
+//! Clipboard features a screen reports with kMsgDClipboardCapabilities
 enum EClipboardFeatures {
     //! understands kDataMirror
     kClipboardFeatureMirror = 1,
@@ -281,7 +281,7 @@ extern const char*        kMsgDClipboard;
 // the new screen area.
 extern const char*        kMsgDInfo;
 
-// clipboard image formats:  secondary -> primary
+// clipboard capabilities:  secondary -> primary
 // $1 = bitmask of the clipboard formats (1 << IClipboard::EFormat) this
 // screen can receive images in.
 // $2 = EClipboardFeatures of this screen.
@@ -289,7 +289,7 @@ extern const char*        kMsgDInfo;
 // only sent in reply to a kMsgDSetOptions that contains
 // kOptionClipboardPngOnly, so that servers that don't know this message
 // never receive it.
-extern const char*        kMsgDClipboardImageFormats;
+extern const char*        kMsgDClipboardCapabilities;
 
 // set options:  primary -> secondary
 // client should set the given option/value pairs.  $1 = option/value

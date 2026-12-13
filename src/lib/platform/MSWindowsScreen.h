@@ -22,12 +22,10 @@
 #include "base/Fwd.h"
 #include "platform/MSWindowsHook.h"
 #include "inputleap/PlatformScreen.h"
-#include "inputleap/Clipboard.h"
 #include "inputleap/option_types.h"
 #include "inputleap/DragInformation.h"
 #include "platform/synwinhk.h"
 #include <map>
-#include <memory>
 #include <string>
 
 #define WIN32_LEAN_AND_MEAN
@@ -192,7 +190,6 @@ private: // HACK
     void handle_fixes();
 
     // fix the clipboard viewer chain
-    void fixClipboardViewer();
 
     // enable/disable special key combinations so we can catch/pass them
     void enableSpecialKeys(bool) const;
@@ -296,7 +293,6 @@ private:
     // clipboard stuff.  our window is used mainly as a clipboard
     // owner and as a link in the clipboard viewer chain.
     HWND m_window;
-    HWND m_nextClipboardWindow;
     bool m_ownClipboard;
     ClipboardID m_lastGrabbedClipboard = kClipboardClipboard;
     // whether images may be read as PNG only (kOptionClipboardPngOnly)
@@ -304,12 +300,6 @@ private:
     // how long to wait for the clipboard owner to respond, in ms
     // (kOptionClipboardOwnerTimeout)
     UINT m_clipboardOwnerTimeout = kDefaultClipboardOwnerTimeout;
-    // the last clipboard read, reused for the next read while the clipboard
-    // is unchanged: windows has a single clipboard, which is read once for
-    // each clipboard id
-    mutable std::unique_ptr<Clipboard> m_readCache;
-    mutable DWORD m_readCacheSeq = 0;
-    mutable bool m_readCachePngOnly = false;
 
     // one desk per desktop and a cond var to communicate with it
     MSWindowsDesks* m_desks;

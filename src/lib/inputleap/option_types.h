@@ -73,7 +73,7 @@ static const OptionID    kOptionClipboardSharingSize        = OPTION_CODE("CLSZ"
 static const OptionID    kOptionClipboardImageFormat        = OPTION_CODE("ILIF");
 //! Sent by the server to each screen: 1 = images may be sent as PNG without
 //! a bitmap, 0 = always include a bitmap. A screen that understands this
-//! option answers it once per connection with kMsgDClipboardImageFormats.
+//! option answers it once per connection with kMsgDClipboardCapabilities.
 static const OptionID    kOptionClipboardPngOnly            = OPTION_CODE("ILPO");
 //! Sent by the server to each screen: 1 = a screen with a single clipboard
 //! (Windows) sends only its regular clipboard, the server fills in the

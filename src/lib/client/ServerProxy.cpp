@@ -361,14 +361,6 @@ ServerProxy::onGrabClipboard(ClipboardID id)
 void
 ServerProxy::onClipboardChanged(ClipboardID id, const IClipboard* clipboard)
 {
-    // with a single clipboard, the selection has the same contents as the
-    // regular clipboard; the server fills it in, so don't send it twice
-    if (id == kClipboardSelection && m_serverFillsSelection &&
-            IClipboard::localHasSingleClipboard()) {
-        LOG_DEBUG("not sending clipboard %d, the server fills it in", id);
-        return;
-    }
-
     std::string data = IClipboard::marshall(clipboard);
     LOG_DEBUG("sending clipboard %d seqnum=%d", id, m_seqNum);
 
@@ -863,10 +855,10 @@ ServerProxy::setOptions()
         else if (options[i] == kOptionClipboardSingleUpload) {
             m_serverFillsSelection = (options[i + 1] != 0);
         }
-        else if (options[i] == kOptionClipboardPngOnly && !m_sentClipboardImageFormats) {
-            // the server understands clipboard image negotiation: tell it
-            // which image formats we can receive
-            m_sentClipboardImageFormats = true;
+        else if (options[i] == kOptionClipboardPngOnly && !m_sentClipboardCapabilities) {
+            // the server understands clipboard negotiation: tell it which
+            // image formats we can receive and our clipboard features
+            m_sentClipboardCapabilities = true;
             std::uint32_t formats = IClipboard::localImageFormats();
             std::uint32_t features = kClipboardFeatureMirror;
             if (m_client->mirrorSelection()) {
@@ -875,8 +867,9 @@ ServerProxy::setOptions()
             if (IClipboard::localHasSingleClipboard()) {
                 features |= kClipboardFeatureSingleClipboard;
             }
-            LOG_DEBUG("send clipboard image formats 0x%x, features 0x%x", formats, features);
-            ProtocolUtil::writef(m_stream, kMsgDClipboardImageFormats, formats, features);
+            LOG_DEBUG("send clipboard capabilities: image formats 0x%x, features 0x%x",
+                      formats, features);
+            ProtocolUtil::writef(m_stream, kMsgDClipboardCapabilities, formats, features);
         }
 
         if (id != kKeyModifierIDNull) {

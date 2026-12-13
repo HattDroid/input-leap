@@ -55,6 +55,17 @@ public:
     void onClipboardChanged(ClipboardID, const IClipboard*);
 
     //@}
+    //! @name accessors
+    //@{
+
+    //! Whether the server fills in the selection from the regular clipboard
+    /*!
+    True if the server sent kOptionClipboardSingleUpload: a screen with a
+    single clipboard then sends only its regular clipboard.
+    */
+    bool serverFillsSelection() const { return m_serverFillsSelection; }
+
+    //@}
 
     // sending file chunk to server
     void file_chunk_sending(const FileChunk& chunk);
@@ -125,11 +136,11 @@ private:
 
     bool m_ignoreMouse;
 
-    // whether the clipboard image formats were sent to the server
-    bool m_sentClipboardImageFormats = false;
+    // whether the clipboard capabilities were sent to the server
+    bool m_sentClipboardCapabilities = false;
 
     // whether the server fills in our selection from the regular clipboard
-    // (kOptionClipboardSingleUpload), so it needn't be sent
+    // (kOptionClipboardSingleUpload)
     bool m_serverFillsSelection = false;
 
     // the last clipboard data received, per clipboard, for kDataMirror

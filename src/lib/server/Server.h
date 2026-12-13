@@ -154,8 +154,8 @@ public:
     //! Received dragging information from client
     void dragInfoReceived(std::uint32_t fileNum, std::string content);
 
-    //! A screen reported the clipboard image formats it can receive
-    void clipboardImageFormatsChanged();
+    //! A screen reported its clipboard capabilities
+    void clipboardCapabilitiesChanged();
 
     //! Store ClientListener pointer
     void setListener(ClientListener* p) { m_clientListener = p; }

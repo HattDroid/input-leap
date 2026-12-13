@@ -98,6 +98,9 @@ private:
     void sendEvent(EventType, EventDataBase* = nullptr);
     void sendClipboardEvent(EventType, ClipboardID);
 
+    // read images as PNG only (kOptionClipboardPngOnly)
+    void setClipboardPngOnly(bool pngOnly);
+
     // create the transparent cursor
     Cursor createBlankCursor() const;
 
@@ -225,7 +228,6 @@ private:
 
     // clipboards
     XWindowsClipboard* m_clipboard[kClipboardEnd];
-    void setClipboardPngOnly(bool pngOnly);
     std::uint32_t m_sequenceNumber;
 
     // screen saver stuff

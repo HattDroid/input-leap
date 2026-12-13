@@ -23,6 +23,7 @@
 #include <objbase.h>
 #include <shlwapi.h>
 #include <wincodec.h>
+#include <wrl/client.h>
 
 #pragma comment(lib, "windowscodecs.lib")
 #pragma comment(lib, "shlwapi.lib")
@@ -31,19 +32,7 @@ namespace inputleap {
 
 namespace {
 
-// releases a COM interface pointer when it goes out of scope
-template <typename T>
-class ComPtr {
-public:
-    ~ComPtr() { if (p_) p_->Release(); }
-    T** operator&() { return &p_; }
-    T* operator->() const { return p_; }
-    explicit operator bool() const { return p_ != nullptr; }
-    T* get() const { return p_; }
-    void attach(T* p) { if (p_) p_->Release(); p_ = p; }
-private:
-    T* p_ = nullptr;
-};
+using Microsoft::WRL::ComPtr;
 
 // initializes COM on this thread for the lifetime of the object, unless the
 // thread already uses COM with another threading model, which is fine too
@@ -111,7 +100,7 @@ HANDLE MSWindowsClipboardPNGConverter::decodeToDIB(const std::string& png)
     }
 
     ComPtr<IStream> stream;
-    stream.attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(png.data()),
+    stream.Attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(png.data()),
                                     static_cast<UINT>(png.size())));
     if (!stream) {
         return nullptr;
@@ -126,11 +115,11 @@ HANDLE MSWindowsClipboardPNGConverter::decodeToDIB(const std::string& png)
 
     if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
                                 IID_PPV_ARGS(&factory))) ||
-        FAILED(factory->CreateDecoderFromStream(stream.get(), nullptr,
+        FAILED(factory->CreateDecoderFromStream(stream.Get(), nullptr,
                                                 WICDecodeMetadataCacheOnDemand, &decoder)) ||
         FAILED(decoder->GetFrame(0, &frame)) ||
         FAILED(factory->CreateFormatConverter(&converter)) ||
-        FAILED(converter->Initialize(frame.get(), GUID_WICPixelFormat32bppBGRA,
+        FAILED(converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppBGRA,
                                      WICBitmapDitherTypeNone, nullptr, 0.0,
                                      WICBitmapPaletteTypeCustom)) ||
         FAILED(converter->GetSize(&w, &h)) || w == 0 || h == 0 ||

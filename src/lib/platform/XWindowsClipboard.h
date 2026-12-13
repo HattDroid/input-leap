@@ -264,12 +264,6 @@ private:
     typedef std::map<Window, ReplyList> ReplyMap;
     typedef std::map<Window, long> ReplyEventMask;
 
-    // ICCCM interoperability methods
-    void icccmFillCache();
-    bool icccmGetSelection(Atom target, Atom* actualTarget, std::string* data,
-                           double timeout = kDefaultTimeout,
-                           bool* timedOut = nullptr) const;
-
     // how long to wait for the selection owner to make progress.  owners
     // that silently ignore requests for targets they don't support cost
     // this much per target, so it is short.  targets the owner advertised
@@ -277,6 +271,13 @@ private:
     // encode a large image.
     static constexpr double kDefaultTimeout = 0.25;
     static constexpr double kAdvertisedTargetTimeout = 1.0;
+
+    // ICCCM interoperability methods
+    void icccmFillCache();
+    bool icccmGetSelection(Atom target, Atom* actualTarget, std::string* data,
+                           double timeout = kDefaultTimeout,
+                           bool* timedOut = nullptr) const;
+
     Time icccmGetTime() const;
 
     // motif interoperability methods

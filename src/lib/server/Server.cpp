@@ -295,7 +295,7 @@ Server::adoptClient(BaseClientProxy* client)
 	// send configuration options to client
 	sendOptions(client);
 
-	// the new client hasn't reported its image formats yet
+	// the new client hasn't reported its clipboard capabilities yet
 	updateClipboardPngOnly();
 
 	// activate screen saver on new client if active on the primary screen
@@ -436,12 +436,19 @@ void Server::switchScreen(BaseClientProxy* dst, std::int32_t x, std::int32_t y, 
 		// answer), the whole machine would be unusable instead of just the
 		// screen switch being delayed.
 		if (m_active == m_primaryClient && m_enableClipboard) {
+			const std::string primary = getName(m_primaryClient);
 			for (ClipboardID id = 0; id < kClipboardEnd; ++id) {
 				ClipboardInfo& clipboard = m_clipboards[id];
-				if (clipboard.m_clipboardOwner == getName(m_primaryClient)) {
-					onClipboardChanged(m_primaryClient,
-						id, clipboard.m_clipboardSeqNum);
+				if (clipboard.m_clipboardOwner != primary) {
+					continue;
 				}
+				// a single clipboard is read once, as the regular clipboard;
+				// the selection is filled in from it (see onClipboardChanged())
+				if (id == kClipboardSelection && hasSingleClipboard(m_primaryClient) &&
+						m_clipboards[kClipboardClipboard].m_clipboardOwner == primary) {
+					continue;
+				}
+				onClipboardChanged(m_primaryClient, id, clipboard.m_clipboardSeqNum);
 			}
 		}
 
@@ -1077,7 +1084,7 @@ Server::sendOptions(BaseClientProxy* client) const
 	}
 
 	// tell the screen whether images may be sent as PNG only.  screens
-	// that understand this answer with the image formats they support.
+	// that understand this answer with their clipboard capabilities.
 	optionsList.push_back(kOptionClipboardPngOnly);
 	optionsList.push_back(m_clipboardPngOnly ? 1 : 0);
 
@@ -1189,7 +1196,7 @@ void Server::sendClipboard(BaseClientProxy* dst, ClipboardID id)
 	dst->setClipboard(id, &m_clipboards[id].m_clipboard);
 }
 
-void Server::clipboardImageFormatsChanged()
+void Server::clipboardCapabilitiesChanged()
 {
 	updateClipboardPngOnly();
 }
@@ -1634,11 +1641,11 @@ void Server::onClipboardChanged(BaseClientProxy* sender, ClipboardID id, std::ui
 	// send the new clipboard to the active screen
 	sendClipboard(m_active, id);
 
-	// a screen with a single clipboard that knows kOptionClipboardSingleUpload
-	// only sends its regular clipboard: fill in its selection from it
+	// a screen with a single clipboard only provides its regular clipboard:
+	// our own screen (see switchScreen()), and clients that know
+	// kOptionClipboardSingleUpload.  fill in its selection from it.
 	ClipboardInfo& selection = m_clipboards[kClipboardSelection];
-	if (id == kClipboardClipboard && sender != m_primaryClient && hasSingleClipboard(sender) &&
-			(sender->getClipboardFeatures() & kClipboardFeatureMirror) != 0 &&
+	if (id == kClipboardClipboard && hasSingleClipboard(sender) && canMirrorSelection(sender) &&
 			selection.m_clipboardOwner == clipboard.m_clipboardOwner) {
 		LOG_DEBUG("screen \"%s\" selection filled from clipboard %d", getName(sender).c_str(), id);
 		Clipboard::copy(&selection.m_clipboard, &clipboard.m_clipboard);
