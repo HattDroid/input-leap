@@ -152,10 +152,11 @@ MSWindowsClipboard::getTime() const
 bool
 MSWindowsClipboard::has(EFormat format) const
 {
-    // send images as PNG when the copying app provides it: a 4K screenshot
-    // is a few MB as PNG instead of ~33 MB as an uncompressed bitmap
-    if (format == kBitmap &&
-            IsClipboardFormatAvailable(MSWindowsClipboardPNGConverter::win32Format())) {
+    // PNG is only written to the clipboard, never read from it. Apps often
+    // render PNG on request, and reading it waits for the app with no time
+    // limit; a suspended or hung app then blocks us while we hold the
+    // keyboard and mouse. Images are read as bitmaps, as before PNG support.
+    if (format == kPNG) {
         return false;
     }
 

@@ -512,6 +512,18 @@ const EventTarget* MSWindowsScreen::get_event_target() const
 bool
 MSWindowsScreen::getClipboard(ClipboardID, IClipboard* dst) const
 {
+    // don't read from a clipboard owner that doesn't respond: data it renders
+    // on request would block us forever while we hold the keyboard and mouse
+    HWND owner = GetClipboardOwner();
+    if (owner != nullptr && !MSWindowsClipboard::is_owned_by_us()) {
+        DWORD_PTR result = 0;
+        if (!SendMessageTimeout(owner, WM_NULL, 0, 0,
+                                SMTO_ABORTIFHUNG | SMTO_BLOCK, 200, &result)) {
+            LOG_WARN("clipboard owner is not responding, not reading the clipboard");
+            return false;
+        }
+    }
+
     MSWindowsClipboard src(m_window);
     Clipboard::copy(dst, &src);
     return true;
