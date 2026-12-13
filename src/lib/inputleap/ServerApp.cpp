@@ -569,7 +569,10 @@ ServerApp::startServer()
         m_serverState = kStarted;
         return true;
     }
-    catch (XSocketAddressInUse& e) {
+    catch (XSocketBind& e) {
+        // includes "address in use" and, e.g. right after resuming from
+        // sleep, "address not available" while the network adapter is still
+        // coming back up.  these are usually temporary, so keep retrying.
         LOG_ERR("cannot listen for clients: %s", e.what());
         closeClientListener(listener);
         updateStatus(std::string("cannot listen for clients: ") + e.what());
