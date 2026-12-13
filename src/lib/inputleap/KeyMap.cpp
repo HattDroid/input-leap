@@ -329,7 +329,14 @@ std::int32_t KeyMap::getNumGroups() const
 
 std::int32_t KeyMap::getEffectiveGroup(std::int32_t group, std::int32_t offset) const
 {
-    return (group + offset + getNumGroups()) % getNumGroups();
+    // with no keys mapped (yet) there are no groups: this divided by zero.
+    // a group further than one cycle below zero came out negative.
+    const std::int32_t n = getNumGroups();
+    if (n <= 0) {
+        return 0;
+    }
+    const std::int32_t g = (group + offset) % n;
+    return g < 0 ? g + n : g;
 }
 
 const KeyMap::KeyItemList* KeyMap::findCompatibleKey(KeyID id, std::int32_t group,
@@ -339,7 +346,10 @@ const KeyMap::KeyItemList* KeyMap::findCompatibleKey(KeyID id, std::int32_t grou
     assert(group >= 0 && group < getNumGroups());
 
     auto i = m_keyIDMap.find(id);
-    if (i == m_keyIDMap.end()) {
+    // (a group out of range is only asserted: read past the table in a
+    // release build)
+    if (i == m_keyIDMap.end() || group < 0 ||
+        static_cast<std::size_t>(group) >= i->second.size()) {
         return nullptr;
     }
 
