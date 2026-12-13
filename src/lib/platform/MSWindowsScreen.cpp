@@ -387,6 +387,14 @@ void MSWindowsScreen::send_drag_thread()
 bool
 MSWindowsScreen::setClipboard(ClipboardID id, const IClipboard* src)
 {
+    // the clipboard may be open for a moment, e.g. by a background read of
+    // it waiting for a slow app (see Server::readPrimaryClipboards()): wait
+    // for that a little rather than lose this change.  doesn't wait at all
+    // when it isn't open, and at most 500 ms.
+    for (int i = 0; i < 50 && GetOpenClipboardWindow() != nullptr; ++i) {
+        Sleep(10);
+    }
+
     MSWindowsClipboard dst(m_window);
     if (src != nullptr) {
         // windows has a single clipboard, but X11 screens have two (the
