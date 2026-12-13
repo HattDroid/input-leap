@@ -501,7 +501,7 @@ KeyState::updateKeyState()
     KeyButtonSet keysDown;
     pollPressedKeys(keysDown);
     for (auto i = keysDown.begin(); i != keysDown.end(); ++i) {
-        m_keys[*i] = 1;
+        m_keys[*i & kButtonMask] = 1;
     }
 
     // get the current modifier state
