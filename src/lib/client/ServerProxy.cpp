@@ -145,6 +145,11 @@ void ServerProxy::handle_data()
     }
 
     flushCompressedMouse();
+
+    if (m_replyPending) {
+        m_replyPending = false;
+        ProtocolUtil::writef(m_stream, kMsgCNoop);
+    }
 }
 
 ServerProxy::EResult ServerProxy::parseHandshakeMessage(const std::uint8_t* code)
@@ -328,7 +333,10 @@ ServerProxy::EResult ServerProxy::parseMessage(const std::uint8_t* code)
     // on a data packet.  we provide that packet here.  i don't
     // know why a delayed ACK should cause the server to wait since
     // TCP_NODELAY is enabled.
-    ProtocolUtil::writef(m_stream, kMsgCNoop);
+    // one reply per batch of messages is enough for that: it used to be
+    // one per message, i.e. a packet back to the server for every mouse
+    // motion.  handle_data() sends it.
+    m_replyPending = true;
 
     return kOkay;
 }
@@ -551,30 +559,36 @@ void
 ServerProxy::setClipboard()
 {
     // parse
-    static std::string dataCached;
     ClipboardID id;
     std::uint32_t seq;
 
-    int r = ClipboardChunk::assemble(m_stream, dataCached, id, seq);
+    int r = ClipboardChunk::assemble(m_stream, m_receivingClipboard, id, seq);
 
     if (r == kStart) {
         size_t size = ClipboardChunk::getExpectedSize();
         LOG_DEBUG("receiving clipboard %d size=%zd", id, size);
     }
     else if (r == kFinish) {
-        LOG_DEBUG("received clipboard %d size=%zd", id, dataCached.size());
+        LOG_DEBUG("received clipboard %d size=%zd", id, m_receivingClipboard.size());
 
         // forward
         Clipboard clipboard;
-        clipboard.unmarshall(dataCached, 0);
+        clipboard.unmarshall(m_receivingClipboard, 0);
         m_client->setClipboard(id, &clipboard);
 
-        // keep it in case another clipboard is to mirror it
+        // keep it in case another clipboard is to mirror it.  move it: a
+        // second copy used to stay in the receive buffer until the next
+        // transfer
         if (id < kClipboardEnd) {
-            m_receivedClipboard[id] = dataCached;
+            m_receivedClipboard[id] = std::move(m_receivingClipboard);
         }
+        std::string().swap(m_receivingClipboard);
 
         LOG_INFO("clipboard was updated");
+    }
+    else if (r == kError) {
+        // a broken transfer: don't keep its data
+        std::string().swap(m_receivingClipboard);
     }
     else if (r == kMirror) {
         // the sender has a single clipboard: fill this one from the one it
