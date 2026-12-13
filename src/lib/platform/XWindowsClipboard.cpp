@@ -213,8 +213,9 @@ XWindowsClipboard::addSimpleRequest(Window requestor,
     if (type != None) {
         // success
         LOG_DEBUG1("success");
+        // the data is moved: it can be a whole image
         insertReply(new Reply(requestor, target, time,
-                                property, data, type, format));
+                                property, std::move(data), type, format));
         return true;
     }
     else {
@@ -1589,14 +1590,14 @@ XWindowsClipboard::Reply::Reply(Window requestor, Atom target, ::Time time) :
 }
 
 XWindowsClipboard::Reply::Reply(Window requestor, Atom target, ::Time time,
-                Atom property, const std::string& data, Atom type, int format) :
+                Atom property, std::string data, Atom type, int format) :
     m_requestor(requestor),
     m_target(target),
     m_time(time),
     m_property(property),
     m_replied(false),
     m_done(false),
-    m_data(data),
+    m_data(std::move(data)),
     m_type(type),
     m_format(format),
     m_ptr(0)

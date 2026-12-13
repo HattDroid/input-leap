@@ -236,7 +236,7 @@ private:
     class Reply {
     public:
         Reply(Window, Atom target, ::Time);
-        Reply(Window, Atom target, ::Time, Atom property, const std::string& data,
+        Reply(Window, Atom target, ::Time, Atom property, std::string data,
               Atom type, int format);
 
     public:
