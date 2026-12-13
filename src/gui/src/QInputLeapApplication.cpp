@@ -54,9 +54,11 @@ void QInputLeapApplication::switchTranslator(QString lang)
         translator_.reset();
     }
 
-    QResource locale(":/res/lang/gui_" + lang + ".qm");
+    // load by name, which decompresses: QResource::data() gives the stored
+    // bytes, compressed whenever rcc chose to compress the file, and those
+    // failed to load, leaving the GUI untranslated
     translator_ = std::make_unique<QTranslator>();
-    std::ignore = translator_->load(locale.data(), locale.size());
+    std::ignore = translator_->load(":/res/lang/gui_" + lang + ".qm");
     installTranslator(translator_.get());
 }
 
