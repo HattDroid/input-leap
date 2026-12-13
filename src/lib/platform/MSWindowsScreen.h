@@ -295,6 +295,7 @@ private:
     HWND m_window;
     HWND m_nextClipboardWindow;
     bool m_ownClipboard;
+    ClipboardID m_lastGrabbedClipboard = kClipboardClipboard;
 
     // one desk per desktop and a cond var to communicate with it
     MSWindowsDesks* m_desks;

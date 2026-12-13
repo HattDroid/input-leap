@@ -387,18 +387,26 @@ void MSWindowsScreen::send_drag_thread()
 bool
 MSWindowsScreen::setClipboard(ClipboardID id, const IClipboard* src)
 {
-    // windows has a single clipboard.  only the regular (ctrl+c) clipboard
-    // maps to it; the X11 selection would empty it or overwrite it.
-    if (id != kClipboardClipboard) {
-        return true;
-    }
-
     MSWindowsClipboard dst(m_window);
     if (src != nullptr) {
+        // windows has a single clipboard, but X11 screens have two (the
+        // regular clipboard and the selection).  when both changed, their
+        // data arrives one after the other in a fixed order; keep only the
+        // one that changed last instead of letting the second overwrite it.
+        if (id != m_lastGrabbedClipboard) {
+            LOG_DEBUG("ignoring clipboard %d, clipboard %d changed more recently",
+                      id, m_lastGrabbedClipboard);
+            return true;
+        }
+
         // save clipboard data
         return Clipboard::copy(&dst, src);
     }
     else {
+        // another screen grabbed this clipboard; grabs arrive in the order
+        // they happened, before the data
+        m_lastGrabbedClipboard = id;
+
         // assert clipboard ownership
         if (!dst.open(0)) {
             return false;
@@ -427,6 +435,7 @@ MSWindowsScreen::checkClipboards()
         LOG_DEBUG("clipboard changed: lost ownership and no notification received");
         m_ownClipboard = false;
         sendClipboardEvent(EventType::CLIPBOARD_GRABBED, kClipboardClipboard);
+        sendClipboardEvent(EventType::CLIPBOARD_GRABBED, kClipboardSelection);
     }
 }
 
@@ -1446,6 +1455,7 @@ MSWindowsScreen::onClipboardChange()
             LOG_DEBUG("clipboard changed: lost ownership");
             m_ownClipboard = false;
             sendClipboardEvent(EventType::CLIPBOARD_GRABBED, kClipboardClipboard);
+            sendClipboardEvent(EventType::CLIPBOARD_GRABBED, kClipboardSelection);
         }
     }
     else if (!m_ownClipboard) {
