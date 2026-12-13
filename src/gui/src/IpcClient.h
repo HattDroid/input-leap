@@ -38,6 +38,10 @@ public:
     void sendCommand(const QString& command, ElevateMode elevate);
     void connectToHost();
     void disconnectFromHost();
+    //! Wait at most \c ms for the connection; true if connected
+    bool waitForConnected(int ms);
+    //! Write out what was sent so far, waiting at most \c ms
+    void flush(int ms);
 
 public slots:
     void retryConnect();

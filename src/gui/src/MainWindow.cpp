@@ -156,7 +156,10 @@ MainWindow::MainWindow(QSettings& settings, AppConfig& appConfig) :
     connect(&m_IpcClient, &IpcClient::readLogLine, this, &MainWindow::appendLogRaw);
     connect(&m_IpcClient, &IpcClient::errorMessage, this, &MainWindow::appendLogError);
     connect(&m_IpcClient, &IpcClient::infoMessage, this, &MainWindow::appendLogInfo);
-    m_IpcClient.connectToHost();
+    // Stop or Quit may have stopped the service; Start starts it again
+    if (isServiceRunning("InputLeap")) {
+        m_IpcClient.connectToHost();
+    }
 #endif
 
     // change default size based on os
@@ -340,10 +343,10 @@ void MainWindow::initConnections()
     connect(ui_->m_pComboServerList, &QComboBox::currentTextChanged, this, &MainWindow::comboServerList_currentIndexChanged);
     connect(ui_->m_pActionRestore, &QAction::triggered, this, &MainWindow::showNormal);
     connect(ui_->m_pActionStartCmdApp, &QAction::triggered, this, &MainWindow::start_cmd_app);
-    connect(ui_->m_pActionStopCmdApp, &QAction::triggered, this, &MainWindow::stop_cmd_app);
+    connect(ui_->m_pActionStopCmdApp, &QAction::triggered, this, &MainWindow::stop_cmd_app_and_service);
     connect(ui_->m_pActionShowLog, &QAction::triggered, this, &MainWindow::showLogWindow);
     connect(ui_->m_pActionReload, &QAction::triggered, this, &MainWindow::restart_cmd_app);
-    connect(ui_->m_pActionQuit, &QAction::triggered, qApp, &QCoreApplication::quit);
+    connect(ui_->m_pActionQuit, &QAction::triggered, this, &MainWindow::quit_app);
 }
 
 void MainWindow::saveSettings()
@@ -665,6 +668,14 @@ void MainWindow::start_cmd_app()
 
     if (serviceMode)
     {
+#if defined(Q_OS_WIN)
+        // Stop or Quit may have stopped the service
+        if (!ensureServiceRunning()) {
+            m_ExpectedRunningState = kStopped;
+            set_connection_state(AppConnectionState::DISCONNECTED);
+            return;
+        }
+#endif
         QString command(app + " " + args.join(" "));
         m_IpcClient.sendCommand(command, appConfig().elevateMode());
     }
@@ -851,6 +862,28 @@ void MainWindow::stop_cmd_app()
 
     // reset so that new connects cause auto-hide.
     m_AlreadyHidden = false;
+}
+
+void MainWindow::stop_cmd_app_and_service()
+{
+    stop_cmd_app();
+#if defined(Q_OS_WIN)
+    // the empty command sent by stop_cmd_app() makes the service start
+    // nothing when it runs again; make sure it got there, then stop it
+    if (appConfig().processMode() == Service && isServiceRunning("InputLeap")) {
+        m_IpcClient.flush(1000);
+        m_IpcClient.disconnectFromHost();
+        if (controlService(false)) {
+            appendLogInfo("stopped the InputLeap service");
+        }
+    }
+#endif
+}
+
+void MainWindow::quit_app()
+{
+    stop_cmd_app_and_service();
+    QCoreApplication::quit();
 }
 
 void MainWindow::stopService()
@@ -1247,6 +1280,73 @@ void MainWindow::on_m_pButtonReload_clicked()
 }
 
 #if defined(Q_OS_WIN)
+bool MainWindow::controlService(bool start)
+{
+    SC_HANDLE manager = OpenSCManager(nullptr, nullptr, SC_MANAGER_CONNECT);
+    if (manager == nullptr) {
+        appendLogError("failed to open the service manager, error: " +
+                       QString::number(GetLastError()));
+        return false;
+    }
+    SC_HANDLE service = OpenServiceW(manager, L"InputLeap",
+                                     SERVICE_START | SERVICE_STOP | SERVICE_QUERY_STATUS);
+    if (service == nullptr) {
+        appendLogError("failed to open the InputLeap service, error: " +
+                       QString::number(GetLastError()));
+        CloseServiceHandle(manager);
+        return false;
+    }
+
+    // waits while the service is in state, at most 10 s
+    auto waitWhile = [service](DWORD state) {
+        SERVICE_STATUS status = {};
+        for (int i = 0; i < 100 && QueryServiceStatus(service, &status) &&
+                status.dwCurrentState == state; ++i) {
+            Sleep(100);
+        }
+        return status.dwCurrentState;
+    };
+
+    bool done = false;
+    if (start) {
+        // it may still be stopping after Stop
+        waitWhile(SERVICE_STOP_PENDING);
+        if (StartServiceW(service, 0, nullptr) ||
+                GetLastError() == ERROR_SERVICE_ALREADY_RUNNING) {
+            done = waitWhile(SERVICE_START_PENDING) == SERVICE_RUNNING;
+        }
+    }
+    else {
+        SERVICE_STATUS status = {};
+        done = ControlService(service, SERVICE_CONTROL_STOP, &status) ||
+            GetLastError() == ERROR_SERVICE_NOT_ACTIVE;
+    }
+    if (!done) {
+        appendLogError(QString("failed to %1 the InputLeap service, error: %2")
+                       .arg(start ? "start" : "stop").arg(GetLastError()));
+    }
+
+    CloseServiceHandle(service);
+    CloseServiceHandle(manager);
+    return done;
+}
+
+bool MainWindow::ensureServiceRunning()
+{
+    if (!isServiceRunning("InputLeap")) {
+        if (!controlService(true)) {
+            return false;
+        }
+        appendLogInfo("started the InputLeap service");
+    }
+    m_IpcClient.connectToHost();
+    if (!m_IpcClient.waitForConnected(5000)) {
+        appendLogError("could not connect to the InputLeap service");
+        return false;
+    }
+    return true;
+}
+
 bool MainWindow::isServiceRunning(QString name)
 {
     SC_HANDLE hSCManager;

@@ -125,6 +125,9 @@ public slots:
         void cmd_app_finished(int exitCode, QProcess::ExitStatus);
         void trayActivated(QSystemTrayIcon::ActivationReason reason);
         void stop_cmd_app();
+        // Stop and Quit: also stop the service on windows
+        void stop_cmd_app_and_service();
+        void quit_app();
         void logOutput();
         void logError();
         void bonjourInstallFinished();
@@ -152,6 +155,10 @@ public slots:
         void retranslateMenuBar();
 #if defined(Q_OS_WIN)
         bool isServiceRunning(QString name);
+        // start or stop the InputLeap service; true if done
+        bool controlService(bool start);
+        // start the service if needed and connect to it
+        bool ensureServiceRunning();
 #else
         bool isServiceRunning();
 #endif
