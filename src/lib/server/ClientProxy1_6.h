@@ -114,6 +114,7 @@ protected:
 
     // the clipboard being received
     std::string m_receivingClipboard;
+    std::size_t m_receivingClipboardSize = 0;
 
 protected:
     typedef bool (ClientProxy1_6::*MessageParser)(const std::uint8_t*);

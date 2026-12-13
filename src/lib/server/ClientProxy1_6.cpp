@@ -515,10 +515,11 @@ bool ClientProxy1_6::recvClipboard()
     ClipboardID id;
     std::uint32_t seq;
 
-    int r = ClipboardChunk::assemble(getStream(), m_receivingClipboard, id, seq);
+    int r = ClipboardChunk::assemble(getStream(), m_receivingClipboard,
+                                     m_receivingClipboardSize, id, seq);
 
     if (r == kStart) {
-        size_t size = ClipboardChunk::getExpectedSize();
+        size_t size = m_receivingClipboardSize;
         LOG_DEBUG("receiving clipboard %d size=%zd", id, size);
     } else if (r == kFinish) {
         LOG_DEBUG("received client \"%s\" clipboard %d seqnum=%d, size=%zd",

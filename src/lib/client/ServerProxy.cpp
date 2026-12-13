@@ -581,10 +581,11 @@ ServerProxy::setClipboard()
     ClipboardID id;
     std::uint32_t seq;
 
-    int r = ClipboardChunk::assemble(m_stream, m_receivingClipboard, id, seq);
+    int r = ClipboardChunk::assemble(m_stream, m_receivingClipboard,
+                                     m_receivingClipboardSize, id, seq);
 
     if (r == kStart) {
-        size_t size = ClipboardChunk::getExpectedSize();
+        size_t size = m_receivingClipboardSize;
         LOG_DEBUG("receiving clipboard %d size=%zd", id, size);
     }
     else if (r == kFinish) {

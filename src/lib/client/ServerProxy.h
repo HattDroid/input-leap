@@ -148,6 +148,7 @@ private:
     std::string m_receivedClipboard[kClipboardEnd];
     // the clipboard being received, in chunks
     std::string m_receivingClipboard;
+    std::size_t m_receivingClipboardSize = 0;
     // a reply to the messages being handled is to be sent
     bool m_replyPending = false;
 

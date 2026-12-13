@@ -28,7 +28,6 @@
 
 namespace inputleap {
 
-size_t ClipboardChunk::s_expectedSize = 0;
 ClipboardID ClipboardChunk::s_mirrorSource = 0;
 
 ClipboardChunk ClipboardChunk::start(ClipboardID id, std::uint32_t sequence,
@@ -73,8 +72,13 @@ ClipboardChunk ClipboardChunk::mirror(ClipboardID id, std::uint32_t sequence,
     return chunk;
 }
 
+// the expected size used to be kept here, one for all connections: on the
+// server, clipboards coming from two clients at once (one leaving while the
+// other's large transfer is still arriving) overwrote each other's, and both
+// transfers failed
 int ClipboardChunk::assemble(inputleap::IStream* stream, std::string& dataCached,
-                             ClipboardID& id, std::uint32_t& sequence)
+                             std::size_t& expectedSize, ClipboardID& id,
+                             std::uint32_t& sequence)
 {
     std::uint8_t mark;
     std::string data;
@@ -84,21 +88,21 @@ int ClipboardChunk::assemble(inputleap::IStream* stream, std::string& dataCached
     }
 
     if (mark == kDataStart) {
-        s_expectedSize = inputleap::string::stringToSizeType(data);
+        expectedSize = inputleap::string::stringToSizeType(data);
         LOG_DEBUG("start receiving clipboard data");
         dataCached.clear();
         // make room for all of it at once: growing it chunk by chunk copied
         // a large image many times and left up to twice the memory in use.
         // (bounded, since the size comes from the other computer.)
         static const std::size_t kMaxReserve = 256 * 1024 * 1024;
-        dataCached.reserve(std::min(s_expectedSize, kMaxReserve));
+        dataCached.reserve(std::min(expectedSize, kMaxReserve));
         return kStart;
     }
     else if (mark == kDataChunk) {
         // more than announced grew the buffer without limit, and only
         // failed at the end
-        if (data.size() > s_expectedSize - std::min(s_expectedSize, dataCached.size())) {
-            LOG_ERR("clipboard data exceeds the expected size=%zu", s_expectedSize);
+        if (data.size() > expectedSize - std::min(expectedSize, dataCached.size())) {
+            LOG_ERR("clipboard data exceeds the expected size=%zu", expectedSize);
             return kError;
         }
         dataCached.append(data);
@@ -118,8 +122,8 @@ int ClipboardChunk::assemble(inputleap::IStream* stream, std::string& dataCached
         if (id >= kClipboardEnd) {
             return kError;
         }
-        else if (s_expectedSize != dataCached.size()) {
-            LOG_ERR("corrupted clipboard data, expected size=%zd actual size=%zd", s_expectedSize, dataCached.size());
+        else if (expectedSize != dataCached.size()) {
+            LOG_ERR("corrupted clipboard data, expected size=%zd actual size=%zd", expectedSize, dataCached.size());
             return kError;
         }
         return kFinish;
