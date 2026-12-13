@@ -585,6 +585,8 @@ MSWindowsHook::install()
     // we need both hooks. if either fails, discard the other
     if (!g_hkMouse.set(WH_MOUSE_LL, &mouseLLHook, nullptr, 0) ||
         !g_hkKeyboard.set(WH_KEYBOARD_LL, &keyboardLLHook, nullptr, 0)) {
+        LOG_WARN("cannot install the mouse and keyboard hooks: error %lu",
+                 GetLastError());
         g_hkMouse.unset();
         g_hkKeyboard.unset();
         return false;
