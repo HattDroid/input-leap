@@ -135,27 +135,29 @@ void EiScreen::init_ei()
     events_->set_buffer(std::make_unique<EiEventQueueBuffer>(this, ei_, events_));
 }
 
+// the scroll remainder of a device, allocated with new: it was released
+// with free(), and only for the pointer, keyboard and absolute devices
+// (which are also in ei_devices_), and never when a device was removed
+static void free_device_data(struct ei_device* device)
+{
+    delete static_cast<ScrollRemainder*>(ei_device_get_user_data(device));
+    ei_device_set_user_data(device, nullptr);
+}
+
 void EiScreen::cleanup_ei()
 {
     if (ei_pointer_) {
-            free(ei_device_get_user_data(ei_pointer_));
-            ei_device_set_user_data(ei_pointer_, nullptr);
             ei_pointer_ = ei_device_unref(ei_pointer_);
     }
     if (ei_keyboard_) {
-            free(ei_device_get_user_data(ei_keyboard_));
-            ei_device_set_user_data(ei_keyboard_, nullptr);
             ei_keyboard_ = ei_device_unref(ei_keyboard_);
     }
     if (ei_abs_) {
-            free(ei_device_get_user_data(ei_abs_));
-            ei_device_set_user_data(ei_abs_, nullptr);
             ei_abs_ = ei_device_unref(ei_abs_);
     }
     ei_seat_ = ei_seat_unref(ei_seat_);
     for (auto it = ei_devices_.begin(); it != ei_devices_.end(); it++) {
-            free(ei_device_get_user_data(*it));
-            ei_device_set_user_data(*it, nullptr);
+            free_device_data(*it);
             ei_device_unref(*it);
     }
     ei_devices_.clear();
@@ -508,6 +510,7 @@ void EiScreen::remove_device(struct ei_device *device)
     for (auto it = ei_devices_.begin(); it != ei_devices_.end(); it++) {
         if (*it == device) {
             ei_devices_.erase(it);
+            free_device_data(device);
             ei_device_unref(device);
             break;
         }
@@ -770,7 +773,7 @@ void EiScreen::handle_system_event(const Event& sysevent)
                 if (seat == ei_seat_) {
                     add_device(device);
                 } else {
-                    LOG_INFO("seat %s is ignored", ei_seat_get_name(ei_seat_));
+                    LOG_INFO("seat %s is ignored", ei_seat_get_name(seat));
                 }
                 break;
             case EI_EVENT_DEVICE_REMOVED:
