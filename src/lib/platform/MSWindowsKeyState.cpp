@@ -1290,6 +1290,13 @@ MSWindowsKeyState::getGroups(GroupList& groups) const
 
 void MSWindowsKeyState::setWindowGroup(std::int32_t group)
 {
+	// (a group the layout list doesn't have, e.g. after layouts were
+	// removed, read past it)
+	if (group < 0 || static_cast<std::size_t>(group) >= m_groups.size()) {
+		LOG_DEBUG1("no keyboard layout for group %d", group);
+		return;
+	}
+
 	HWND targetWindow = GetForegroundWindow();
 
 	bool sysCharSet = true;
@@ -1369,6 +1376,13 @@ MSWindowsKeyState::getIDForKey(inputleap::KeyMap::KeyItem& item,
 		return id;
 
 	case 2:
+		// a character outside the BMP, as a surrogate pair (dropped as a
+		// left over dead key before)
+		if (unicode[0] >= 0xd800 && unicode[0] <= 0xdbff &&
+			unicode[1] >= 0xdc00 && unicode[1] <= 0xdfff) {
+			return 0x10000 + ((static_cast<KeyID>(unicode[0]) - 0xd800) << 10) +
+				(static_cast<KeyID>(unicode[1]) - 0xdc00);
+		}
 		// left over dead key in buffer. this used to recurse,
 		// but apparently this causes a stack overflow, so just
 		// return no key instead.
