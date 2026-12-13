@@ -40,6 +40,9 @@ QString CommandProcess::run()
         if (!m_Input.isEmpty()) {
             process.write(m_Input.toStdString().c_str());
         }
+        // end of input: a command reading it waited for that until the
+        // 30 second timeout below
+        process.closeWriteChannel();
 
         if (process.waitForFinished()) {
             output = process.readAllStandardOutput().trimmed();

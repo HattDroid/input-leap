@@ -17,7 +17,7 @@
 
 #include "AppLocale.h"
 
-#include <QResource>
+#include <QFile>
 #include <QXmlStreamReader>
 #include <QDebug>
 
@@ -28,8 +28,11 @@ AppLocale::AppLocale()
 
 void AppLocale::loadLanguages()
 {
-    QResource resource(":/res/lang/Languages.xml");
-    QByteArray bytes(reinterpret_cast<const char*>(resource.data()), resource.size());
+    // read through QFile, which decompresses: QResource::data() gives the
+    // stored bytes, compressed whenever rcc chose to compress the file
+    QFile file(":/res/lang/Languages.xml");
+    file.open(QIODevice::ReadOnly);
+    QByteArray bytes = file.readAll();
     QXmlStreamReader xml(bytes);
 
     while (!xml.atEnd())
