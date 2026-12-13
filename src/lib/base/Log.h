@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include <atomic>
 #include "Fwd.h"
 #include "arch/IArchMultithread.h"
 #include "arch/Arch.h"
@@ -112,7 +113,7 @@ public:
                const char* format, ...);
 
     //! Get the minimum priority level.
-    int getFilter() const;
+    int getFilter() const { return m_maxPriority.load(std::memory_order_relaxed); }
 
     //! Get the filter name of the current filter level.
     const char* getFilterName() const;
@@ -139,7 +140,7 @@ private:
     mutable std::mutex m_mutex;
     OutputterList m_outputters;
     OutputterList m_alwaysOutputters;
-    int m_maxPriority;
+    std::atomic<int> m_maxPriority;
 };
 
 /*!
@@ -159,12 +160,17 @@ call to Log::print.  Otherwise it expands to a call to Log::printt,
 which includes the filename and line number.
 */
 
+// the level is checked before the arguments are evaluated, so that a
+// filtered message costs nothing, e.g. building a name for a debug message
+// on every mouse motion
 #if defined(NOLOGGING)
 #define LOG(...) do { } while(0)
 #elif defined(NDEBUG)
-#define LOG(pri_, ...) CLOG->print(pri_, nullptr, 0, __VA_ARGS__)
+#define LOG(pri_, ...) do { if ((pri_) <= CLOG->getFilter()) \
+    CLOG->print(pri_, nullptr, 0, __VA_ARGS__); } while (0)
 #else
-#define LOG(pri_, ...) CLOG->print(pri_, __FILE__, __LINE__, __VA_ARGS__)
+#define LOG(pri_, ...) do { if ((pri_) <= CLOG->getFilter()) \
+    CLOG->print(pri_, __FILE__, __LINE__, __VA_ARGS__); } while (0)
 #endif
 
 // the CLOG_* defines %z and an octal number (060=0, 071=9),
