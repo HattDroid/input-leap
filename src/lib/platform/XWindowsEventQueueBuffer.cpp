@@ -22,6 +22,8 @@
 #include "base/Event.h"
 #include "base/IEventQueue.h"
 
+#include <cerrno>
+#include <chrono>
 #include <fcntl.h>
 #include <unistd.h>
 #include <poll.h>
@@ -100,33 +102,36 @@ XWindowsEventQueueBuffer::waitForEvent(double dtimeout)
     pfds[0].events = POLLIN;
     pfds[1].fd     = m_pipefd[0];
     pfds[1].events = POLLIN;
-    int timeout    = (dtimeout < 0.0) ? -1 :
-                        static_cast<int>(1000.0 * dtimeout);
-    int remaining  =  timeout;
-    int retval     =  0;
-    // It's possible that the X server has queued events locally
-    // in xlib's event buffer and not pushed on to the fd. Hence we
-    // can't simply monitor the fd as we may never be woken up.
-    // ie addEvent calls flush, XFlush may not send via the fd hence
-    // there is an event waiting to be sent but we must exit the poll
-    // before it can.
-    // Instead we poll for a brief period of time (so if events
-    // queued locally in the xlib buffer can be processed)
-    // and continue doing this until timeout is reached.
-    // The human eye can notice 60hz (ansi) which is 16ms, however
-    // we want to give the cpu a chance s owe up this to 25ms
-#define TIMEOUT_DELAY 25
-
-    while (((dtimeout < 0.0) || (remaining > 0)) && getPendingCountLocked() == 0 && retval == 0) {
-        retval = poll(pfds, 2, TIMEOUT_DELAY); //16ms = 60hz, but we make it > to play nicely with the cpu
-        if (pfds[1].revents & POLLIN) {
-            read_response = read(m_pipefd[0], buf, 15);
-            if (read_response < 0)
-            {
-                // todo: handle read response
+    // events that Xlib read into its own buffer without the socket being
+    // readable any more are caught by checking the pending count before
+    // each poll: while we wait, only addEvent() uses the display, and it
+    // wakes us through the pipe.  so we can sleep until something happens
+    // instead of waking up every few milliseconds.
+    auto deadline = std::chrono::steady_clock::now() +
+                    std::chrono::duration<double>(dtimeout < 0.0 ? 0.0 : dtimeout);
+    while (getPendingCountLocked() == 0) {
+        int timeout = -1;
+        if (dtimeout >= 0.0) {
+            auto left = std::chrono::duration_cast<std::chrono::microseconds>(
+                            deadline - std::chrono::steady_clock::now()).count();
+            if (left <= 0) {
+                break;
+            }
+            // round up, so that we don't wake up just before the deadline
+            timeout = static_cast<int>((left + 999) / 1000);
+        }
+        int retval = poll(pfds, 2, timeout);
+        if (retval < 0 && errno != EINTR) {
+            break;
+        }
+        if (retval > 0 && (pfds[1].revents & POLLIN) != 0) {
+            // woken by addEvent(): drain the pipe
+            while (read(m_pipefd[0], buf, sizeof(buf)) > 0) {
             }
         }
-        remaining-=TIMEOUT_DELAY;
+        if (retval > 0) {
+            break;
+        }
     }
 
     {
