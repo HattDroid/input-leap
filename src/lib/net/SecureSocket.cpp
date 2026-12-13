@@ -146,7 +146,6 @@ TCPSocket::EJobResult
 SecureSocket::doRead()
 {
     std::uint8_t buffer[4096];
-    memset(buffer, 0, sizeof(buffer));
     int bytesRead = 0;
     int status = 0;
 
@@ -212,24 +211,20 @@ SecureSocket::doWrite()
     if (!isSecureReady())
         return kRetry;
 
+    // a retry must pass the same bytes again.  they stay at the head of
+    // the output buffer until written, which may move them when it grows
+    // (allowed by SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER), so no copy is made
     if (do_write_retry_) {
         bufferSize = do_write_retry_size_;
     } else {
         bufferSize = m_outputBuffer.getSize();
-        if (bufferSize > do_write_retry_buffer_size_) {
-            do_write_retry_buffer_.reset(new char[bufferSize]);
-            do_write_retry_buffer_size_ = bufferSize;
-        }
-        if (bufferSize > 0) {
-            std::memcpy(do_write_retry_buffer_.get(), m_outputBuffer.peek(bufferSize), bufferSize);
-        }
     }
 
     if (bufferSize == 0) {
         return kRetry;
     }
 
-    status = secureWrite(do_write_retry_buffer_.get(), bufferSize, bytesWrote);
+    status = secureWrite(m_outputBuffer.peek(bufferSize), bufferSize, bytesWrote);
     if (status > 0) {
         do_write_retry_ = false;
     } else if (status < 0) {
@@ -415,6 +410,7 @@ SecureSocket::createSSL()
     if (m_ssl->m_ssl == nullptr) {
         assert(m_ssl->m_context != nullptr);
         m_ssl->m_ssl = SSL_new(m_ssl->m_context);
+        SSL_set_mode(m_ssl->m_ssl, SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER);
     }
 }
 

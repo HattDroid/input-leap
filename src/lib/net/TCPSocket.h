@@ -75,6 +75,9 @@ protected:
     virtual EJobResult doRead();
     virtual EJobResult doWrite();
 
+    // doWrite(), turning socket errors into the matching events and state
+    EJobResult writeAndHandleErrors();
+
     void removeJob();
     void setJob(std::unique_ptr<ISocketMultiplexerJob>&& job);
     MultiplexerJobStatus newJobOrStopServicing();

@@ -106,8 +106,6 @@ private:
     // FIXME: using std::vector would simplify logic significantly.
     bool do_write_retry_ = false;
     std::uint32_t do_write_retry_size_ = 0;
-    std::unique_ptr<char[]> do_write_retry_buffer_;
-    std::size_t do_write_retry_buffer_size_ = 0;
 };
 
 } // namespace inputleap
