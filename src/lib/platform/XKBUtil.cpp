@@ -1336,6 +1336,21 @@ XKBUtil::mapKeySymToKeyID(KeySym k)
 {
     initKeyMaps();
 
+    // Unicode keysyms, 0x01000000 plus the code point, which layouts use
+    // for characters without a legacy keysym (these mapped to no key, so
+    // such keys could neither be sent nor typed)
+    if ((k & 0xff000000) == 0x01000000) {
+        KeySym c = k & 0x00ffffff;
+        // (not surrogates, nor 0xe000-0xefff, where key ids are special keys)
+        if (c >= 0x100 && c <= 0x10ffff && !(c >= 0xd800 && c <= 0xefff)) {
+            return static_cast<KeyID>(c);
+        }
+        if (c >= 0x20 && c < 0x100 && !(c >= 0x7f && c < 0xa0)) {
+            // (Latin-1, normally given by its legacy keysym)
+            return static_cast<KeyID>(c);
+        }
+    }
+
     switch (k & 0xffffff00) {
     case 0x0000:
         // Latin-1
