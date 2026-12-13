@@ -24,6 +24,8 @@
 #include "base/String.h"
 #include <cstring>
 
+#include <algorithm>
+
 namespace inputleap {
 
 size_t ClipboardChunk::s_expectedSize = 0;
@@ -85,9 +87,20 @@ int ClipboardChunk::assemble(inputleap::IStream* stream, std::string& dataCached
         s_expectedSize = inputleap::string::stringToSizeType(data);
         LOG_DEBUG("start receiving clipboard data");
         dataCached.clear();
+        // make room for all of it at once: growing it chunk by chunk copied
+        // a large image many times and left up to twice the memory in use.
+        // (bounded, since the size comes from the other computer.)
+        static const std::size_t kMaxReserve = 256 * 1024 * 1024;
+        dataCached.reserve(std::min(s_expectedSize, kMaxReserve));
         return kStart;
     }
     else if (mark == kDataChunk) {
+        // more than announced grew the buffer without limit, and only
+        // failed at the end
+        if (data.size() > s_expectedSize - std::min(s_expectedSize, dataCached.size())) {
+            LOG_ERR("clipboard data exceeds the expected size=%zu", s_expectedSize);
+            return kError;
+        }
         dataCached.append(data);
         return kNotFinish;
     }
