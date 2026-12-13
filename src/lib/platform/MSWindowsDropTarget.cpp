@@ -121,26 +121,37 @@ getDropData(IDataObject* dataObject)
     if (dataObject->QueryGetData(&fmtEtc) == S_OK) {
         if (dataObject->GetData(&fmtEtc, &stgMed) == S_OK) {
             // get data here
-            PVOID data = GlobalLock(stgMed.hGlobal);
+            const DROPFILES* dropFiles = static_cast<const DROPFILES*>(GlobalLock(stgMed.hGlobal));
 
             // data object global handler contains:
-            // DROPFILESfilename1 filename2 two spaces as the end
+            // DROPFILES, then the file names, each null terminated, from
+            // the offset it gives (assumed to directly follow it before)
             // TODO: get multiple filenames
-            wchar_t* wcData = (wchar_t*)((LPBYTE)data + sizeof(DROPFILES));
+            if (dropFiles != nullptr && dropFiles->fWide) {
+                const wchar_t* wcData = reinterpret_cast<const wchar_t*>(
+                    reinterpret_cast<const BYTE*>(dropFiles) + dropFiles->pFiles);
 
-            // convert wchar to char
-            char* filename = new char[wcslen(wcData) + 1];
-            filename[wcslen(wcData)] = '\0';
-            wcstombs(filename, wcData, wcslen(wcData));
+                // convert wchar to char
+                char* filename = new char[wcslen(wcData) + 1];
+                filename[wcslen(wcData)] = '\0';
+                wcstombs(filename, wcData, wcslen(wcData));
 
-            MSWindowsDropTarget::instance().setDraggingFilename(filename);
+                MSWindowsDropTarget::instance().setDraggingFilename(filename);
 
-            GlobalUnlock(stgMed.hGlobal);
+                delete[] filename;
+            }
+            else if (dropFiles != nullptr) {
+                // ANSI names (these were read as wide characters)
+                MSWindowsDropTarget::instance().setDraggingFilename(
+                    const_cast<char*>(reinterpret_cast<const char*>(dropFiles) + dropFiles->pFiles));
+            }
+
+            if (dropFiles != nullptr) {
+                GlobalUnlock(stgMed.hGlobal);
+            }
 
             // release the data using the COM API
             ReleaseStgMedium(&stgMed);
-
-            delete[] filename;
         }
     }
 }
