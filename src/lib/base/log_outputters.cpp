@@ -245,12 +245,17 @@ FileLogOutputter::FileLogOutputter(const char* logFile)
 
 FileLogOutputter::~FileLogOutputter()
 {
+    close();
 }
 
 void
 FileLogOutputter::setLogFilename(const char* logFile)
 {
     assert(logFile != nullptr);
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (stream_.is_open()) {
+        stream_.close();
+    }
     m_fileName = logFile;
 }
 
@@ -259,22 +264,36 @@ FileLogOutputter::write(ELevel level, const char *message)
 {
     (void) level;
 
-    bool moveFile = false;
-
-    std::ofstream m_handle;
-    inputleap::open_utf8_path(m_handle, m_fileName, std::fstream::app);
-    if (m_handle.is_open() && m_handle.fail() != true) {
-        m_handle << message << std::endl;
-
-        // when file size exceeds limits, move to 'old log' filename.
-        size_t p = m_handle.tellp();
-        if (p > (kFileSizeLimit * 1024)) {
-            moveFile = true;
+    // the file is kept open: it used to be opened and closed for every
+    // line, which is slow (more so on Windows) with many lines a second
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!stream_.is_open()) {
+        inputleap::open_utf8_path(stream_, m_fileName, std::fstream::app);
+        if (!stream_.is_open() || stream_.fail()) {
+            stream_.close();
+            stream_.clear();
+            return true;
         }
     }
-    m_handle.close();
+
+    // flushed per line, as before, so the file is current
+    bool moveFile = false;
+    stream_ << message << std::endl;
+    if (stream_.fail()) {
+        // e.g. the disk is full: try opening it again with the next line
+        stream_.close();
+        stream_.clear();
+        return true;
+    }
+
+    // when file size exceeds limits, move to 'old log' filename.
+    std::streamoff p = stream_.tellp();
+    if (p > static_cast<std::streamoff>(kFileSizeLimit * 1024)) {
+        moveFile = true;
+    }
 
     if (moveFile) {
+        stream_.close();
         std::string oldLogFilename = inputleap::string::sprintf("%s.1", m_fileName.c_str());
         remove(oldLogFilename.c_str());
         rename(m_fileName.c_str(), oldLogFilename.c_str());
@@ -286,7 +305,13 @@ FileLogOutputter::write(ELevel level, const char *message)
 void FileLogOutputter::open(const char *title) { (void) title; }
 
 void
-FileLogOutputter::close() {}
+FileLogOutputter::close()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (stream_.is_open()) {
+        stream_.close();
+    }
+}
 
 void FileLogOutputter::show(bool showIfEmpty) { (void) showIfEmpty; }
 

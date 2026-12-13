@@ -25,6 +25,7 @@
 #include <deque>
 #include <list>
 #include <fstream>
+#include <mutex>
 #include <string>
 
 namespace inputleap {
@@ -85,7 +86,9 @@ public:
     void setLogFilename(const char* title);
 
 private:
+    std::mutex mutex_;
     std::string m_fileName;
+    std::ofstream stream_;
 };
 
 //! Write log to system log
