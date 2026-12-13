@@ -105,6 +105,8 @@ private:
     // The following are used only from doWrite()
     // FIXME: using std::vector would simplify logic significantly.
     bool do_write_retry_ = false;
+    // whether a handshake that must be retried waits to write (else to read)
+    bool handshake_wants_write_ = false;
     std::uint32_t do_write_retry_size_ = 0;
 };
 

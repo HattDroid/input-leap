@@ -42,7 +42,6 @@ namespace inputleap {
 #define MAX_ERROR_SIZE 65535
 
 static const std::size_t MAX_INPUT_BUFFER_SIZE = 1024 * 1024;
-static const float s_retryDelay = 0.01f;
 
 enum {
     kMsgSize = 128
@@ -430,11 +429,11 @@ SecureSocket::secureAccept(int socket)
     checkResult(r, secure_accept_retry_);
 
     if (isFatal()) {
-        // tell user and sleep so the socket isn't hammered.
+        // the socket is no longer serviced after this, so there is no need
+        // to sleep, which held up every other socket for a second
         LOG_ERR("failed to accept secure socket");
         LOG_INFO("client connection may not be secure");
         m_secureReady = false;
-        inputleap::this_thread_sleep(1);
         secure_accept_retry_ = 0;
         return -1; // Failed, error out
     }
@@ -465,9 +464,10 @@ SecureSocket::secureAccept(int socket)
 
     // If not fatal and retry is set, not ready, and return retry
     if (secure_accept_retry_ > 0) {
+        // the retry job waits in poll() until the socket is ready, sleeping
+        // here would only hold up every other socket
         LOG_DEBUG2("retry accepting secure socket");
         m_secureReady = false;
-        inputleap::this_thread_sleep(s_retryDelay);
         return 0;
     }
 
@@ -508,7 +508,6 @@ SecureSocket::secureConnect(int socket)
     if (secure_connect_retry_ > 0) {
         LOG_DEBUG2("retry connect secure socket");
         m_secureReady = false;
-        inputleap::this_thread_sleep(s_retryDelay);
         return 0;
     }
 
@@ -554,6 +553,7 @@ SecureSocket::checkResult(int status, int& retry)
         break;
 
     case SSL_ERROR_WANT_READ:
+        handshake_wants_write_ = false;
         retry++;
         LOG_DEBUG2("want to read, error=%d, attempt=%d", errorCode, retry);
         break;
@@ -563,16 +563,19 @@ SecureSocket::checkResult(int status, int& retry)
         // select action actually triggers on a write. This isn't necessary for
         // m_readable because the socket logic is always readable
         m_writable = true;
+        handshake_wants_write_ = true;
         retry++;
         LOG_DEBUG2("want to write, error=%d, attempt=%d", errorCode, retry);
         break;
 
     case SSL_ERROR_WANT_CONNECT:
+        handshake_wants_write_ = true;
         retry++;
         LOG_DEBUG2("want to connect, error=%d, attempt=%d", errorCode, retry);
         break;
 
     case SSL_ERROR_WANT_ACCEPT:
+        handshake_wants_write_ = true;
         retry++;
         LOG_DEBUG2("want to accept, error=%d, attempt=%d", errorCode, retry);
         break;
@@ -732,12 +735,13 @@ MultiplexerJobStatus SecureSocket::serviceConnect(ISocketMultiplexerJob* job,
         return newJobOrStopServicing();
     }
 
-    // Retry case
+    // Retry case: wait for what the handshake needs.  waiting for the
+    // socket to be writable when it needs to read would wake us at once.
     return {
         true,
         std::make_unique<TSocketMultiplexerMethodJob>([this](auto j, auto r, auto w, auto e)
                                                       { return serviceConnect(j, r, w, e); },
-                                                      getSocket(), isReadable(), isWritable())
+                                                      getSocket(), true, handshake_wants_write_)
     };
 }
 
@@ -768,12 +772,12 @@ MultiplexerJobStatus SecureSocket::serviceAccept(ISocketMultiplexerJob* job,
         return newJobOrStopServicing();
     }
 
-    // Retry case
+    // Retry case: wait for what the handshake needs (see serviceConnect())
     return {
         true,
         std::make_unique<TSocketMultiplexerMethodJob>([this](auto j, auto r, auto w, auto e)
                                                       { return serviceAccept(j, r, w, e); },
-                                                      getSocket(), isReadable(), isWritable())
+                                                      getSocket(), true, handshake_wants_write_)
     };
 }
 
