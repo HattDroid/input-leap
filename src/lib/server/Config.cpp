@@ -363,14 +363,19 @@ bool Config::isValidScreenName(const std::string& name) const
 		}
 
 		// check first and last characters
-		if (!(isalnum(name[b]) || name[b] == '_') ||
-			!(isalnum(name[e - 1]) || name[e - 1] == '_')) {
+		// (as unsigned char: a non-ASCII byte is negative as char,
+		// which these functions don't take)
+		auto alnum = [&](std::string::size_type i) {
+			return isalnum(static_cast<unsigned char>(name[i])) != 0;
+		};
+		if (!(alnum(b) || name[b] == '_') ||
+			!(alnum(e - 1) || name[e - 1] == '_')) {
 			return false;
 		}
 
 		// check interior characters
         for (std::string::size_type i = b; i < e; ++i) {
-			if (!isalnum(name[i]) && name[i] != '_' && name[i] != '-') {
+			if (!alnum(i) && name[i] != '_' && name[i] != '-') {
 				return false;
 			}
 		}
@@ -1880,10 +1885,11 @@ bool ConfigReadContext::readLine(std::string& line)
 		if (!line.empty()) {
 			// make sure there are no invalid characters
 			for (i = 0; i < line.length(); ++i) {
-				if (!isgraph(line[i]) && line[i] != ' ' && line[i] != '\t') {
+				const unsigned char c = static_cast<unsigned char>(line[i]);
+				if (!isgraph(c) && c != ' ' && c != '\t') {
 					throw XConfigRead(*this,
 								"invalid character %{1}",
-								inputleap::string::sprintf("%#2x", line[i]));
+								inputleap::string::sprintf("%#2x", c));
 				}
 			}
 
