@@ -18,127 +18,55 @@
 
 #include "io/StreamBuffer.h"
 
-//
-// StreamBuffer
-//
-
 #include <cassert>
+#include <cstring>
 
-const std::uint32_t StreamBuffer::kChunkSize = 4096;
+// read bytes are only dropped once there are this many and they are at
+// least half of the buffer, so dropping them copies little and rarely
+static const std::size_t kCompactSize = 64 * 1024;
 
-StreamBuffer::StreamBuffer() :
-    m_size(0),
-    m_headUsed(0)
-{
-    // do nothing
-}
-
-StreamBuffer::~StreamBuffer()
-{
-    // do nothing
-}
+// an empty buffer gives back its memory if it holds more than this, so
+// a large transfer, e.g. a clipboard, does not keep it forever
+static const std::size_t kKeepCapacity = 1024 * 1024;
 
 const void* StreamBuffer::peek(std::uint32_t n)
 {
-    assert(n <= m_size);
-
-    // if requesting no data then return nullptr so we don't try to access
-    // an empty list.
+    assert(n <= getSize());
     if (n == 0) {
         return nullptr;
     }
-
-    // reserve space in first chunk
-    auto head = m_chunks.begin();
-    head->reserve(n + m_headUsed);
-
-    // consolidate chunks into the first chunk until it has n bytes
-    auto scan = head;
-    ++scan;
-    while (head->size() - m_headUsed < n && scan != m_chunks.end()) {
-        head->insert(head->end(), scan->begin(), scan->end());
-        scan = m_chunks.erase(scan);
-    }
-
-    return static_cast<const void*>(&(head->begin()[m_headUsed]));
+    return m_data.data() + m_head;
 }
 
 void StreamBuffer::pop(std::uint32_t n)
 {
-    // discard all chunks if n is greater than or equal to m_size
-    if (n >= m_size) {
-        m_size     = 0;
-        m_headUsed = 0;
-        m_chunks.clear();
+    if (n >= getSize()) {
+        clear();
         return;
     }
-
-    // update size
-    m_size -= n;
-
-    // discard chunks until more than n bytes would've been discarded
-    auto scan = m_chunks.begin();
-    assert(scan != m_chunks.end());
-    while (scan->size() - m_headUsed <= n) {
-        n -= static_cast<std::uint32_t>(scan->size()) - m_headUsed;
-        m_headUsed = 0;
-        scan       = m_chunks.erase(scan);
-        assert(scan != m_chunks.end());
-    }
-
-    // remove left over bytes from the head chunk
-    if (n > 0) {
-        m_headUsed += n;
+    m_head += n;
+    if (m_head >= kCompactSize && m_head * 2 >= m_data.size()) {
+        m_data.erase(m_data.begin(), m_data.begin() + m_head);
+        m_head = 0;
     }
 }
 
 void StreamBuffer::write(const void* vdata, std::uint32_t n)
 {
     assert(vdata != nullptr);
-
-    // ignore if no data, otherwise update size
     if (n == 0) {
         return;
     }
-    m_size += n;
-
-    // cast data to bytes
     const std::uint8_t* data = static_cast<const std::uint8_t*>(vdata);
-
-    // point to last chunk if it has space, otherwise append an empty chunk
-    auto scan = m_chunks.end();
-    if (scan != m_chunks.begin()) {
-        --scan;
-        if (scan->size() >= kChunkSize) {
-            ++scan;
-        }
-    }
-    if (scan == m_chunks.end()) {
-        scan = m_chunks.insert(scan, Chunk());
-    }
-
-    // append data in chunks
-    while (n > 0) {
-        // choose number of bytes for next chunk
-        assert(scan->size() <= kChunkSize);
-        std::uint32_t count = kChunkSize - static_cast<std::uint32_t>(scan->size());
-        if (count > n)
-            count = n;
-
-        // transfer data
-        scan->insert(scan->end(), data, data + count);
-        n    -= count;
-        data += count;
-
-        // append another empty chunk if we're not done yet
-        if (n > 0) {
-            ++scan;
-            scan = m_chunks.insert(scan, Chunk());
-        }
-    }
+    m_data.insert(m_data.end(), data, data + n);
 }
 
-std::uint32_t StreamBuffer::getSize() const
+void StreamBuffer::clear()
 {
-    return m_size;
+    if (m_data.capacity() > kKeepCapacity) {
+        std::vector<std::uint8_t>().swap(m_data);
+    } else {
+        m_data.clear();
+    }
+    m_head = 0;
 }
