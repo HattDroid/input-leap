@@ -567,6 +567,9 @@ BaseClientProxy* Server::getNeighbor(BaseClientProxy* src, EDirection dir, std::
 
 	// search for the closest neighbor that exists in direction dir
 	float tTmp;
+	// unconnected screens already skipped: a configuration where they link
+	// back to each other made this loop forever
+	std::set<std::string> skipped;
 	for (;;) {
         std::string dstName(m_config->getNeighbor(srcName, dir, t, &tTmp));
 
@@ -590,6 +593,10 @@ BaseClientProxy* Server::getNeighbor(BaseClientProxy* src, EDirection dir, std::
 
 		// skip over unconnected screen
 		LOG_DEBUG2("ignored \"%s\" on %s of \"%s\"", dstName.c_str(), Config::dirName(dir), srcName.c_str());
+		if (!skipped.insert(dstName).second) {
+			LOG_DEBUG2("no connected neighbor on %s of \"%s\" (loop)", Config::dirName(dir), getName(src).c_str());
+			return nullptr;
+		}
 		srcName = dstName;
 
 		// use position on skipped screen
