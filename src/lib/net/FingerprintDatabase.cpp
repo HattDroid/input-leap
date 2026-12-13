@@ -45,6 +45,12 @@ void FingerprintDatabase::read_stream(std::istream& stream)
 
     std::string line;
     while (std::getline(stream, line)) {
+        // a file edited on Windows has CRLF line ends: the CR made the
+        // line invalid hex, so that fingerprint wasn't trusted
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' ||
+                                 line.back() == '\t')) {
+            line.pop_back();
+        }
         if (line.empty()) {
             continue;
         }
