@@ -84,7 +84,10 @@ std::string MSWindowsClipboardHTMLConverter::doToIClipboard(const std::string& d
     // convert args to integers
     std::int32_t start = (std::int32_t)atoi(startArg.c_str());
     std::int32_t end   = (std::int32_t)atoi(endArg.c_str());
-    if (start <= 0 || end <= 0 || start >= end) {
+    // the offsets come from whichever program put the HTML there: one past
+    // the end made substr() throw
+    if (start <= 0 || end <= 0 || start >= end ||
+            static_cast<std::size_t>(start) >= data.size()) {
         return std::string();
     }
 
