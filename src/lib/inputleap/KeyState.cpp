@@ -845,8 +845,10 @@ void KeyState::fakeKeys(const Keystrokes& keys, std::uint32_t count)
         if (k->m_type == Keystroke::kButton && k->m_data.m_button.m_repeat) {
             // repeat from here up to but not including the next key
             // with m_repeat == false count times.
+            // count down a copy: count itself used to wrap around to
+            // 2^32 - 1 here, so a second repeat segment would loop forever
             auto start = k;
-            while (count-- > 0) {
+            for (std::uint32_t n = count; n > 0; --n) {
                 // send repeating events
                 for (k = start; k != keys.end() &&
                                 k->m_type == Keystroke::kButton &&
