@@ -1168,17 +1168,23 @@ void Server::sendClipboard(BaseClientProxy* dst, ClipboardID id)
 			selectionMirrorsClipboard()) {
 		// the selection is the same single clipboard as the regular one on
 		// the screen it came from
-		if (dst == m_primaryClient) {
-			// local: no data to save, just honor the preference
-			if (m_args.m_mirrorSelection) {
-				dst->setClipboard(id, &m_clipboards[id].m_clipboard);
+		if (!wantsMirroredSelection(dst)) {
+			// the screen keeps its own selection
+			if (dst != m_primaryClient) {
+				dst->mirrorClipboard(id, kClipboardClipboard, false);
 			}
+			return;
 		}
-		else {
+		// only tell the screen to copy its regular clipboard if we really
+		// have the same data for both, e.g. not when reading the regular
+		// clipboard failed but reading the selection didn't
+		if (dst != m_primaryClient &&
+				m_clipboards[kClipboardClipboard].m_clipboardData ==
+				m_clipboards[kClipboardSelection].m_clipboardData) {
 			// don't send the data a second time
-			dst->mirrorClipboard(id, kClipboardClipboard, wantsMirroredSelection(dst));
+			dst->mirrorClipboard(id, kClipboardClipboard, true);
+			return;
 		}
-		return;
 	}
 	dst->setClipboard(id, &m_clipboards[id].m_clipboard);
 }
