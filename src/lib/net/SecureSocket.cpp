@@ -144,7 +144,8 @@ SecureSocket::secureAccept()
 TCPSocket::EJobResult
 SecureSocket::doRead()
 {
-    std::uint8_t buffer[4096];
+    // a whole TLS record (at most 16 KiB) per read instead of a quarter
+    std::uint8_t buffer[16 * 1024];
     int bytesRead = 0;
     int status = 0;
 

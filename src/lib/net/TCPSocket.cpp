@@ -371,7 +371,8 @@ TCPSocket::EJobResult TCPSocket::writeAndHandleErrors()
 TCPSocket::EJobResult
 TCPSocket::doRead()
 {
-    std::uint8_t buffer[4096];
+    // a large transfer (a clipboard image) took a system call per 4 KiB
+    std::uint8_t buffer[16 * 1024];
     size_t bytesRead = 0;
 
     bytesRead = ARCH->readSocket(m_socket, buffer, sizeof(buffer));
