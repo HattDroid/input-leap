@@ -2136,15 +2136,10 @@ Server::sendDragInfo(BaseClientProxy* newScreen)
     std::uint32_t fileCount = DragInformation::setupDragInfo(m_dragFileList, infoString);
 
 	if (fileCount > 0) {
-		char* info = nullptr;
-		size_t size = infoString.size();
-		info = new char[size];
-		memcpy(info, infoString.c_str(), size);
-
 		LOG_DEBUG2("sending drag information to client");
-		LOG_DEBUG3("dragging file list: %s", info);
-		LOG_DEBUG3("dragging file list string size: %zi", size);
-		newScreen->sendDragInfo(fileCount, info, size);
+		LOG_DEBUG3("dragging file list: %s", infoString.c_str());
+		LOG_DEBUG3("dragging file list string size: %zu", infoString.size());
+		newScreen->sendDragInfo(fileCount, infoString.data(), infoString.size());
 	}
 }
 
