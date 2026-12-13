@@ -245,18 +245,25 @@ ArchMultithreadPosix::closeThread(ArchThread thread)
 {
     assert(thread != nullptr);
 
-    // decrement ref count and clean up thread if no more references
-    if (--thread->m_refCount == 0) {
+    // decrement ref count and clean up thread if no more references.  under
+    // the lock, as the count is changed everywhere else: a thread exiting
+    // while another releases it could lose a decrement or delete it twice
+    bool last = false;
+    {
+        std::lock_guard<std::mutex> lock(m_threadMutex);
+        if (--thread->m_refCount == 0) {
+            last = true;
+
+            // remove thread from list
+            assert(findNoRef(thread->m_thread) == thread);
+            erase(thread);
+        }
+    }
+
+    if (last) {
         // detach from thread (unless it's the main thread)
         if (thread->func_) {
             pthread_detach(thread->m_thread);
-        }
-
-        // remove thread from list
-        {
-            std::lock_guard<std::mutex> lock(m_threadMutex);
-            assert(findNoRef(thread->m_thread) == thread);
-            erase(thread);
         }
 
         // done with thread
@@ -267,6 +274,7 @@ ArchMultithreadPosix::closeThread(ArchThread thread)
 ArchThread
 ArchMultithreadPosix::copyThread(ArchThread thread)
 {
+    std::lock_guard<std::mutex> lock(m_threadMutex);
     refThread(thread);
     return thread;
 }
