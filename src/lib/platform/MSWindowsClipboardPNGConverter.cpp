@@ -16,9 +16,47 @@
 
 #include "platform/MSWindowsClipboardPNGConverter.h"
 
+#include "base/Log.h"
+
 #include <cstring>
+#include <vector>
+#include <objbase.h>
+#include <shlwapi.h>
+#include <wincodec.h>
+
+#pragma comment(lib, "windowscodecs.lib")
+#pragma comment(lib, "shlwapi.lib")
 
 namespace inputleap {
+
+namespace {
+
+// releases a COM interface pointer when it goes out of scope
+template <typename T>
+class ComPtr {
+public:
+    ~ComPtr() { if (p_) p_->Release(); }
+    T** operator&() { return &p_; }
+    T* operator->() const { return p_; }
+    explicit operator bool() const { return p_ != nullptr; }
+    T* get() const { return p_; }
+    void attach(T* p) { if (p_) p_->Release(); p_ = p; }
+private:
+    T* p_ = nullptr;
+};
+
+// initializes COM on this thread for the lifetime of the object, unless the
+// thread already uses COM with another threading model, which is fine too
+class ComInit {
+public:
+    ComInit() : hr_(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)) {}
+    ~ComInit() { if (SUCCEEDED(hr_)) CoUninitialize(); }
+    bool ok() const { return SUCCEEDED(hr_) || hr_ == RPC_E_CHANGED_MODE; }
+private:
+    HRESULT hr_;
+};
+
+} // namespace
 
 MSWindowsClipboardPNGConverter::MSWindowsClipboardPNGConverter() = default;
 
@@ -63,6 +101,80 @@ std::string MSWindowsClipboardPNGConverter::toIClipboard(HANDLE data) const
     std::string png(static_cast<const char*>(src), GlobalSize(data));
     GlobalUnlock(data);
     return png;
+}
+
+HANDLE MSWindowsClipboardPNGConverter::decodeToDIB(const std::string& png)
+{
+    ComInit com;
+    if (!com.ok()) {
+        return nullptr;
+    }
+
+    ComPtr<IStream> stream;
+    stream.attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(png.data()),
+                                    static_cast<UINT>(png.size())));
+    if (!stream) {
+        return nullptr;
+    }
+
+    ComPtr<IWICImagingFactory> factory;
+    ComPtr<IWICBitmapDecoder> decoder;
+    ComPtr<IWICBitmapFrameDecode> frame;
+    ComPtr<IWICFormatConverter> converter;
+    UINT w = 0;
+    UINT h = 0;
+
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(&factory))) ||
+        FAILED(factory->CreateDecoderFromStream(stream.get(), nullptr,
+                                                WICDecodeMetadataCacheOnDemand, &decoder)) ||
+        FAILED(decoder->GetFrame(0, &frame)) ||
+        FAILED(factory->CreateFormatConverter(&converter)) ||
+        FAILED(converter->Initialize(frame.get(), GUID_WICPixelFormat32bppBGRA,
+                                     WICBitmapDitherTypeNone, nullptr, 0.0,
+                                     WICBitmapPaletteTypeCustom)) ||
+        FAILED(converter->GetSize(&w, &h)) || w == 0 || h == 0 ||
+        w > 0x7fff || h > 0x7fff) {
+        LOG_DEBUG("failed to decode PNG clipboard data");
+        return nullptr;
+    }
+
+    // WIC delivers rows top-down; DIBs are conventionally bottom-up, which
+    // is also what older applications expect
+    const UINT stride = w * 4;
+    std::vector<BYTE> pixels(static_cast<size_t>(stride) * h);
+    if (FAILED(converter->CopyPixels(nullptr, stride, static_cast<UINT>(pixels.size()),
+                                     pixels.data()))) {
+        LOG_DEBUG("failed to decode PNG clipboard data");
+        return nullptr;
+    }
+
+    BITMAPINFOHEADER info = {};
+    info.biSize        = sizeof(BITMAPINFOHEADER);
+    info.biWidth       = static_cast<LONG>(w);
+    info.biHeight      = static_cast<LONG>(h);
+    info.biPlanes      = 1;
+    info.biBitCount    = 32;
+    info.biCompression = BI_RGB;
+    info.biSizeImage   = static_cast<DWORD>(pixels.size());
+
+    HGLOBAL gData = GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE, sizeof(info) + pixels.size());
+    if (gData == nullptr) {
+        return nullptr;
+    }
+    BYTE* dst = static_cast<BYTE*>(GlobalLock(gData));
+    if (dst == nullptr) {
+        GlobalFree(gData);
+        return nullptr;
+    }
+    std::memcpy(dst, &info, sizeof(info));
+    dst += sizeof(info);
+    for (UINT y = 0; y < h; ++y) {
+        std::memcpy(dst + static_cast<size_t>(y) * stride,
+                    pixels.data() + static_cast<size_t>(h - 1 - y) * stride, stride);
+    }
+    GlobalUnlock(gData);
+    return gData;
 }
 
 } // namespace inputleap

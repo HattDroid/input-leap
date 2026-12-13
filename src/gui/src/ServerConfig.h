@@ -62,6 +62,8 @@ class ServerConfig : public BaseConfig
         bool enableDragAndDrop() const { return m_EnableDragAndDrop; }
         bool clipboardSharing() const { return m_ClipboardSharing; }
         size_t clipboardSharingSize() const { return m_ClipboardSharingSize; }
+        // 0 = automatic, 1 = bitmap and PNG, 2 = PNG only (EClipboardImageFormat)
+        int clipboardImageFormat() const { return m_ClipboardImageFormat; }
         static size_t defaultClipboardSharingSize();
 
         void saveSettings();
@@ -93,6 +95,7 @@ class ServerConfig : public BaseConfig
         void setEnableDragAndDrop(bool on) { m_EnableDragAndDrop = on; }
         void setClipboardSharing(bool on) { m_ClipboardSharing = on; }
         size_t setClipboardSharingSize(size_t size);
+        void setClipboardImageFormat(int format) { m_ClipboardImageFormat = format; }
         QList<bool>& switchCorners() { return m_SwitchCorners; }
         std::vector<Hotkey>& hotkeys() { return m_Hotkeys; }
 
@@ -127,6 +130,7 @@ class ServerConfig : public BaseConfig
         bool m_EnableDragAndDrop;
         bool m_ClipboardSharing;
         size_t m_ClipboardSharingSize;
+        int m_ClipboardImageFormat = 0;
         MainWindow* m_pMainWindow;
 };
 

@@ -22,6 +22,7 @@
 #include "platform/MSWindowsDropTarget.h"
 #include "client/Client.h"
 #include "platform/MSWindowsClipboard.h"
+#include "inputleap/option_types.h"
 #include "platform/MSWindowsDesks.h"
 #include "platform/MSWindowsEventQueueBuffer.h"
 #include "platform/MSWindowsKeyState.h"
@@ -485,12 +486,18 @@ void
 MSWindowsScreen::resetOptions()
 {
     m_desks->resetOptions();
+    m_clipboardPngOnly = false;
 }
 
 void
 MSWindowsScreen::setOptions(const OptionsList& options)
 {
     m_desks->setOptions(options);
+    for (std::size_t i = 0; i + 1 < options.size(); i += 2) {
+        if (options[i] == kOptionClipboardPngOnly) {
+            m_clipboardPngOnly = (options[i + 1] != 0);
+        }
+    }
 }
 
 void MSWindowsScreen::setSequenceNumber(std::uint32_t seqNum)
@@ -517,14 +524,23 @@ MSWindowsScreen::getClipboard(ClipboardID, IClipboard* dst) const
     HWND owner = GetClipboardOwner();
     if (owner != nullptr && !MSWindowsClipboard::is_owned_by_us()) {
         DWORD_PTR result = 0;
+        SetLastError(0);
         if (!SendMessageTimeout(owner, WM_NULL, 0, 0,
                                 SMTO_ABORTIFHUNG | SMTO_BLOCK, 200, &result)) {
-            LOG_WARN("clipboard owner is not responding, not reading the clipboard");
-            return false;
+            // an owner running at a higher integrity level (e.g. an admin
+            // window, while we run as the user) refuses our message: that
+            // says nothing about whether it responds, so read anyway.  a
+            // blocked read can no longer take the keyboard and mouse with it
+            // since the server reads before leaving the screen.
+            if (GetLastError() != ERROR_ACCESS_DENIED) {
+                LOG_WARN("clipboard owner is not responding, not reading the clipboard");
+                return false;
+            }
         }
     }
 
     MSWindowsClipboard src(m_window);
+    src.setPngOnly(m_clipboardPngOnly);
     Clipboard::copy(dst, &src);
     return true;
 }
@@ -1040,6 +1056,23 @@ MSWindowsScreen::onEvent(HWND, UINT msg,
     switch (msg) {
     case WM_CLIPBOARDUPDATE:
         return onClipboardChange();
+
+    // a bitmap we promised for PNG received without one (see
+    // MSWindowsClipboard::add())
+    case WM_RENDERFORMAT:
+        MSWindowsClipboard::renderFormat(static_cast<UINT>(wParam));
+        *result = 0;
+        return true;
+
+    case WM_RENDERALLFORMATS:
+        MSWindowsClipboard::renderAllFormats(m_window);
+        *result = 0;
+        return true;
+
+    case WM_DESTROYCLIPBOARD:
+        MSWindowsClipboard::discardDelayedFormats();
+        *result = 0;
+        return true;
 
     case WM_DISPLAYCHANGE:
         return onDisplayChange();

@@ -296,6 +296,8 @@ private:
     HWND m_nextClipboardWindow;
     bool m_ownClipboard;
     ClipboardID m_lastGrabbedClipboard = kClipboardClipboard;
+    // whether images may be read as PNG only (kOptionClipboardPngOnly)
+    bool m_clipboardPngOnly = false;
 
     // one desk per desktop and a cond var to communicate with it
     MSWindowsDesks* m_desks;

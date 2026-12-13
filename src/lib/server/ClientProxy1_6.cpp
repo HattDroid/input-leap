@@ -243,7 +243,22 @@ bool ClientProxy1_6::parseMessage(const std::uint8_t* code)
     else if (memcmp(code, kMsgDClipboard, 4) == 0) {
         return recvClipboard();
     }
+    else if (memcmp(code, kMsgDClipboardImageFormats, 4) == 0) {
+        return recvClipboardImageFormats();
+    }
     return false;
+}
+
+bool ClientProxy1_6::recvClipboardImageFormats()
+{
+    std::uint32_t formats;
+    if (!ProtocolUtil::readf(getStream(), kMsgDClipboardImageFormats + 4, &formats)) {
+        return false;
+    }
+    LOG_INFO("client \"%s\" can receive clipboard images as 0x%x", getName().c_str(), formats);
+    setClipboardImageFormats(formats);
+    m_server->clipboardImageFormatsChanged();
+    return true;
 }
 
 void ClientProxy1_6::handle_disconnect()

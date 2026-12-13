@@ -158,6 +158,13 @@ public:
     */
     static bool copy(IClipboard* dst, const IClipboard* src);
 
+    //! Image formats this build can receive
+    /*!
+    Bitmask of (1 << EFormat) of the image formats the platform clipboard
+    of this build understands.
+    */
+    static std::uint32_t localImageFormats();
+
     //! Copy clipboard
     /*!
     Transfers all the data in one clipboard to another.  The

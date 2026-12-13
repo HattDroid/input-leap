@@ -30,6 +30,7 @@
 namespace inputleap {
 
 UINT                    MSWindowsClipboard::s_ownershipFormat = 0;
+std::string             MSWindowsClipboard::s_delayedPng;
 
 MSWindowsClipboard::MSWindowsClipboard(HWND window) :
     m_window(window),
@@ -82,6 +83,9 @@ MSWindowsClipboard::emptyUnowned()
 bool
 MSWindowsClipboard::clear()
 {
+    m_addedBitmap = false;
+    s_delayedPng.clear();
+
     if (!emptyUnowned()) {
         return false;
     }
@@ -115,6 +119,50 @@ MSWindowsClipboard::add(EFormat format, const std::string& data)
             }
         }
     }
+
+    // formats are added in EFormat order, so a bitmap that came along with
+    // the PNG has been added already. without one, promise a bitmap that is
+    // only decoded if an app asks for it (see renderFormat()).
+    if (format == kBitmap) {
+        m_addedBitmap = true;
+    }
+    else if (format == kPNG && !m_addedBitmap && !data.empty()) {
+        s_delayedPng = data;
+        SetClipboardData(CF_DIB, nullptr);
+    }
+}
+
+void
+MSWindowsClipboard::renderFormat(UINT format)
+{
+    // the requesting app has the clipboard open
+    if (format != CF_DIB || s_delayedPng.empty()) {
+        return;
+    }
+    HANDLE dib = MSWindowsClipboardPNGConverter::decodeToDIB(s_delayedPng);
+    if (dib != nullptr && SetClipboardData(CF_DIB, dib) == nullptr) {
+        GlobalFree(dib);
+    }
+}
+
+void
+MSWindowsClipboard::renderAllFormats(HWND window)
+{
+    // we're going away while still owning the clipboard: render now so the
+    // bitmap stays available
+    if (s_delayedPng.empty() || !OpenClipboard(window)) {
+        return;
+    }
+    if (GetClipboardOwner() == window) {
+        renderFormat(CF_DIB);
+    }
+    CloseClipboard();
+}
+
+void
+MSWindowsClipboard::discardDelayedFormats()
+{
+    s_delayedPng.clear();
 }
 
 bool
@@ -152,9 +200,10 @@ MSWindowsClipboard::getTime() const
 bool
 MSWindowsClipboard::has(EFormat format) const
 {
-    // send images as PNG when the copying app provides it: a 4K screenshot
-    // is a few MB as PNG instead of ~33 MB as an uncompressed bitmap
-    if (format == kBitmap &&
+    // send images as PNG only when the copying app provides it and every
+    // screen can receive it: a 4K screenshot is a few MB as PNG instead of
+    // ~33 MB as an uncompressed bitmap
+    if (format == kBitmap && m_pngOnly &&
             IsClipboardFormatAvailable(MSWindowsClipboardPNGConverter::win32Format())) {
         return false;
     }

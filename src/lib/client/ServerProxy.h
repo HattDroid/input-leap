@@ -123,6 +123,9 @@ private:
 
     bool m_ignoreMouse;
 
+    // whether the clipboard image formats were sent to the server
+    bool m_sentClipboardImageFormats = false;
+
     KeyModifierID m_modifierTranslationTable[kKeyModifierIDLast];
 
     double m_keepAliveAlarm;

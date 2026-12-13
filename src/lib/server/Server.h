@@ -154,6 +154,9 @@ public:
     //! Received dragging information from client
     void dragInfoReceived(std::uint32_t fileNum, std::string content);
 
+    //! A screen reported the clipboard image formats it can receive
+    void clipboardImageFormatsChanged();
+
     //! Store ClientListener pointer
     void setListener(ClientListener* p) { m_clientListener = p; }
 
@@ -477,6 +480,13 @@ private:
     bool m_ignoreFileTransfer;
     bool m_enableClipboard;
     size_t m_maximumClipboardSize;
+
+    // how clipboard images are sent (EClipboardImageFormat), and whether
+    // that currently resolves to PNG without a bitmap
+    std::uint32_t m_clipboardImageFormat = kClipboardImageAuto;
+    bool m_clipboardPngOnly = false;
+    bool computeClipboardPngOnly() const;
+    void updateClipboardPngOnly();
 
     Thread* m_sendDragInfoThread;
     bool m_waitDragInfoThread;

@@ -45,6 +45,12 @@ public:
     */
     void setJumpCursorPos(std::int32_t x, std::int32_t y);
 
+    //! Set the image formats the screen can receive
+    /*!
+    Bitmask of (1 << IClipboard::EFormat), as reported by the screen.
+    */
+    void setClipboardImageFormats(std::uint32_t formats) { m_clipboardImageFormats = formats; }
+
     //@}
     //! @name accessors
     //@{
@@ -61,6 +67,13 @@ public:
     */
     virtual bool isPrimary() const { return false; }
 
+    //! Get the image formats the screen can receive
+    /*!
+    Bitmask of (1 << IClipboard::EFormat); 0 if the screen did not report
+    them, which older versions and other programs don't.
+    */
+    std::uint32_t getClipboardImageFormats() const { return m_clipboardImageFormats; }
+
     //@}
 
     // IClient overrides
@@ -72,6 +85,7 @@ public:
 private:
     std::string m_name;
     std::int32_t m_x, m_y;
+    std::uint32_t m_clipboardImageFormats = 0;
 };
 
 } // namespace inputleap

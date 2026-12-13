@@ -93,6 +93,7 @@ private:
 
     bool recvInfo();
     bool recvGrabClipboard();
+    bool recvClipboardImageFormats();
 
 protected:
     struct ClientClipboard {

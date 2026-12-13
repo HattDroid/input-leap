@@ -463,6 +463,35 @@ Double click on a screen to edit its settings.</string>
                </property>
               </widget>
              </item>
+             <item>
+              <widget class="QLabel" name="m_pLabelClipboardImages">
+               <property name="text">
+                <string>Clipboard images</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QComboBox" name="m_pComboClipboardImages">
+               <property name="toolTip">
+                <string>Automatic sends images as PNG only when every connected computer supports it, and also as a bitmap otherwise</string>
+               </property>
+               <item>
+                <property name="text">
+                 <string>Automatic</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>Bitmap and PNG</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>PNG only</string>
+                </property>
+               </item>
+              </widget>
+             </item>
             </layout>
            </widget>
           </item>

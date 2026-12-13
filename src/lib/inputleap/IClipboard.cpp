@@ -145,6 +145,15 @@ IClipboard::copy(IClipboard* dst, const IClipboard* src, Time time)
     return success;
 }
 
+std::uint32_t IClipboard::localImageFormats()
+{
+    std::uint32_t formats = 1u << kBitmap;
+#if WINAPI_MSWINDOWS || WINAPI_XWINDOWS
+    formats |= 1u << kPNG;
+#endif
+    return formats;
+}
+
 std::uint32_t IClipboard::readUInt32(const char* buf)
 {
     const unsigned char* ubuf = reinterpret_cast<const unsigned char*>(buf);

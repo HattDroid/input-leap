@@ -295,6 +295,9 @@ Server::adoptClient(BaseClientProxy* client)
 	// send configuration options to client
 	sendOptions(client);
 
+	// the new client hasn't reported its image formats yet
+	updateClipboardPngOnly();
+
 	// activate screen saver on new client if active on the primary screen
 	if (m_activeSaver != nullptr) {
 		client->screensaver(true);
@@ -1073,9 +1076,58 @@ Server::sendOptions(BaseClientProxy* client) const
 		}
 	}
 
+	// tell the screen whether images may be sent as PNG only.  screens
+	// that understand this answer with the image formats they support.
+	optionsList.push_back(kOptionClipboardPngOnly);
+	optionsList.push_back(m_clipboardPngOnly ? 1 : 0);
+
 	// send the options
 	client->resetOptions();
 	client->setOptions(optionsList);
+}
+
+bool Server::computeClipboardPngOnly() const
+{
+	if (m_clipboardImageFormat == kClipboardImageBoth) {
+		return false;
+	}
+	if (m_clipboardImageFormat == kClipboardImagePngOnly) {
+		return true;
+	}
+
+	// automatic: PNG only if every connected screen can receive PNG.  screens
+	// that never reported their formats (older versions, other programs)
+	// count as not supporting it.
+	const std::uint32_t png = 1u << IClipboard::kPNG;
+	for (auto index = m_clients.begin(); index != m_clients.end(); ++index) {
+		const BaseClientProxy* client = index->second;
+		std::uint32_t formats = (client == m_primaryClient) ?
+			IClipboard::localImageFormats() : client->getClipboardImageFormats();
+		if ((formats & png) == 0) {
+			return false;
+		}
+	}
+	return true;
+}
+
+void Server::updateClipboardPngOnly()
+{
+	bool pngOnly = computeClipboardPngOnly();
+	if (pngOnly == m_clipboardPngOnly) {
+		return;
+	}
+	m_clipboardPngOnly = pngOnly;
+	LOG_NOTE("clipboard images are sent %s", pngOnly ? "as PNG only" : "as bitmap and PNG");
+
+	// tell all screens
+	for (auto index = m_clients.begin(); index != m_clients.end(); ++index) {
+		sendOptions(index->second);
+	}
+}
+
+void Server::clipboardImageFormatsChanged()
+{
+	updateClipboardPngOnly();
 }
 
 void
@@ -1086,6 +1138,7 @@ Server::processOptions()
 		return;
 	}
 
+	m_clipboardImageFormat = kClipboardImageAuto;
 	m_switchNeedsShift = false;		// it seems if I don't add these
 	m_switchNeedsControl = false;	// lines, the 'reload config' option
 	m_switchNeedsAlt = false;		// doesn't work correct.
@@ -1136,7 +1189,12 @@ Server::processOptions()
 				m_maximumClipboardSize = static_cast<size_t>(value);
 			}
 		}
+		else if (id == kOptionClipboardImageFormat) {
+			m_clipboardImageFormat = static_cast<std::uint32_t>(value);
+		}
 	}
+	// the options are sent to all screens after this, so no need to notify
+	m_clipboardPngOnly = computeClipboardPngOnly();
 	if (m_relativeMoves && !newRelativeMoves) {
 		stopRelativeMoves();
 	}
@@ -1308,6 +1366,7 @@ void Server::handle_client_disconnected(BaseClientProxy* client)
 	// active client.  we don't care so just handle it both ways.
 	removeActiveClient(client);
 	removeOldClient(client);
+	updateClipboardPngOnly();
 
 	delete client;
 }

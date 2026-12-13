@@ -63,6 +63,8 @@ ServerConfigDialog::ServerConfigDialog(QWidget* parent, ServerConfig& config, co
     ui_->m_pCheckBoxEnableClipboard->setChecked(serverConfig().clipboardSharing());
     ui_->m_pSpinBoxClipboardSizeLimit->setValue(serverConfig().clipboardSharingSize());
     ui_->m_pSpinBoxClipboardSizeLimit->setEnabled(serverConfig().clipboardSharing());
+    ui_->m_pComboClipboardImages->setCurrentIndex(serverConfig().clipboardImageFormat());
+    ui_->m_pComboClipboardImages->setEnabled(serverConfig().clipboardSharing());
 
     for (const Hotkey& hotkey : serverConfig().hotkeys()) {
         ui_->m_pListHotkeys->addItem(hotkey.text());
@@ -102,6 +104,7 @@ void ServerConfigDialog::accept()
     serverConfig().setEnableDragAndDrop(ui_->m_pCheckBoxEnableDragAndDrop->isChecked());
     serverConfig().setClipboardSharing(ui_->m_pCheckBoxEnableClipboard->isChecked());
     serverConfig().setClipboardSharingSize(ui_->m_pSpinBoxClipboardSizeLimit->value());
+    serverConfig().setClipboardImageFormat(ui_->m_pComboClipboardImages->currentIndex());
 
     // now that the dialog has been accepted, copy the new server config to the original one,
     // which is a reference to the one in MainWindow.
@@ -223,6 +226,7 @@ void ServerConfigDialog::on_m_pListActions_itemSelectionChanged()
 void ServerConfigDialog::on_m_pCheckBoxEnableClipboard_stateChanged(int state)
 {
     ui_->m_pSpinBoxClipboardSizeLimit->setEnabled(state == Qt::Checked);
+    ui_->m_pComboClipboardImages->setEnabled(state == Qt::Checked);
 }
 
 ServerConfigDialog::~ServerConfigDialog() = default;

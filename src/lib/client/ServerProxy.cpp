@@ -836,6 +836,14 @@ ServerProxy::setOptions()
             // update keep alive
             setKeepAliveRate(1.0e-3 * static_cast<double>(options[i + 1]));
         }
+        else if (options[i] == kOptionClipboardPngOnly && !m_sentClipboardImageFormats) {
+            // the server understands clipboard image negotiation: tell it
+            // which image formats we can receive
+            m_sentClipboardImageFormats = true;
+            std::uint32_t formats = IClipboard::localImageFormats();
+            LOG_DEBUG("send clipboard image formats 0x%x", formats);
+            ProtocolUtil::writef(m_stream, kMsgDClipboardImageFormats, formats);
+        }
 
         if (id != kKeyModifierIDNull) {
             m_modifierTranslationTable[id] =

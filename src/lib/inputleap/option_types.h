@@ -69,6 +69,21 @@ static const OptionID    kOptionRelativeMouseMoves        = OPTION_CODE("MDLT");
 static const OptionID    kOptionWin32KeepForeground        = OPTION_CODE("_KFW");
 static const OptionID    kOptionClipboardSharing            = OPTION_CODE("CLPS");
 static const OptionID    kOptionClipboardSharingSize        = OPTION_CODE("CLSZ");
+//! How clipboard images are sent, one of EClipboardImageFormat (server config)
+static const OptionID    kOptionClipboardImageFormat        = OPTION_CODE("ILIF");
+//! Sent by the server to each screen: 1 = images may be sent as PNG without
+//! a bitmap, 0 = always include a bitmap. A screen that understands this
+//! option answers it once per connection with kMsgDClipboardImageFormats.
+static const OptionID    kOptionClipboardPngOnly            = OPTION_CODE("ILPO");
+//@}
+
+//! @name Clipboard image format enumeration
+//@{
+enum EClipboardImageFormat {
+    kClipboardImageAuto = 0,     //!< PNG only if every connected screen supports it
+    kClipboardImageBoth = 1,     //!< always bitmap and PNG
+    kClipboardImagePngOnly = 2   //!< PNG only, even to screens that may not support it
+};
 //@}
 
 //! @name Screen switch corner enumeration

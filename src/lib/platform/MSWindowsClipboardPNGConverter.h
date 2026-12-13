@@ -35,6 +35,13 @@ public:
     HANDLE fromIClipboard(const std::string&) const override;
     std::string toIClipboard(HANDLE) const override;
 
+    //! Decode PNG data into a CF_DIB handle
+    /*!
+    Returns a GlobalAlloc()ed 32bpp BI_RGB DIB, for applications that only
+    accept bitmaps, or nullptr if the data could not be decoded.
+    */
+    static HANDLE decodeToDIB(const std::string& png);
+
     //! The registered "PNG" clipboard format
     static UINT win32Format();
 };

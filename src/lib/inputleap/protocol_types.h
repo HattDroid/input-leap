@@ -265,6 +265,15 @@ extern const char*        kMsgDClipboard;
 // the new screen area.
 extern const char*        kMsgDInfo;
 
+// clipboard image formats:  secondary -> primary
+// $1 = bitmask of the clipboard formats (1 << IClipboard::EFormat) this
+// screen can receive images in.
+//
+// only sent in reply to a kMsgDSetOptions that contains
+// kOptionClipboardPngOnly, so that servers that don't know this message
+// never receive it.
+extern const char*        kMsgDClipboardImageFormats;
+
 // set options:  primary -> secondary
 // client should set the given option/value pairs.  $1 = option/value
 // pairs.

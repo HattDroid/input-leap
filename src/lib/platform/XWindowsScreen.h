@@ -225,6 +225,7 @@ private:
 
     // clipboards
     XWindowsClipboard* m_clipboard[kClipboardEnd];
+    void setClipboardPngOnly(bool pngOnly);
     std::uint32_t m_sequenceNumber;
 
     // screen saver stuff

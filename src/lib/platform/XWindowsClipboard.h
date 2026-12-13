@@ -87,6 +87,14 @@ public:
     */
     Atom getSelection() const;
 
+    //! Read images as PNG only
+    /*!
+    When true and the selection owner offers PNG, images are read as PNG
+    only, without the much larger bitmap. Only allowed when every screen
+    can receive PNG (see kOptionClipboardPngOnly).
+    */
+    void setPngOnly(bool pngOnly) { m_pngOnly = pngOnly; }
+
     // IClipboard overrides
     bool clear() override;
     void add(EFormat, const std::string& data) override;
@@ -318,6 +326,7 @@ private:
     bool m_cached;
     Time m_cacheTime;
     bool m_added[kNumFormats];
+    bool m_pngOnly = false;
     std::string m_data[kNumFormats];
 
     // conversion request replies

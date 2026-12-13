@@ -544,13 +544,16 @@ XWindowsClipboard::icccmFillCache()
             continue;
         }
 
-        // one image format is enough. PNG is tried first and is compact;
-        // asking for the other image formats too makes the owner encode the
-        // image once more for each (a 4K screenshot is ~33 MB as BMP or TIFF)
+        // once PNG (tried first, and compact) has been read, don't ask for
+        // JPEG, TIFF or WebP: no receiver needs them over PNG, and the owner
+        // would encode the image once more for each.  the bitmap is still
+        // read, for receivers without PNG support (older versions, macOS),
+        // unless every screen can receive PNG.
         const IClipboard::EFormat converterFormat = converter->getFormat();
         if (m_added[IClipboard::kPNG] &&
-            (converterFormat == IClipboard::kBitmap || converterFormat == IClipboard::kJpeg ||
-             converterFormat == IClipboard::kTiff || converterFormat == IClipboard::kWebp)) {
+            (converterFormat == IClipboard::kJpeg || converterFormat == IClipboard::kTiff ||
+             converterFormat == IClipboard::kWebp ||
+             (m_pngOnly && converterFormat == IClipboard::kBitmap))) {
             continue;
         }
 
