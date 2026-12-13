@@ -155,6 +155,8 @@ Server::Server(
                           [this](const auto& e){ handle_keyboard_broadcast_event(e); });
     m_events->add_handler(EventType::SERVER_LOCK_CURSOR_TO_SCREEN, &input_filter_,
                           [this](const auto& e){ handle_lock_cursor_to_screen_event(e); });
+    m_events->add_handler(EventType::SERVER_PRIMARY_CLIPBOARD_READ, this,
+                          [this](const auto& e){ handle_primary_clipboard_read(e); });
     m_events->add_handler(EventType::PRIMARY_SCREEN_FAKE_INPUT_BEGIN, &input_filter_,
                           [this](const auto& e){ handle_fake_input_begin_event(); });
     m_events->add_handler(EventType::PRIMARY_SCREEN_FAKE_INPUT_END, &input_filter_,
@@ -205,6 +207,11 @@ Server::~Server()
     m_events->remove_handler(EventType::PRIMARY_SCREEN_FAKE_INPUT_BEGIN, &input_filter_);
     m_events->remove_handler(EventType::PRIMARY_SCREEN_FAKE_INPUT_END, &input_filter_);
     m_events->remove_handler(EventType::TIMER, this);
+	// a background clipboard read uses the primary screen and posts to us
+	if (m_clipboardReadThread.joinable()) {
+		m_clipboardReadThread.join();
+	}
+    m_events->remove_handler(EventType::SERVER_PRIMARY_CLIPBOARD_READ, this);
 	stopSwitch();
 
 	// force immediate disconnection of secondary clients
@@ -430,26 +437,9 @@ void Server::switchScreen(BaseClientProxy* dst, std::int32_t x, std::int32_t y, 
 	// mouse.
 	if (m_active != dst) {
 		// update the primary client's clipboards if we're leaving the
-		// primary screen.  do this before leaving: once left, the primary
-		// screen captures all local input for the clients, so if reading the
-		// clipboard blocks (e.g. an app that renders it on request does not
-		// answer), the whole machine would be unusable instead of just the
-		// screen switch being delayed.
+		// primary screen, before leaving it (see readPrimaryClipboards())
 		if (m_active == m_primaryClient && m_enableClipboard) {
-			const std::string primary = getName(m_primaryClient);
-			for (ClipboardID id = 0; id < kClipboardEnd; ++id) {
-				ClipboardInfo& clipboard = m_clipboards[id];
-				if (clipboard.m_clipboardOwner != primary) {
-					continue;
-				}
-				// a single clipboard is read once, as the regular clipboard;
-				// the selection is filled in from it (see onClipboardChanged())
-				if (id == kClipboardSelection && hasSingleClipboard(m_primaryClient) &&
-						m_clipboards[kClipboardClipboard].m_clipboardOwner == primary) {
-					continue;
-				}
-				onClipboardChanged(m_primaryClient, id, clipboard.m_clipboardSeqNum);
-			}
+			readPrimaryClipboards();
 		}
 
 		// leave active screen
@@ -475,6 +465,10 @@ void Server::switchScreen(BaseClientProxy* dst, std::int32_t x, std::int32_t y, 
 			for (ClipboardID id = 0; id < kClipboardEnd; ++id) {
 				// Hackity hackity hack
 				if (m_clipboards[id].m_clipboardData.size() > m_maximumClipboardSize) {
+					continue;
+				}
+				// still being read in the background: sent when it's there
+				if (m_clipboardReadPending[id]) {
 					continue;
 				}
 				sendClipboard(m_active, id);
@@ -1329,6 +1323,8 @@ void Server::handle_clipboard_grabbed(const Event& event, BaseClientProxy* grabb
          info.m_id, clipboard.m_clipboardOwner.c_str());
 	clipboard.m_clipboardOwner  = getName(grabber);
     clipboard.m_clipboardSeqNum = info.m_sequenceNumber;
+	// a background read started before this is out of date
+	++m_clipboardGrabCount[info.m_id];
 
 	// clear the clipboard data (since it's not known at this point)
 	if (clipboard.m_clipboard.open(0)) {
@@ -1353,6 +1349,16 @@ void Server::handle_clipboard_grabbed(const Event& event, BaseClientProxy* grabb
 		else {
             client->grabClipboard(info.m_id);
 		}
+	}
+
+	// the primary screen's clipboard changed while it's not active, e.g. an
+	// app finished rendering a screenshot after the switch, or a remote
+	// desktop tool synced it: read it now if that can be done in the
+	// background, instead of leaving the other screens without it until
+	// the primary screen is left again
+	if (grabber == m_primaryClient && m_active != m_primaryClient &&
+			m_primaryClient->canGetClipboardFromAnyThread()) {
+		readPrimaryClipboards();
 	}
 }
 
@@ -1610,6 +1616,13 @@ void Server::onClipboardChanged(BaseClientProxy* sender, ClipboardID id, std::ui
 		return;
 	}
 
+	clipboardUpdated(sender, id);
+}
+
+void Server::clipboardUpdated(BaseClientProxy* sender, ClipboardID id)
+{
+	ClipboardInfo& clipboard = m_clipboards[id];
+
 	// ignore if data hasn't changed
     std::string data = clipboard.m_clipboard.marshall();
 	if (data.size() > m_maximumClipboardSize) {
@@ -1642,7 +1655,7 @@ void Server::onClipboardChanged(BaseClientProxy* sender, ClipboardID id, std::ui
 	sendClipboard(m_active, id);
 
 	// a screen with a single clipboard only provides its regular clipboard:
-	// our own screen (see switchScreen()), and clients that know
+	// our own screen (see primaryClipboardsToRead()), and clients that know
 	// kOptionClipboardSingleUpload.  fill in its selection from it.
 	ClipboardInfo& selection = m_clipboards[kClipboardSelection];
 	if (id == kClipboardClipboard && hasSingleClipboard(sender) && canMirrorSelection(sender) &&
@@ -1655,6 +1668,165 @@ void Server::onClipboardChanged(BaseClientProxy* sender, ClipboardID id, std::ui
 			client->setClipboardDirty(kClipboardSelection, client != sender);
 		}
 		sendClipboard(m_active, kClipboardSelection);
+	}
+}
+
+std::vector<ClipboardID> Server::primaryClipboardsToRead() const
+{
+	std::vector<ClipboardID> ids;
+	const std::string primary = getName(m_primaryClient);
+	for (ClipboardID id = 0; id < kClipboardEnd; ++id) {
+		if (m_clipboards[id].m_clipboardOwner != primary) {
+			continue;
+		}
+		// a single clipboard is read once, as the regular clipboard; the
+		// selection is filled in from it (see clipboardUpdated())
+		if (id == kClipboardSelection && hasSingleClipboard(m_primaryClient) &&
+				m_clipboards[kClipboardClipboard].m_clipboardOwner == primary) {
+			continue;
+		}
+		ids.push_back(id);
+	}
+	return ids;
+}
+
+void Server::readPrimaryClipboards()
+{
+	std::vector<ClipboardID> ids = primaryClipboardsToRead();
+	if (ids.empty()) {
+		return;
+	}
+
+	if (!m_primaryClient->canGetClipboardFromAnyThread()) {
+		// read now.  this happens before leaving the primary screen: once
+		// left, it captures all local input for the clients, so a read that
+		// blocks (an app that renders its data on request does not answer)
+		// would make the whole machine unusable instead of delaying the switch.
+		for (ClipboardID id : ids) {
+			onClipboardChanged(m_primaryClient, id, m_clipboards[id].m_clipboardSeqNum);
+		}
+		return;
+	}
+
+	// read in the background, so that switching screens doesn't wait for an
+	// app that renders its data on request.  until the data is there, it is
+	// not sent to the screen we switch to (see switchScreen()).
+	for (ClipboardID id : ids) {
+		m_clipboardReadPending[id] = true;
+		if (id == kClipboardClipboard && hasSingleClipboard(m_primaryClient) &&
+				m_clipboards[kClipboardSelection].m_clipboardOwner ==
+				m_clipboards[kClipboardClipboard].m_clipboardOwner) {
+			// filled in from it
+			m_clipboardReadPending[kClipboardSelection] = true;
+		}
+	}
+
+	if (m_clipboardReadRunning) {
+		// read again when it's done if what is to be read changed since it
+		// started: other clipboards, or a clipboard grabbed again
+		if (ids != m_clipboardReadIds) {
+			m_clipboardReadAgain = true;
+		}
+		for (std::size_t i = 0; i < ids.size() && !m_clipboardReadAgain; ++i) {
+			if (m_clipboardGrabCount[ids[i]] != m_clipboardReadGrabCounts[i]) {
+				m_clipboardReadAgain = true;
+			}
+		}
+		return;
+	}
+	startPrimaryClipboardRead(ids);
+}
+
+void Server::startPrimaryClipboardRead(const std::vector<ClipboardID>& ids)
+{
+	// the previous read is done (we only start one when none is running)
+	if (m_clipboardReadThread.joinable()) {
+		m_clipboardReadThread.join();
+	}
+
+	std::vector<ClipboardReadInfo> reads;
+	for (ClipboardID id : ids) {
+		ClipboardReadInfo read;
+		read.m_id = id;
+		read.m_grabCount = m_clipboardGrabCount[id];
+		reads.push_back(read);
+	}
+
+	m_clipboardReadRunning = true;
+	m_clipboardReadIds = ids;
+	m_clipboardReadGrabCounts.clear();
+	for (const ClipboardReadInfo& read : reads) {
+		m_clipboardReadGrabCounts.push_back(read.m_grabCount);
+	}
+	m_clipboardReadThread = std::thread([this, reads]() mutable {
+		for (ClipboardReadInfo& read : reads) {
+			Clipboard clipboard;
+			read.m_ok = m_primaryClient->getClipboard(read.m_id, &clipboard);
+			if (read.m_ok) {
+				read.m_data = clipboard.marshall();
+			}
+			m_events->add_event(EventType::SERVER_PRIMARY_CLIPBOARD_READ, this,
+								create_event_data<ClipboardReadInfo>(read));
+		}
+		// done
+		m_events->add_event(EventType::SERVER_PRIMARY_CLIPBOARD_READ, this,
+							create_event_data<ClipboardReadInfo>(ClipboardReadInfo()));
+	});
+}
+
+void Server::handle_primary_clipboard_read(const Event& event)
+{
+	const auto& read = event.get_data_as<ClipboardReadInfo>();
+
+	if (read.m_id >= kClipboardEnd) {
+		// the background read is done
+		m_clipboardReadRunning = false;
+		if (m_clipboardReadAgain) {
+			m_clipboardReadAgain = false;
+			std::vector<ClipboardID> ids = primaryClipboardsToRead();
+			if (!ids.empty()) {
+				startPrimaryClipboardRead(ids);
+				return;
+			}
+		}
+		for (bool& pending : m_clipboardReadPending) {
+			pending = false;
+		}
+		return;
+	}
+
+	m_clipboardReadPending[read.m_id] = false;
+	if (read.m_id == kClipboardClipboard) {
+		m_clipboardReadPending[kClipboardSelection] = false;
+	}
+
+	ClipboardInfo& clipboard = m_clipboards[read.m_id];
+	if (clipboard.m_clipboardOwner != getName(m_primaryClient) ||
+			read.m_grabCount != m_clipboardGrabCount[read.m_id]) {
+		// it changed since the read started; another read takes care of it
+		LOG_DEBUG("ignored background read of clipboard %d (changed meanwhile)", read.m_id);
+		return;
+	}
+	if (!read.m_ok) {
+		LOG_DEBUG("ignored screen \"%s\" update of clipboard %d (failed to get clipboard)",
+				clipboard.m_clipboardOwner.c_str(), read.m_id);
+		return;
+	}
+
+	clipboard.m_clipboard.unmarshall(read.m_data, 0);
+	clipboardUpdated(m_primaryClient, read.m_id);
+
+	// it wasn't sent when switching screens because it wasn't there yet.
+	// clipboardUpdated() only sends it if it changed, so send it now in
+	// case it didn't but the active screen hasn't got it (sendClipboard()
+	// only sends what the screen doesn't have).
+	if (m_active != m_primaryClient &&
+			clipboard.m_clipboardData.size() <= m_maximumClipboardSize) {
+		sendClipboard(m_active, read.m_id);
+		if (read.m_id == kClipboardClipboard &&
+				m_clipboards[kClipboardSelection].m_clipboardData.size() <= m_maximumClipboardSize) {
+			sendClipboard(m_active, kClipboardSelection);
+		}
 	}
 }
 

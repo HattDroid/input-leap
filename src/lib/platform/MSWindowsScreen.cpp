@@ -521,12 +521,13 @@ MSWindowsScreen::getClipboard(ClipboardID, IClipboard* dst) const
     // renders on request waits for it with no time limit.  the wait for a
     // response is configurable (clipboardOwnerTimeout); since the server
     // reads before leaving the screen, waiting delays at most the switch.
+    const UINT timeout = m_clipboardOwnerTimeout;
     HWND owner = GetClipboardOwner();
     if (owner != nullptr && !MSWindowsClipboard::is_owned_by_us()) {
         DWORD_PTR result = 0;
         SetLastError(0);
         if (!SendMessageTimeout(owner, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK,
-                                m_clipboardOwnerTimeout, &result)) {
+                                timeout, &result)) {
             // an owner running at a higher integrity level (e.g. an admin
             // window, while we run as the user) refuses our message: that
             // says nothing about whether it responds, so read anyway.  a
@@ -534,7 +535,7 @@ MSWindowsScreen::getClipboard(ClipboardID, IClipboard* dst) const
             // since the server reads before leaving the screen.
             if (GetLastError() != ERROR_ACCESS_DENIED) {
                 LOG_WARN("clipboard owner did not respond within %u ms, not reading the clipboard",
-                         m_clipboardOwnerTimeout);
+                         timeout);
                 return false;
             }
         }
@@ -542,8 +543,8 @@ MSWindowsScreen::getClipboard(ClipboardID, IClipboard* dst) const
 
     MSWindowsClipboard src(m_window);
     src.setPngOnly(m_clipboardPngOnly);
-    Clipboard::copy(dst, &src);
-    return true;
+    // fails if the clipboard can't be opened, e.g. while it's being written
+    return Clipboard::copy(dst, &src);
 }
 
 void MSWindowsScreen::getShape(std::int32_t& x, std::int32_t& y, std::int32_t& w,

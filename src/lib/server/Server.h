@@ -35,6 +35,8 @@
 
 #include <map>
 #include <set>
+#include <string>
+#include <thread>
 #include <vector>
 
 namespace inputleap {
@@ -60,6 +62,15 @@ public:
     };
 
     //! Switch to screen data
+    //! A clipboard of the primary screen read in the background
+    class ClipboardReadInfo {
+    public:
+        ClipboardID m_id = kClipboardEnd;   //!< kClipboardEnd: the read is done
+        std::uint32_t m_grabCount = 0;      //!< m_clipboardGrabCount when started
+        bool m_ok = false;
+        std::string m_data;                 //!< marshalled clipboard
+    };
+
     class SwitchToScreenInfo {
     public:
         SwitchToScreenInfo(const std::string& screen) :
@@ -324,6 +335,15 @@ private:
 
     // event processing
     void onClipboardChanged(BaseClientProxy* sender, ClipboardID id, std::uint32_t seqNum);
+    // process a clipboard whose new contents are in m_clipboards[id]
+    void clipboardUpdated(BaseClientProxy* sender, ClipboardID id);
+
+    // reading the primary screen's clipboards: directly, or in the
+    // background if the screen allows it
+    std::vector<ClipboardID> primaryClipboardsToRead() const;
+    void readPrimaryClipboards();
+    void startPrimaryClipboardRead(const std::vector<ClipboardID>& ids);
+    void handle_primary_clipboard_read(const Event& event);
     void onScreensaver(bool activated);
     void onKeyDown(KeyID, KeyModifierMask, KeyButton,
                             const char* screens);
@@ -485,6 +505,15 @@ private:
     // that currently resolves to PNG without a bitmap
     std::uint32_t m_clipboardImageFormat = kClipboardImageAuto;
     bool m_clipboardPngOnly = false;
+
+    // background reads of the primary screen's clipboards (main thread state)
+    std::thread m_clipboardReadThread;
+    bool m_clipboardReadRunning = false;
+    std::vector<ClipboardID> m_clipboardReadIds;          // being read
+    std::vector<std::uint32_t> m_clipboardReadGrabCounts; // ...when started
+    bool m_clipboardReadAgain = false;                    // changed meanwhile
+    bool m_clipboardReadPending[kClipboardEnd] = {};      // not sent until read
+    std::uint32_t m_clipboardGrabCount[kClipboardEnd] = {};
     bool computeClipboardPngOnly() const;
     void updateClipboardPngOnly();
 

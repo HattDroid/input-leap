@@ -25,6 +25,7 @@
 #include "inputleap/option_types.h"
 #include "inputleap/DragInformation.h"
 #include "platform/synwinhk.h"
+#include <atomic>
 #include <map>
 #include <string>
 
@@ -74,6 +75,9 @@ public:
     // IScreen overrides
     virtual const EventTarget* get_event_target() const;
     virtual bool getClipboard(ClipboardID id, IClipboard*) const;
+    // reading the windows clipboard only needs the window handle, and the
+    // options read by getClipboard() are atomic
+    bool canGetClipboardFromAnyThread() const override { return true; }
     virtual void getShape(std::int32_t& x, std::int32_t& y, std::int32_t& width,
                           std::int32_t& height) const;
     virtual void getCursorPos(std::int32_t& x, std::int32_t& y) const;
@@ -296,10 +300,10 @@ private:
     bool m_ownClipboard;
     ClipboardID m_lastGrabbedClipboard = kClipboardClipboard;
     // whether images may be read as PNG only (kOptionClipboardPngOnly)
-    bool m_clipboardPngOnly = false;
+    std::atomic<bool> m_clipboardPngOnly{false};
     // how long to wait for the clipboard owner to respond, in ms
     // (kOptionClipboardOwnerTimeout)
-    UINT m_clipboardOwnerTimeout = kDefaultClipboardOwnerTimeout;
+    std::atomic<UINT> m_clipboardOwnerTimeout{kDefaultClipboardOwnerTimeout};
 
     // one desk per desktop and a cond var to communicate with it
     MSWindowsDesks* m_desks;

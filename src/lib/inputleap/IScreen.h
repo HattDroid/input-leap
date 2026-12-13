@@ -55,6 +55,14 @@ public:
     */
     virtual bool getClipboard(ClipboardID id, IClipboard*) const = 0;
 
+    //! Whether getClipboard() may be called from another thread
+    /*!
+    True if reading the clipboard is safe while the main thread runs, so
+    that a slow read (an app rendering its data on request) can be done in
+    the background.
+    */
+    virtual bool canGetClipboardFromAnyThread() const { return false; }
+
     //! Get screen shape
     /*!
     Return the position of the upper-left corner of the screen in \c x and
