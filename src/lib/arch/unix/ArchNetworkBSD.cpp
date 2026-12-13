@@ -38,6 +38,7 @@
 #include <string.h>
 
 #include <poll.h>
+#include <vector>
 
 namespace inputleap {
 
@@ -267,8 +268,15 @@ ArchNetworkBSD::pollSocket(PollEntry pe[], int num, double timeout)
         return 0;
     }
 
-    // allocate space for translated query
-    struct pollfd* pfd = new struct pollfd[1 + num];
+    // space for the translated query: on the stack for the usual few
+    // sockets, this runs on every wakeup of the socket multiplexer
+    struct pollfd fixed[16];
+    std::vector<struct pollfd> dynamic;
+    struct pollfd* pfd = fixed;
+    if (1 + num > 16) {
+        dynamic.resize(1 + num);
+        pfd = dynamic.data();
+    }
 
     // translate query
     for (int i = 0; i < num; ++i) {
@@ -317,10 +325,8 @@ ArchNetworkBSD::pollSocket(PollEntry pe[], int num, double timeout)
         if (errno == EINTR) {
             // interrupted system call
             ARCH->testCancelThread();
-            delete[] pfd;
             return 0;
         }
-        delete[] pfd;
         throwError(errno);
     }
 
@@ -341,7 +347,6 @@ ArchNetworkBSD::pollSocket(PollEntry pe[], int num, double timeout)
         }
     }
 
-    delete[] pfd;
     return n;
 }
 
