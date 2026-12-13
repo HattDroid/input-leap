@@ -426,15 +426,12 @@ void Server::switchScreen(BaseClientProxy* dst, std::int32_t x, std::int32_t y, 
 	// since that's a waste of time we skip that and just warp the
 	// mouse.
 	if (m_active != dst) {
-		// leave active screen
-		if (!m_active->leave()) {
-			// cannot leave screen
-			LOG_WARN("can't leave screen");
-			return;
-		}
-
 		// update the primary client's clipboards if we're leaving the
-		// primary screen.
+		// primary screen.  do this before leaving: once left, the primary
+		// screen captures all local input for the clients, so if reading the
+		// clipboard blocks (e.g. an app that renders it on request does not
+		// answer), the whole machine would be unusable instead of just the
+		// screen switch being delayed.
 		if (m_active == m_primaryClient && m_enableClipboard) {
 			for (ClipboardID id = 0; id < kClipboardEnd; ++id) {
 				ClipboardInfo& clipboard = m_clipboards[id];
@@ -443,6 +440,13 @@ void Server::switchScreen(BaseClientProxy* dst, std::int32_t x, std::int32_t y, 
 						id, clipboard.m_clipboardSeqNum);
 				}
 			}
+		}
+
+		// leave active screen
+		if (!m_active->leave()) {
+			// cannot leave screen
+			LOG_WARN("can't leave screen");
+			return;
 		}
 
 		// cut over
