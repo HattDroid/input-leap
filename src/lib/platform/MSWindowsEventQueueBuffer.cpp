@@ -22,6 +22,7 @@
 #include "mt/Thread.h"
 #include "base/IEventQueue.h"
 #include <VersionHelpers.h>
+#include <cmath>
 
 namespace inputleap {
 
@@ -73,7 +74,9 @@ MSWindowsEventQueueBuffer::waitForEvent(double timeout)
         t = INFINITE;
     }
     else {
-        t = (DWORD)(1000.0 * timeout);
+        // round up: a timer due in under a millisecond was a zero
+        // timeout, a busy loop until it expired
+        t = (DWORD)std::ceil(1000.0 * timeout);
     }
 
     // wait for a message.  we cannot be interrupted by thread
