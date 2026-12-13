@@ -941,7 +941,7 @@ XWindowsClipboard::insertMultipleReply(Window requestor,
 
     // add replies for each target
     bool changed = false;
-    for (std::uint32_t i = 0; i < numTargets; i += 2) {
+    for (std::uint32_t i = 0; i + 1 < numTargets; i += 2) {
         const Atom request_target   = targets[i + 0];
         const Atom request_property = targets[i + 1];
         if (!addSimpleRequest(requestor, request_target, time, request_property)) {
@@ -1008,6 +1008,7 @@ XWindowsClipboard::insertReply(Reply* reply)
         // if we failed then the window has already been destroyed
         if (error) {
             m_replies.erase(reply->m_requestor);
+            m_eventMasks.erase(reply->m_requestor);
             delete reply;
         }
     }
@@ -1088,10 +1089,12 @@ XWindowsClipboard::sendReply(Reply* reply)
 
         // send INCR reply if incremental and we haven't replied yet
         if (useINCR && !reply->m_replied) {
-            std::uint32_t size = reply->m_data.size();
+            // format 32 data is an array of long for Xlib: a 4 byte value
+            // was 0 items on 64-bit systems, an INCR without its size
+            long size = static_cast<long>(reply->m_data.size());
             if (!XWindowsUtil::setWindowProperty(m_display,
                                 reply->m_requestor, reply->m_property,
-                                &size, 4, m_atomINCR, 32)) {
+                                &size, sizeof(size), m_atomINCR, 32)) {
                 failed = true;
             }
         }
@@ -1189,7 +1192,7 @@ XWindowsClipboard::sendReply(Reply* reply)
                             tmp.reserve(data.size() * 3);
                             for (j = 0; j < data.size(); ++j) {
                                 unsigned char v = static_cast<unsigned char>(data[j]);
-                                tmp += hex[v >> 16];
+                                tmp += hex[v >> 4];
                                 tmp += hex[v & 15];
                                 tmp += ' ';
                             }
