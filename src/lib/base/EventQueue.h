@@ -31,6 +31,7 @@
 #include <mutex>
 #include <queue>
 #include <set>
+#include <vector>
 
 namespace inputleap {
 
@@ -96,7 +97,8 @@ private:
 
     typedef std::set<EventQueueTimer*> Timers;
     typedef PriorityQueue<Timer> TimerQueue;
-    typedef std::map<std::uint32_t, Event> EventTable;
+    // indexed by event id; a free slot holds an empty (UNKNOWN) event
+    typedef std::vector<Event> EventTable;
     typedef std::vector<std::uint32_t> EventIDList;
     using TypeHandlerTable = std::map<EventType, std::shared_ptr<EventHandler>>;
     using HandlerTable = std::map<const EventTarget*, TypeHandlerTable>;

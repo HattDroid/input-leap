@@ -86,16 +86,17 @@ void EventQueue::set_buffer(std::unique_ptr<IEventQueueBuffer> buffer)
 
     LOG_DEBUG("adopting new buffer");
 
-    if (m_events.size() != 0) {
+    std::size_t count = m_events.size() - m_oldEventIDs.size();
+    if (count != 0) {
         // this can come as a nasty surprise to programmers expecting
         // their events to be raised, only to have them deleted.
-        LOG_DEBUG("discarding %zd event(s)", m_events.size());
+        LOG_DEBUG("discarding %zu event(s)", count);
     }
 
     // discard old buffer and old events
     buffer_.reset();
-    for (auto i = m_events.begin(); i != m_events.end(); ++i) {
-        Event::deleteData(i->second);
+    for (const auto& event : m_events) {
+        Event::deleteData(event);
     }
     m_events.clear();
     m_oldEventIDs.clear();
@@ -357,6 +358,7 @@ std::uint32_t EventQueue::save_event(Event&& event)
     else {
         // make a new id
         id = static_cast<std::uint32_t>(m_events.size());
+        m_events.emplace_back();
     }
 
     // save data
@@ -366,15 +368,15 @@ std::uint32_t EventQueue::save_event(Event&& event)
 
 Event EventQueue::removeEvent(std::uint32_t eventID)
 {
-    // look up id
-    auto index = m_events.find(eventID);
-    if (index == m_events.end()) {
+    // look up id.  stored events are never UNKNOWN, free slots are
+    if (eventID >= m_events.size() ||
+        m_events[eventID].getType() == EventType::UNKNOWN) {
         return Event();
     }
 
-    // get data
-    Event event = std::move(index->second);
-    m_events.erase(index);
+    // get data, leaving an empty event that doesn't own the data
+    Event event = std::move(m_events[eventID]);
+    m_events[eventID] = Event();
 
     // save old id for reuse
     m_oldEventIDs.push_back(eventID);
