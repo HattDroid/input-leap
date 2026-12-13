@@ -856,6 +856,13 @@ ServerProxy::setOptions()
     read_message(m_stream, kMsgDSetOptions + 4, &options);
     LOG_DEBUG1("recv set options size=%zd", options.size());
 
+    // options are id/value pairs: every user of the list reads both, so an
+    // odd count would read past it
+    if (options.size() % 2 != 0) {
+        LOG_WARN("ignoring an incomplete option from the server");
+        options.pop_back();
+    }
+
     // forward
     m_client->setOptions(options);
 
