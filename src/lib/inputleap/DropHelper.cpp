@@ -30,6 +30,21 @@ DropHelper::writeToDir(const std::string& destination, DragFileList& fileList, s
     LOG_DEBUG("dropping file, files=%zi target=%s", fileList.size(), destination.c_str());
 
     if (!destination.empty() && fileList.size() > 0) {
+        // the name comes from the other computer: keep only the name
+        // itself.  a name with directories (e.g. "..\\..\\x", where the
+        // sender's path used "/") was written outside the drop directory.
+        std::string name = fileList.at(0).getFilename();
+        auto slash = name.find_last_of("/\\");
+        if (slash != std::string::npos) {
+            name.erase(0, slash + 1);
+        }
+        if (name.empty() || name == "." || name == "..") {
+            LOG_ERR("drop file failed: invalid file name \"%s\"",
+                    fileList.at(0).getFilename().c_str());
+            fileList.clear();
+            return;
+        }
+
         std::fstream file;
         std::string dropTarget = destination;
 #ifdef SYSAPI_WIN32
@@ -37,10 +52,12 @@ DropHelper::writeToDir(const std::string& destination, DragFileList& fileList, s
 #else
         dropTarget.append("/");
 #endif
-        dropTarget.append(fileList.at(0).getFilename());
+        dropTarget.append(name);
         open_utf8_path(file, dropTarget, std::ios::out | std::ios::binary);
         if (!file.is_open()) {
             LOG_ERR("drop file failed: can not open %s", dropTarget.c_str());
+            fileList.clear();
+            return;
         }
 
         file.write(data.c_str(), data.size());

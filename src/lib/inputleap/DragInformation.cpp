@@ -52,23 +52,37 @@ void DragInformation::parseDragInfo(DragFileList& dragFileList, std::uint32_t fi
             break;
         }
 
-        // set filename
-        if (findResult1 - findResult2 > 1) {
-            auto filename = data.substr(findResult2 + 1, findResult1 - findResult2 - 1);
-            DragInformation di;
-            di.setFilename(filename);
-            dragFileList.push_back(di);
+        if (findResult1 == std::string::npos) {
+            break;
         }
+
+        // set filename.  (an entry without one used to make the size below
+        // go to a missing entry, which threw.)
+        if (findResult2 == std::string::npos || findResult2 < startPos) {
+            findResult2 = startPos - 1;
+        }
+        if (findResult1 - findResult2 <= 1) {
+            break;
+        }
+        auto filename = data.substr(findResult2 + 1, findResult1 - findResult2 - 1);
+        DragInformation di;
+        di.setFilename(filename);
+        dragFileList.push_back(di);
         startPos = findResult1 + 1;
 
         //set filesize
         findResult2 = data.find(',', startPos);
-        if (findResult2 - findResult1 > 1) {
+        if (findResult2 != std::string::npos && findResult2 - findResult1 > 1) {
             auto filesize = data.substr(findResult1 + 1, findResult2 - findResult1 - 1);
             size_t size = stringToNum(filesize);
-            dragFileList.at(index).setFilesize(size);
+            dragFileList.back().setFilesize(size);
         }
-        startPos = findResult1 + 1;
+        // continue after the size: this went on from the size itself, so
+        // every file after the first was read wrong
+        if (findResult2 == std::string::npos) {
+            break;
+        }
+        startPos = findResult2 + 1;
 
         ++index;
     }
