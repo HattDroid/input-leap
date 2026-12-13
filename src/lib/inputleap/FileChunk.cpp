@@ -24,6 +24,8 @@
 #include "base/String.h"
 #include "base/Log.h"
 
+#include <algorithm>
+
 namespace inputleap {
 
 static const std::uint16_t kIntervalThreshold = 1;
@@ -79,6 +81,12 @@ int FileChunk::assemble(inputleap::IStream* stream, std::string& dataReceived, s
         return kStart;
 
     case kDataChunk:
+        // the peer said how much it sends: more than that grew the buffer
+        // without limit, and only failed at the end
+        if (content.size() > expectedSize - std::min(expectedSize, dataReceived.size())) {
+            LOG_ERR("file transfer data exceeds the expected size=%zu", expectedSize);
+            return kError;
+        }
         dataReceived.append(content);
         if (CLOG->getFilter() >= kDEBUG2) {
                 LOG_DEBUG2("recv file chunk size=%zi", content.size());
@@ -98,7 +106,7 @@ int FileChunk::assemble(inputleap::IStream* stream, std::string& dataReceived, s
 
     case kDataEnd:
         if (expectedSize != dataReceived.size()) {
-            LOG_ERR("corrupted clipboard data, expected size=%zd actual size=%zd", expectedSize, dataReceived.size());
+            LOG_ERR("corrupted file data, expected size=%zd actual size=%zd", expectedSize, dataReceived.size());
             return kError;
         }
 
