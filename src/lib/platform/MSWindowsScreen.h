@@ -23,6 +23,7 @@
 #include "platform/MSWindowsHook.h"
 #include "inputleap/PlatformScreen.h"
 #include "inputleap/Clipboard.h"
+#include "inputleap/option_types.h"
 #include "inputleap/DragInformation.h"
 #include "platform/synwinhk.h"
 #include <map>
@@ -300,6 +301,9 @@ private:
     ClipboardID m_lastGrabbedClipboard = kClipboardClipboard;
     // whether images may be read as PNG only (kOptionClipboardPngOnly)
     bool m_clipboardPngOnly = false;
+    // how long to wait for the clipboard owner to respond, in ms
+    // (kOptionClipboardOwnerTimeout)
+    UINT m_clipboardOwnerTimeout = kDefaultClipboardOwnerTimeout;
     // the last clipboard read, reused for the next read while the clipboard
     // is unchanged: windows has a single clipboard, which is read once for
     // each clipboard id

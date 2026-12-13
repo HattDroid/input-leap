@@ -79,6 +79,10 @@ static const OptionID    kOptionClipboardPngOnly            = OPTION_CODE("ILPO"
 //! (Windows) sends only its regular clipboard, the server fills in the
 //! selection from it.
 static const OptionID    kOptionClipboardSingleUpload       = OPTION_CODE("ILSU");
+//! How long to wait for the owner of the clipboard to respond before
+//! reading it, in milliseconds (server config, sent to every screen)
+static const OptionID    kOptionClipboardOwnerTimeout       = OPTION_CODE("ILOT");
+static const int         kDefaultClipboardOwnerTimeout      = 2000;
 //@}
 
 //! @name Clipboard image format enumeration

@@ -487,6 +487,7 @@ MSWindowsScreen::resetOptions()
 {
     m_desks->resetOptions();
     m_clipboardPngOnly = false;
+    m_clipboardOwnerTimeout = kDefaultClipboardOwnerTimeout;
 }
 
 void
@@ -496,6 +497,11 @@ MSWindowsScreen::setOptions(const OptionsList& options)
     for (std::size_t i = 0; i + 1 < options.size(); i += 2) {
         if (options[i] == kOptionClipboardPngOnly) {
             m_clipboardPngOnly = (options[i + 1] != 0);
+        }
+        else if (options[i] == kOptionClipboardOwnerTimeout) {
+            // keep it sane: at least 100 ms, at most 30 s
+            std::uint32_t timeout = options[i + 1];
+            m_clipboardOwnerTimeout = timeout < 100 ? 100 : (timeout > 30000 ? 30000 : timeout);
         }
     }
 }
@@ -531,21 +537,24 @@ MSWindowsScreen::getClipboard(ClipboardID, IClipboard* dst) const
     }
     m_readCache.reset();
 
-    // don't read from a clipboard owner that doesn't respond: data it renders
-    // on request would block us forever while we hold the keyboard and mouse
+    // don't read from a clipboard owner that doesn't respond: reading data it
+    // renders on request waits for it with no time limit.  the wait for a
+    // response is configurable (clipboardOwnerTimeout); since the server
+    // reads before leaving the screen, waiting delays at most the switch.
     HWND owner = GetClipboardOwner();
     if (owner != nullptr && !MSWindowsClipboard::is_owned_by_us()) {
         DWORD_PTR result = 0;
         SetLastError(0);
-        if (!SendMessageTimeout(owner, WM_NULL, 0, 0,
-                                SMTO_ABORTIFHUNG | SMTO_BLOCK, 200, &result)) {
+        if (!SendMessageTimeout(owner, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK,
+                                m_clipboardOwnerTimeout, &result)) {
             // an owner running at a higher integrity level (e.g. an admin
             // window, while we run as the user) refuses our message: that
             // says nothing about whether it responds, so read anyway.  a
             // blocked read can no longer take the keyboard and mouse with it
             // since the server reads before leaving the screen.
             if (GetLastError() != ERROR_ACCESS_DENIED) {
-                LOG_WARN("clipboard owner is not responding, not reading the clipboard");
+                LOG_WARN("clipboard owner did not respond within %u ms, not reading the clipboard",
+                         m_clipboardOwnerTimeout);
                 return false;
             }
         }

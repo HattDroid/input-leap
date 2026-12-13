@@ -122,6 +122,7 @@ void ServerConfig::saveSettings()
     settings().setValue("clipboardSharing", clipboardSharing());
     settings().setValue("clipboardSharingSize", (int)clipboardSharingSize());
     settings().setValue("clipboardImageFormat", clipboardImageFormat());
+    settings().setValue("clipboardOwnerTimeout", clipboardOwnerTimeout());
 
     writeSettings<bool>(settings(), switchCorners(), "switchCorner");
 
@@ -170,6 +171,7 @@ void ServerConfig::loadSettings()
     setClipboardSharingSize(settings().value("clipboardSharingSize",
         (int) ServerConfig::defaultClipboardSharingSize()).toULongLong());
     setClipboardImageFormat(settings().value("clipboardImageFormat", 0).toInt());
+    setClipboardOwnerTimeout(settings().value("clipboardOwnerTimeout", 2000).toInt());
 
     readSettings<bool>(settings(), switchCorners(), "switchCorner", false,
                        static_cast<int>(SwitchCorner::Count));
@@ -268,6 +270,7 @@ QTextStream& operator<<(QTextStream& outStream, const ServerConfig& config)
         outStream << "\t" << "clipboardImageFormat = "
                   << imageFormats[(format >= 0 && format <= 2) ? format : 0] << "\n";
     }
+    outStream << "\t" << "clipboardOwnerTimeout = " << config.clipboardOwnerTimeout() << "\n";
 
     if (config.hasSwitchDelay())
         outStream << "\t" << "switchDelay = " << config.switchDelay() << "\n";

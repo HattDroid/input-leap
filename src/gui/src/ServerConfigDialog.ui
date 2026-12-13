@@ -492,6 +492,35 @@ Double click on a screen to edit its settings.</string>
                </item>
               </widget>
              </item>
+             <item>
+              <widget class="QLabel" name="m_pLabelClipboardOwnerTimeout">
+               <property name="text">
+                <string>Wait for copying app</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QSpinBox" name="m_pSpinBoxClipboardOwnerTimeout">
+               <property name="toolTip">
+                <string>How long to wait for the app that copied something to respond before reading the clipboard. A slow app delays switching screens by up to this long; an app that doesn't respond in time is skipped.</string>
+               </property>
+               <property name="suffix">
+                <string> ms</string>
+               </property>
+               <property name="minimum">
+                <number>100</number>
+               </property>
+               <property name="maximum">
+                <number>30000</number>
+               </property>
+               <property name="singleStep">
+                <number>100</number>
+               </property>
+               <property name="value">
+                <number>2000</number>
+               </property>
+              </widget>
+             </item>
             </layout>
            </widget>
           </item>

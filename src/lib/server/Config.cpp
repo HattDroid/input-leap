@@ -726,6 +726,9 @@ Config::readSectionOptions(ConfigReadContext& s)
 		else if (name == "clipboardSharingSize") {
 			addOption("", kOptionClipboardSharingSize, s.parseInt(value));
 		}
+		else if (name == "clipboardOwnerTimeout") {
+			addOption("", kOptionClipboardOwnerTimeout, s.parseInt(value));
+		}
 		else if (name == "clipboardImageFormat") {
 			if (value == "auto") {
 				addOption("", kOptionClipboardImageFormat, kClipboardImageAuto);
@@ -1356,6 +1359,9 @@ Config::getOptionName(OptionID id)
 	if (id == kOptionClipboardImageFormat) {
 		return "clipboardImageFormat";
 	}
+	if (id == kOptionClipboardOwnerTimeout) {
+		return "clipboardOwnerTimeout";
+	}
 	return nullptr;
 }
 
@@ -1406,6 +1412,7 @@ std::string Config::getOptionValue(OptionID id, OptionValue value)
 		}
 	}
 	if (id == kOptionHeartbeat ||
+		id == kOptionClipboardOwnerTimeout ||
 		id == kOptionScreenSwitchCornerSize ||
 		id == kOptionScreenSwitchDelay ||
 		id == kOptionScreenSwitchTwoTap) {
