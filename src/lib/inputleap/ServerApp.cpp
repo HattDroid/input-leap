@@ -328,6 +328,8 @@ ServerApp::closeServer(Server* server)
     m_events->remove_handler(EventType::TIMER, timer);
     m_events->deleteTimer(timer);
     m_events->remove_handler(EventType::SERVER_DISCONNECTED, server);
+    // (added by open_server(); was left behind for the deleted server)
+    m_events->remove_handler(EventType::SERVER_SCREEN_SWITCHED, server);
 }
 
 void
@@ -393,6 +395,12 @@ void ServerApp::cleanupServer()
     if (m_serverState == kInitialized) {
         closePrimaryClient(m_primaryClient);
         m_primaryClient = nullptr;
+        // the handlers added by open_server_screen() were left behind
+        if (server_screen_) {
+            m_events->remove_handler(EventType::SCREEN_ERROR, server_screen_->get_event_target());
+            m_events->remove_handler(EventType::SCREEN_SUSPEND, server_screen_->get_event_target());
+            m_events->remove_handler(EventType::SCREEN_RESUME, server_screen_->get_event_target());
+        }
         server_screen_.reset();
         m_serverState   = kUninitialized;
     }
@@ -798,6 +806,7 @@ ServerApp::mainLoop()
     LOG_DEBUG1("stopping server");
     m_events->remove_handler(EventType::SERVER_APP_FORCE_RECONNECT, m_events->getSystemTarget());
     m_events->remove_handler(EventType::SERVER_APP_RELOAD_CONFIG, m_events->getSystemTarget());
+    m_events->remove_handler(EventType::SERVER_APP_RESET_SERVER, m_events->getSystemTarget());
     cleanupServer();
     updateStatus();
     LOG_NOTE("stopped server");

@@ -347,9 +347,11 @@ ClientApp::closeClient(Client* client)
         return;
     }
 
-    m_events->remove_handler(EventType::CLIENT_CONNECTED, client);
-    m_events->remove_handler(EventType::CLIENT_CONNECTION_FAILED, client);
-    m_events->remove_handler(EventType::CLIENT_DISCONNECTED, client);
+    // the target they were added for (the client's screen): removing them
+    // for the client itself removed nothing
+    m_events->remove_handler(EventType::CLIENT_CONNECTED, client->get_event_target());
+    m_events->remove_handler(EventType::CLIENT_CONNECTION_FAILED, client->get_event_target());
+    m_events->remove_handler(EventType::CLIENT_DISCONNECTED, client->get_event_target());
     delete client;
 }
 
