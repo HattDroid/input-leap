@@ -16,46 +16,56 @@
 
 #include "DataDirectories.h"
 
+#include <system_error>
+
 namespace inputleap {
+
+// copying an old profile is best effort: these used the throwing
+// filesystem calls, so e.g. an unreadable old profile threw out of
+// DataDirectories::profile() and stopped the program
 
 void maybe_copy_old_profile_cert(const fs::path& old_profile_path,
                                  const fs::path& curr_profile_path)
 {
+    (void) old_profile_path;
+    std::error_code ec;
     auto old_cert_path = curr_profile_path / "SSL" / "Barrier.pem";
     auto new_cert_path = curr_profile_path / "SSL" / "InputLeap.pem";
-    if (fs::is_regular_file(old_cert_path) && !fs::exists(new_cert_path)) {
-        fs::rename(old_cert_path, new_cert_path);
+    if (fs::is_regular_file(old_cert_path, ec) && !fs::exists(new_cert_path, ec)) {
+        fs::rename(old_cert_path, new_cert_path, ec);
     }
 }
 
 void maybe_copy_old_profile_ssl(const fs::path& old_profile_path,
                                 const fs::path& curr_profile_path)
 {
-    if (fs::exists(curr_profile_path / "SSL")) {
+    std::error_code ec;
+    if (fs::exists(curr_profile_path / "SSL", ec) || ec) {
         return;
     }
-    if (!fs::exists(old_profile_path / "SSL")) {
+    if (!fs::is_directory(old_profile_path / "SSL", ec)) {
         return;
     }
-    if (!fs::is_directory(old_profile_path / "SSL")) {
-        return;
-    }
-    fs::copy(old_profile_path / "SSL", curr_profile_path / "SSL", fs::copy_options::recursive);
+    fs::copy(old_profile_path / "SSL", curr_profile_path / "SSL", fs::copy_options::recursive, ec);
     maybe_copy_old_profile_cert(old_profile_path, curr_profile_path);
 }
 
 void DataDirectories::maybe_copy_old_profile(const fs::path& old_profile_path,
                                              const fs::path& curr_profile_path)
 {
-    if (fs::exists(curr_profile_path)) {
+    std::error_code ec;
+    if (fs::exists(curr_profile_path, ec)) {
         maybe_copy_old_profile_ssl(old_profile_path, curr_profile_path);
         return;
     }
-
-    if (!fs::is_directory(old_profile_path)) {
+    if (ec) {
         return;
     }
-    fs::copy(old_profile_path, curr_profile_path, fs::copy_options::recursive);
+
+    if (!fs::is_directory(old_profile_path, ec)) {
+        return;
+    }
+    fs::copy(old_profile_path, curr_profile_path, fs::copy_options::recursive, ec);
     maybe_copy_old_profile_cert(old_profile_path, curr_profile_path);
 }
 
