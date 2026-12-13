@@ -555,7 +555,7 @@ ArchNetworkWinsock::readSocket(ArchSocket s, void* buf, size_t len)
     if (n == SOCKET_ERROR) {
         int err = getsockerror_winsock();
         if (err == WSAEINTR || err == WSAEWOULDBLOCK) {
-            return 0;
+            return kReadWouldBlock;
         }
         throwError(err);
     }

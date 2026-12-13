@@ -376,6 +376,12 @@ TCPSocket::doRead()
 
     bytesRead = ARCH->readSocket(m_socket, buffer, sizeof(buffer));
 
+    if (bytesRead == IArchNetwork::kReadWouldBlock) {
+        // reported readable but nothing there (Winsock does that): still
+        // connected.  this used to be taken for a disconnection.
+        return kRetry;
+    }
+
     if (bytesRead > 0) {
         bool wasEmpty = (m_inputBuffer.getSize() == 0);
 
@@ -388,7 +394,7 @@ TCPSocket::doRead()
             }
 
             bytesRead = ARCH->readSocket(m_socket, buffer, sizeof(buffer));
-        } while (bytesRead > 0);
+        } while (bytesRead > 0 && bytesRead != IArchNetwork::kReadWouldBlock);
 
         // send input ready if input buffer was empty
         if (wasEmpty) {

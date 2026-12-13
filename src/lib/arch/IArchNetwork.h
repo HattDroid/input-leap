@@ -203,9 +203,14 @@ public:
     Read up to \c len bytes from socket \c s in \c buf and return the
     number of bytes read.  The number of bytes can be less than \c len
     if not enough data is available.  Returns 0 if the remote end has
-    disconnected and/or there is no more queued received data.
+    disconnected and kReadWouldBlock if there is no data to read now:
+    these used to be the same, so that a socket reported readable without
+    data, which Winsock does, was taken for a disconnection.
     */
     virtual size_t readSocket(ArchSocket s, void* buf, size_t len) = 0;
+
+    //! readSocket() result: no data now, the connection is still open
+    static constexpr size_t kReadWouldBlock = static_cast<size_t>(-1);
 
     //! Write data from socket
     /*!

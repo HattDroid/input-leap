@@ -371,8 +371,8 @@ ArchNetworkBSD::readSocket(ArchSocket s, void* buf, size_t len)
 
     ssize_t n = read(s->m_fd, buf, len);
     if (n == -1) {
-        if (errno == EINTR || errno == EAGAIN) {
-            return 0;
+        if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
+            return kReadWouldBlock;
         }
         throwError(errno);
     }
