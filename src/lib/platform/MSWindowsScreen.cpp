@@ -1164,6 +1164,10 @@ MSWindowsScreen::onKey(WPARAM wParam, LPARAM lParam)
             return true;
         }
         wasDown = isKeyDown(button);
+        // use it for the rest too: the button was read again from the
+        // event below, so it was sent as button 0 anyway
+        lParam = (lParam & ~static_cast<LPARAM>(0x01ff0000)) |
+                 (static_cast<LPARAM>(button & 0x1ffu) << 16);
     }
 
     // record keyboard state
