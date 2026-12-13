@@ -22,6 +22,7 @@
 #include "platform/MSWindowsClipboardUTF16Converter.h"
 #include "platform/MSWindowsClipboardBitmapConverter.h"
 #include "platform/MSWindowsClipboardHTMLConverter.h"
+#include "platform/MSWindowsClipboardPNGConverter.h"
 #include "platform/MSWindowsClipboardFacade.h"
 #include "arch/win32/ArchMiscWindows.h"
 #include "base/Log.h"
@@ -40,6 +41,7 @@ MSWindowsClipboard::MSWindowsClipboard(HWND window) :
     m_converters.push_back(new MSWindowsClipboardUTF16Converter);
     m_converters.push_back(new MSWindowsClipboardBitmapConverter);
     m_converters.push_back(new MSWindowsClipboardHTMLConverter);
+    m_converters.push_back(new MSWindowsClipboardPNGConverter);
 }
 
 MSWindowsClipboard::~MSWindowsClipboard()
@@ -80,6 +82,8 @@ MSWindowsClipboard::emptyUnowned()
 bool
 MSWindowsClipboard::clear()
 {
+    m_addedBitmap = false;
+
     if (!emptyUnowned()) {
         return false;
     }
@@ -111,6 +115,21 @@ MSWindowsClipboard::add(EFormat format, const std::string& data)
                 UINT win32Format = converter->getWin32Format();
                 m_facade->write(win32Data, win32Format);
             }
+        }
+    }
+
+    // images from Linux often come as PNG only. Windows does not convert
+    // PNG to a bitmap by itself, so also offer a bitmap, which every Windows
+    // app that accepts images understands. add() gets formats in enum
+    // order, so a bitmap sent along with the PNG has been added already.
+    if (format == kBitmap) {
+        m_addedBitmap = true;
+    }
+    else if (format == kPNG && !m_addedBitmap) {
+        HANDLE dib = MSWindowsClipboardPNGConverter::decodeToDIB(data);
+        if (dib != nullptr) {
+            m_facade->write(dib, CF_DIB);
+            m_addedBitmap = true;
         }
     }
 }
@@ -150,6 +169,13 @@ MSWindowsClipboard::getTime() const
 bool
 MSWindowsClipboard::has(EFormat format) const
 {
+    // send images as PNG when the copying app provides it: a 4K screenshot
+    // is a few MB as PNG instead of ~33 MB as an uncompressed bitmap
+    if (format == kBitmap &&
+            IsClipboardFormatAvailable(MSWindowsClipboardPNGConverter::win32Format())) {
+        return false;
+    }
+
     for (auto index = m_converters.begin(); index != m_converters.end(); ++index) {
         IMSWindowsClipboardConverter* converter = *index;
         if (converter->getFormat() == format) {

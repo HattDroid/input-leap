@@ -543,6 +543,16 @@ XWindowsClipboard::icccmFillCache()
             continue;
         }
 
+        // one image format is enough. PNG is tried first and is compact;
+        // asking for the other image formats too makes the owner encode the
+        // image once more for each (a 4K screenshot is ~33 MB as BMP or TIFF)
+        const IClipboard::EFormat converterFormat = converter->getFormat();
+        if (m_added[IClipboard::kPNG] &&
+            (converterFormat == IClipboard::kBitmap || converterFormat == IClipboard::kJpeg ||
+             converterFormat == IClipboard::kTiff || converterFormat == IClipboard::kWebp)) {
+            continue;
+        }
+
         // see if atom is in target list
         // XXX -- just ask for the converter's target to see if it's
         // available rather than checking TARGETS.  i've seen clipboard

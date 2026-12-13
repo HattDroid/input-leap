@@ -1473,8 +1473,8 @@ void Server::onClipboardChanged(BaseClientProxy* sender, ClipboardID id, std::ui
 	// ignore if data hasn't changed
     std::string data = clipboard.m_clipboard.marshall();
 	if (data.size() > m_maximumClipboardSize) {
-		LOG_NOTE("not updating clipboard because it's over the size limit (%zi KB) configured by the server",
-			m_maximumClipboardSize);
+		LOG_NOTE("not updating clipboard because its size (%zu bytes) is over the limit "
+			"(%zu bytes) configured by the server", data.size(), m_maximumClipboardSize);
 		return;
 	}
 	if (data == clipboard.m_clipboardData) {
