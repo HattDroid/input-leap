@@ -47,6 +47,9 @@ IpcClient::~IpcClient()
 
 void IpcClient::connected()
 {
+    // what was left of a message from a previous connection is not the
+    // start of this one
+    m_Reader->reset();
     sendHello();
     Q_EMIT infoMessage("connection established");
 }

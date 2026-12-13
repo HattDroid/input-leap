@@ -24,6 +24,7 @@
 #include "Ipc.h"
 #include <QMutex>
 #include <QByteArray>
+#include <cstring>
 
 #ifdef INPUTLEAP_IPC_VERBOSE
 #include <iostream>
@@ -53,68 +54,45 @@ void IpcReader::stop()
 
 void IpcReader::read()
 {
+    // messages may arrive in pieces.  this used to wait for the rest of a
+    // message, on the GUI thread and with no time limit, and spun forever
+    // if the service went away in the middle of one.  keep what came and
+    // handle the messages once they are complete instead.
     QMutexLocker locker(&m_Mutex);
     IPC_LOG(std::cout << "ready read" << std::endl);
+    m_Buffer.append(m_Socket->readAll());
 
-    while (m_Socket->bytesAvailable()) {
-        IPC_LOG(std::cout << "bytes available" << std::endl);
-
-        char codeBuf[5];
-        readStream(codeBuf, 4);
-        codeBuf[4] = 0;
-        IPC_LOG(std::cout << "ipc read: " << codeBuf << std::endl);
-
-        if (memcmp(codeBuf, kIpcMsgLogLine, 4) == 0) {
-            IPC_LOG(std::cout << "reading log line" << std::endl);
-
-            char lenBuf[4];
-            readStream(lenBuf, 4);
-            int len = bytesToInt(lenBuf, 4);
-
-            char* data = new char[len];
-            readStream(data, len);
-            QString line = QString::fromUtf8(data, len);
-            delete[] data;
-
-            Q_EMIT readLogLine(line);
-        }
-        else {
+    // a log line message: code, 4 byte length, text
+    const int kHeaderSize = 8;
+    while (m_Buffer.size() >= kHeaderSize) {
+        if (memcmp(m_Buffer.constData(), kIpcMsgLogLine, 4) != 0) {
             IPC_LOG(std::cerr << "aborting, message invalid" << std::endl);
+            m_Buffer.clear();
             return;
         }
+        int len = bytesToInt(m_Buffer.constData() + 4, 4);
+        if (len < 0) {
+            IPC_LOG(std::cerr << "aborting, length invalid" << std::endl);
+            m_Buffer.clear();
+            return;
+        }
+        if (m_Buffer.size() - kHeaderSize < len) {
+            // wait for the rest
+            break;
+        }
+        QString line = QString::fromUtf8(m_Buffer.constData() + kHeaderSize, len);
+        m_Buffer.remove(0, kHeaderSize + len);
+
+        Q_EMIT readLogLine(line);
     }
 
     IPC_LOG(std::cout << "read done" << std::endl);
 }
 
-bool IpcReader::readStream(char* buffer, int length)
+void IpcReader::reset()
 {
-    IPC_LOG(std::cout << "reading stream" << std::endl);
-
-    int read = 0;
-    while (read < length) {
-        int ask = length - read;
-        if (m_Socket->bytesAvailable() < ask) {
-            IPC_LOG(std::cout << "buffer too short, waiting" << std::endl);
-            m_Socket->waitForReadyRead(-1);
-        }
-
-        int got = m_Socket->read(buffer, ask);
-        read += got;
-
-        IPC_LOG(std::cout << "> ask=" << ask << " got=" << got
-            << " read=" << read << std::endl);
-
-        if (got == -1) {
-            IPC_LOG(std::cout << "socket ended, aborting" << std::endl);
-            return false;
-        }
-        else if (length - read > 0) {
-            IPC_LOG(std::cout << "more remains, seek to " << got << std::endl);
-            buffer += got;
-        }
-    }
-    return true;
+    QMutexLocker locker(&m_Mutex);
+    m_Buffer.clear();
 }
 
 int IpcReader::bytesToInt(const char *buffer, int size)
