@@ -26,6 +26,7 @@
 #include <sys/time.h>
 #include <time.h>
 #include <cerrno>
+#include <chrono>
 #include <csignal>
 #include <fstream>
 
@@ -348,7 +349,14 @@ ArchMultithreadPosix::wait(ArchThread target, double timeout)
         if (timeout != 0.0) {
             const double start = inputleap::current_time_seconds();
             do {
-                inputleap::this_thread_sleep(0.05);
+                // woken when a thread exits: a wait used to take up to
+                // 50 ms longer than the thread.  the timeout is for
+                // noticing our own cancellation.
+                {
+                    std::unique_lock<std::mutex> lock(m_threadMutex);
+                    thread_exited_cv_.wait_for(lock, std::chrono::milliseconds(50),
+                                               [target]() { return target->m_exited; });
+                }
 
                 // repeat test
                 testCancelThreadImpl(self);
@@ -556,6 +564,7 @@ ArchMultithreadPosix::doThreadFunc(ArchThread thread)
             std::lock_guard<std::mutex> lock(m_threadMutex);
             thread->m_exited = true;
         }
+        thread_exited_cv_.notify_all();
         closeThread(thread);
         throw;
     }
@@ -565,6 +574,7 @@ ArchMultithreadPosix::doThreadFunc(ArchThread thread)
         std::lock_guard<std::mutex> lock(m_threadMutex);
         thread->m_exited = true;
     }
+    thread_exited_cv_.notify_all();
 
     // done with thread
     closeThread(thread);
