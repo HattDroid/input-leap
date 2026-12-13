@@ -101,6 +101,8 @@ void PortalRemoteDesktop::cb_session_started(GObject* object, GAsyncResult* res)
         return;
     }
 
+    // (the token of the previous session, on a reconnect, was leaked)
+    free(session_restore_token_);
     session_restore_token_ = xdp_session_get_restore_token(session);
 
     // ConnectToEIS requires version 2 of the xdg-desktop-portal (and the same
