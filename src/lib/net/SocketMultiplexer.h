@@ -68,11 +68,11 @@ private:
     void service_thread();
 
     // takes m_mutex from the service thread, which may be polling
-    std::unique_lock<std::mutex> lockJobs();
+    std::unique_lock<std::timed_mutex> lockJobs();
 
 private:
-    std::mutex m_mutex;
-    std::condition_variable m_cv;
+    std::timed_mutex m_mutex;
+    std::condition_variable_any m_cv;
     std::atomic<int> m_waiting{0};
     bool m_quit = false;
 

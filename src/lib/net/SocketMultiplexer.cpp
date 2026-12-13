@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <chrono>
 
 namespace inputleap {
 
@@ -47,14 +48,18 @@ SocketMultiplexer::~SocketMultiplexer()
     delete m_thread;
 }
 
-std::unique_lock<std::mutex> SocketMultiplexer::lockJobs()
+std::unique_lock<std::timed_mutex> SocketMultiplexer::lockJobs()
 {
     // the service thread holds the mutex while it polls: tell it we're
     // waiting before breaking it out of the poll, so it lets us have the
-    // mutex before polling again
+    // mutex before polling again.  the thread only gets its means of
+    // being unblocked in its first poll, so a request made just before
+    // that is lost: repeat it until we get the mutex.
     ++m_waiting;
-    m_thread->unblockPollSocket();
-    std::unique_lock<std::mutex> lock(m_mutex);
+    std::unique_lock<std::timed_mutex> lock(m_mutex, std::defer_lock);
+    do {
+        m_thread->unblockPollSocket();
+    } while (!lock.try_lock_for(std::chrono::milliseconds(50)));
     --m_waiting;
     return lock;
 }
@@ -101,7 +106,7 @@ void SocketMultiplexer::service_thread()
     for (;;) {
         Thread::testCancel();
 
-        std::unique_lock<std::mutex> lock(m_mutex);
+        std::unique_lock<std::timed_mutex> lock(m_mutex);
 
         // let waiting threads change the jobs first, and sleep while
         // there is nothing to poll
