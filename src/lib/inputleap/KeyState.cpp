@@ -655,8 +655,10 @@ bool KeyState::fakeKeyRepeat(KeyID id, KeyModifierMask mask, std::int32_t count,
 bool
 KeyState::fakeKeyUp(KeyButton serverID)
 {
-    // if we haven't seen this button go down then ignore it
-    KeyButton localID = m_serverKeys[serverID & kButtonMask];
+    // if we haven't seen this button go down then ignore it.  the id is
+    // from the server: mask it before using it as an index, everywhere
+    serverID &= kButtonMask;
+    KeyButton localID = m_serverKeys[serverID];
     if (localID == 0) {
         return false;
     }
