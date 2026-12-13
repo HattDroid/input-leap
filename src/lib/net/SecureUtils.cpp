@@ -57,6 +57,10 @@
 #include <cstring>
 #include <stdexcept>
 
+#if !defined(_WIN32)
+#include <sys/stat.h>
+#endif
+
 namespace inputleap {
 
 namespace {
@@ -206,6 +210,11 @@ void generate_pem_self_signed_cert(const std::string& path)
         throw std::runtime_error("Could not open certificate output path");
     }
     auto file_close = finally([fp]() { std::fclose(fp); });
+#if !defined(_WIN32)
+    // the file holds the private key: it was created with the default
+    // permissions, usually readable by every local user
+    fchmod(fileno(fp), S_IRUSR | S_IWUSR);
+#endif
 
     PEM_write_PrivateKey(fp, private_key, nullptr, nullptr, 0, nullptr, nullptr);
     PEM_write_X509(fp, cert);
