@@ -163,6 +163,7 @@ void AppConfig::loadSettings()
     m_AutoHide = settings().value("autoHide", false).toBool();
     m_AutoStart = settings().value("autoStart", false).toBool();
     m_MinimizeToTray = settings().value("minimizeToTray", false).toBool();
+    m_MirrorSelection = settings().value("mirrorSelection", true).toBool();
 }
 
 void AppConfig::saveSettings()
@@ -187,6 +188,7 @@ void AppConfig::saveSettings()
     settings().setValue("autoHide", m_AutoHide);
     settings().setValue("autoStart", m_AutoStart);
     settings().setValue("minimizeToTray", m_MinimizeToTray);
+    settings().setValue("mirrorSelection", m_MirrorSelection);
     settings().sync();
 }
 

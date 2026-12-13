@@ -699,6 +699,10 @@ bool MainWindow::clientArgs(QStringList& args, QString& app)
         args << "--log" << appConfig().logFilenameCmd();
     }
 
+    if (!appConfig().getMirrorSelection()) {
+        args << "--no-selection-mirror";
+    }
+
     // check auto config first, if it is disabled or no server detected,
     // use line edit host name if it is not empty
     if (ui_->m_pCheckBoxAutoConfig->isChecked()) {
@@ -805,6 +809,10 @@ bool MainWindow::serverArgs(QStringList& args, QString& app)
 
     if (!appConfig().getRequireClientCertificate()) {
         args << "--disable-client-cert-checking";
+    }
+
+    if (!appConfig().getMirrorSelection()) {
+        args << "--no-selection-mirror";
     }
 
     QString configFilename = this->configFilename();

@@ -22,9 +22,11 @@
 #include "base/Fwd.h"
 #include "platform/MSWindowsHook.h"
 #include "inputleap/PlatformScreen.h"
+#include "inputleap/Clipboard.h"
 #include "inputleap/DragInformation.h"
 #include "platform/synwinhk.h"
 #include <map>
+#include <memory>
 #include <string>
 
 #define WIN32_LEAN_AND_MEAN
@@ -298,6 +300,12 @@ private:
     ClipboardID m_lastGrabbedClipboard = kClipboardClipboard;
     // whether images may be read as PNG only (kOptionClipboardPngOnly)
     bool m_clipboardPngOnly = false;
+    // the last clipboard read, reused for the next read while the clipboard
+    // is unchanged: windows has a single clipboard, which is read once for
+    // each clipboard id
+    mutable std::unique_ptr<Clipboard> m_readCache;
+    mutable DWORD m_readCacheSeq = 0;
+    mutable bool m_readCachePngOnly = false;
 
     // one desk per desktop and a cond var to communicate with it
     MSWindowsDesks* m_desks;

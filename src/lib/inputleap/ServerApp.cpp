@@ -129,7 +129,7 @@ ServerApp::help()
            << "\n"
            << "Usage: " << args().m_exename
            << " [--address <address>]"
-           << " [--config <pathname>]"
+           << " [--config <pathname>] [--no-selection-mirror]"
 #ifdef WINAPI_XWINDOWS
            << " [--use-x11] [--display <display>]"
 #endif
@@ -146,6 +146,9 @@ ServerApp::help()
            << HELP_COMMON_INFO_1
            << "      --disable-client-cert-checking disable client SSL certificate \n"
               "                                     checking (deprecated)\n"
+           << "      --no-selection-mirror  don't fill the selection (middle-click paste)\n"
+           << "                           with what is copied on a computer that has a\n"
+           << "                           single clipboard, such as Windows.\n"
 #ifdef WINAPI_XWINDOWS
            << "      --use-x11            use the X11 backend\n"
            << "      --display <display>  connect to the X server at <display>\n"

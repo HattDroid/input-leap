@@ -27,6 +27,7 @@
 namespace inputleap {
 
 size_t ClipboardChunk::s_expectedSize = 0;
+ClipboardID ClipboardChunk::s_mirrorSource = 0;
 
 ClipboardChunk ClipboardChunk::start(ClipboardID id, std::uint32_t sequence,
                                      const std::size_t& size)
@@ -59,6 +60,17 @@ ClipboardChunk ClipboardChunk::end(ClipboardID id, std::uint32_t sequence)
     return chunk;
 }
 
+ClipboardChunk ClipboardChunk::mirror(ClipboardID id, std::uint32_t sequence,
+                                      ClipboardID source)
+{
+    ClipboardChunk chunk;
+    chunk.id_ = id;
+    chunk.sequence_ = sequence;
+    chunk.mark_ = kDataMirror;
+    chunk.data_ = std::string(1, static_cast<char>(source));
+    return chunk;
+}
+
 int ClipboardChunk::assemble(inputleap::IStream* stream, std::string& dataCached,
                              ClipboardID& id, std::uint32_t& sequence)
 {
@@ -78,6 +90,15 @@ int ClipboardChunk::assemble(inputleap::IStream* stream, std::string& dataCached
     else if (mark == kDataChunk) {
         dataCached.append(data);
         return kNotFinish;
+    }
+    else if (mark == kDataMirror) {
+        // the source clipboard id is the data; dataCached is left alone
+        if (id >= kClipboardEnd || data.size() != 1 ||
+            static_cast<ClipboardID>(data[0]) >= kClipboardEnd) {
+            return kError;
+        }
+        s_mirrorSource = static_cast<ClipboardID>(data[0]);
+        return kMirror;
     }
     else if (mark == kDataEnd) {
         // validate

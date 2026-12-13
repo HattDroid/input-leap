@@ -470,7 +470,7 @@ void Server::switchScreen(BaseClientProxy* dst, std::int32_t x, std::int32_t y, 
 				if (m_clipboards[id].m_clipboardData.size() > m_maximumClipboardSize) {
 					continue;
 				}
-				m_active->setClipboard(id, &m_clipboards[id].m_clipboard);
+				sendClipboard(m_active, id);
 			}
 		}
 
@@ -1081,6 +1081,11 @@ Server::sendOptions(BaseClientProxy* client) const
 	optionsList.push_back(kOptionClipboardPngOnly);
 	optionsList.push_back(m_clipboardPngOnly ? 1 : 0);
 
+	// screens with a single clipboard need to send only the regular one,
+	// we fill in the selection
+	optionsList.push_back(kOptionClipboardSingleUpload);
+	optionsList.push_back(1);
+
 	// send the options
 	client->resetOptions();
 	client->setOptions(optionsList);
@@ -1123,6 +1128,59 @@ void Server::updateClipboardPngOnly()
 	for (auto index = m_clients.begin(); index != m_clients.end(); ++index) {
 		sendOptions(index->second);
 	}
+}
+
+bool Server::hasSingleClipboard(const BaseClientProxy* client) const
+{
+	if (client == m_primaryClient) {
+		return IClipboard::localHasSingleClipboard();
+	}
+	return (client->getClipboardFeatures() & kClipboardFeatureSingleClipboard) != 0;
+}
+
+bool Server::selectionMirrorsClipboard() const
+{
+	const std::string& owner = m_clipboards[kClipboardClipboard].m_clipboardOwner;
+	if (m_clipboards[kClipboardSelection].m_clipboardOwner != owner) {
+		return false;
+	}
+	auto index = m_clients.find(owner);
+	return index != m_clients.end() && hasSingleClipboard(index->second);
+}
+
+bool Server::canMirrorSelection(const BaseClientProxy* client) const
+{
+	return client == m_primaryClient ||
+		(client->getClipboardFeatures() & kClipboardFeatureMirror) != 0;
+}
+
+bool Server::wantsMirroredSelection(const BaseClientProxy* client) const
+{
+	if (client == m_primaryClient) {
+		return m_args.m_mirrorSelection;
+	}
+	return (client->getClipboardFeatures() & kClipboardFeatureMirrorWanted) != 0;
+}
+
+void Server::sendClipboard(BaseClientProxy* dst, ClipboardID id)
+{
+	if (id == kClipboardSelection && canMirrorSelection(dst) &&
+			selectionMirrorsClipboard()) {
+		// the selection is the same single clipboard as the regular one on
+		// the screen it came from
+		if (dst == m_primaryClient) {
+			// local: no data to save, just honor the preference
+			if (m_args.m_mirrorSelection) {
+				dst->setClipboard(id, &m_clipboards[id].m_clipboard);
+			}
+		}
+		else {
+			// don't send the data a second time
+			dst->mirrorClipboard(id, kClipboardClipboard, wantsMirroredSelection(dst));
+		}
+		return;
+	}
+	dst->setClipboard(id, &m_clipboards[id].m_clipboard);
 }
 
 void Server::clipboardImageFormatsChanged()
@@ -1272,6 +1330,12 @@ void Server::handle_clipboard_grabbed(const Event& event, BaseClientProxy* grabb
 		BaseClientProxy* client = index->second;
 		if (client == grabber) {
             client->setClipboardDirty(info.m_id, false);
+		}
+		else if (info.m_id == kClipboardSelection && hasSingleClipboard(grabber) &&
+				 canMirrorSelection(client) && !wantsMirroredSelection(client)) {
+			// the grabber has a single clipboard and this screen doesn't want
+			// its selection filled from it: leave its selection alone
+			client->setClipboardDirty(info.m_id, false);
 		}
 		else {
             client->grabClipboard(info.m_id);
@@ -1562,7 +1626,23 @@ void Server::onClipboardChanged(BaseClientProxy* sender, ClipboardID id, std::ui
 	}
 
 	// send the new clipboard to the active screen
-	m_active->setClipboard(id, &clipboard.m_clipboard);
+	sendClipboard(m_active, id);
+
+	// a screen with a single clipboard that knows kOptionClipboardSingleUpload
+	// only sends its regular clipboard: fill in its selection from it
+	ClipboardInfo& selection = m_clipboards[kClipboardSelection];
+	if (id == kClipboardClipboard && sender != m_primaryClient && hasSingleClipboard(sender) &&
+			(sender->getClipboardFeatures() & kClipboardFeatureMirror) != 0 &&
+			selection.m_clipboardOwner == clipboard.m_clipboardOwner) {
+		LOG_DEBUG("screen \"%s\" selection filled from clipboard %d", getName(sender).c_str(), id);
+		Clipboard::copy(&selection.m_clipboard, &clipboard.m_clipboard);
+		selection.m_clipboardData = clipboard.m_clipboardData;
+		for (auto index = m_clients.begin(); index != m_clients.end(); ++index) {
+			BaseClientProxy* client = index->second;
+			client->setClipboardDirty(kClipboardSelection, client != sender);
+		}
+		sendClipboard(m_active, kClipboardSelection);
+	}
 }
 
 void

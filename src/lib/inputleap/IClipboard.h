@@ -165,6 +165,12 @@ public:
     */
     static std::uint32_t localImageFormats();
 
+    //! Whether the platform has a single clipboard
+    /*!
+    True on Windows, where the selection is not a separate clipboard.
+    */
+    static bool localHasSingleClipboard();
+
     //! Copy clipboard
     /*!
     Transfers all the data in one clipboard to another.  The

@@ -25,6 +25,8 @@
 #include "base/Event.h"
 #include "base/EventTarget.h"
 
+#include <string>
+
 namespace inputleap {
 
 class Client;
@@ -125,6 +127,13 @@ private:
 
     // whether the clipboard image formats were sent to the server
     bool m_sentClipboardImageFormats = false;
+
+    // whether the server fills in our selection from the regular clipboard
+    // (kOptionClipboardSingleUpload), so it needn't be sent
+    bool m_serverFillsSelection = false;
+
+    // the last clipboard data received, per clipboard, for kDataMirror
+    std::string m_receivedClipboard[kClipboardEnd];
 
     KeyModifierID m_modifierTranslationTable[kKeyModifierIDLast];
 

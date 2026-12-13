@@ -519,6 +519,18 @@ const EventTarget* MSWindowsScreen::get_event_target() const
 bool
 MSWindowsScreen::getClipboard(ClipboardID, IClipboard* dst) const
 {
+    // windows has a single clipboard: when it's read again unchanged (the
+    // next clipboard id), reuse the last read instead of reading and
+    // converting it again.  the copy is freed after that second use.
+    const DWORD seq = GetClipboardSequenceNumber();
+    if (m_readCache && seq != 0 && seq == m_readCacheSeq &&
+            m_readCachePngOnly == m_clipboardPngOnly) {
+        Clipboard::copy(dst, m_readCache.get());
+        m_readCache.reset();
+        return true;
+    }
+    m_readCache.reset();
+
     // don't read from a clipboard owner that doesn't respond: data it renders
     // on request would block us forever while we hold the keyboard and mouse
     HWND owner = GetClipboardOwner();
@@ -542,6 +554,11 @@ MSWindowsScreen::getClipboard(ClipboardID, IClipboard* dst) const
     MSWindowsClipboard src(m_window);
     src.setPngOnly(m_clipboardPngOnly);
     Clipboard::copy(dst, &src);
+
+    m_readCache = std::make_unique<Clipboard>();
+    Clipboard::copy(m_readCache.get(), dst);
+    m_readCacheSeq = seq;
+    m_readCachePngOnly = m_clipboardPngOnly;
     return true;
 }
 
@@ -1493,6 +1510,9 @@ MSWindowsScreen::onDisplayChange()
 bool
 MSWindowsScreen::onClipboardChange()
 {
+    // a read from before the change can't be reused anymore
+    m_readCache.reset();
+
     // now notify client that somebody changed the clipboard (unless
     // we're the owner).
     if (!MSWindowsClipboard::is_owned_by_us()) {

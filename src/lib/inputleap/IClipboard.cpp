@@ -154,6 +154,15 @@ std::uint32_t IClipboard::localImageFormats()
     return formats;
 }
 
+bool IClipboard::localHasSingleClipboard()
+{
+#if WINAPI_MSWINDOWS
+    return true;
+#else
+    return false;
+#endif
+}
+
 std::uint32_t IClipboard::readUInt32(const char* buf)
 {
     const unsigned char* ubuf = reinterpret_cast<const unsigned char*>(buf);

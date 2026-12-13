@@ -75,6 +75,10 @@ static const OptionID    kOptionClipboardImageFormat        = OPTION_CODE("ILIF"
 //! a bitmap, 0 = always include a bitmap. A screen that understands this
 //! option answers it once per connection with kMsgDClipboardImageFormats.
 static const OptionID    kOptionClipboardPngOnly            = OPTION_CODE("ILPO");
+//! Sent by the server to each screen: 1 = a screen with a single clipboard
+//! (Windows) sends only its regular clipboard, the server fills in the
+//! selection from it.
+static const OptionID    kOptionClipboardSingleUpload       = OPTION_CODE("ILSU");
 //@}
 
 //! @name Clipboard image format enumeration

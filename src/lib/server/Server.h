@@ -488,6 +488,19 @@ private:
     bool computeClipboardPngOnly() const;
     void updateClipboardPngOnly();
 
+    // whether a screen has a single clipboard (Windows), so that its
+    // selection is the same as its regular clipboard
+    bool hasSingleClipboard(const BaseClientProxy* client) const;
+    // whether the selection currently is the regular clipboard of a screen
+    // with a single clipboard
+    bool selectionMirrorsClipboard() const;
+    // send a clipboard to a screen, or tell it to fill it in from another
+    void sendClipboard(BaseClientProxy* dst, ClipboardID id);
+    // whether a screen can fill its selection from a single clipboard, and
+    // whether it wants to
+    bool canMirrorSelection(const BaseClientProxy* client) const;
+    bool wantsMirroredSelection(const BaseClientProxy* client) const;
+
     Thread* m_sendDragInfoThread;
     bool m_waitDragInfoThread;
 

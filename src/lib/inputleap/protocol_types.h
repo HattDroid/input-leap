@@ -81,10 +81,25 @@ enum EDirectionMask {
 };
 
 // Data transfer constants
+//! Clipboard features a screen reports with kMsgDClipboardImageFormats
+enum EClipboardFeatures {
+    //! understands kDataMirror
+    kClipboardFeatureMirror = 1,
+    //! wants its selection filled from screens with a single clipboard
+    kClipboardFeatureMirrorWanted = 2,
+    //! has a single clipboard (Windows): its selection is not a separate
+    //! clipboard, so it is sent once and receivers fill in the selection
+    kClipboardFeatureSingleClipboard = 4
+};
+
 enum EDataTransfer {
     kDataStart = 1,
     kDataChunk = 2,
-    kDataEnd = 3
+    kDataEnd = 3,
+    // the clipboard has the same contents as another one, whose id is
+    // given as the data; only sent to screens that reported
+    // kClipboardFeatureMirror
+    kDataMirror = 4
 };
 
 // Data received constants
@@ -92,7 +107,8 @@ enum EDataReceived {
     kStart,
     kNotFinish,
     kFinish,
-    kError
+    kError,
+    kMirror
 };
 
 //
@@ -268,6 +284,7 @@ extern const char*        kMsgDInfo;
 // clipboard image formats:  secondary -> primary
 // $1 = bitmask of the clipboard formats (1 << IClipboard::EFormat) this
 // screen can receive images in.
+// $2 = EClipboardFeatures of this screen.
 //
 // only sent in reply to a kMsgDSetOptions that contains
 // kOptionClipboardPngOnly, so that servers that don't know this message

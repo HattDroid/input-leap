@@ -361,6 +361,14 @@ ServerProxy::onGrabClipboard(ClipboardID id)
 void
 ServerProxy::onClipboardChanged(ClipboardID id, const IClipboard* clipboard)
 {
+    // with a single clipboard, the selection has the same contents as the
+    // regular clipboard; the server fills it in, so don't send it twice
+    if (id == kClipboardSelection && m_serverFillsSelection &&
+            IClipboard::localHasSingleClipboard()) {
+        LOG_DEBUG("not sending clipboard %d, the server fills it in", id);
+        return;
+    }
+
     std::string data = IClipboard::marshall(clipboard);
     LOG_DEBUG("sending clipboard %d seqnum=%d", id, m_seqNum);
 
@@ -570,7 +578,23 @@ ServerProxy::setClipboard()
         clipboard.unmarshall(dataCached, 0);
         m_client->setClipboard(id, &clipboard);
 
+        // keep it in case another clipboard is to mirror it
+        if (id < kClipboardEnd) {
+            m_receivedClipboard[id] = dataCached;
+        }
+
         LOG_INFO("clipboard was updated");
+    }
+    else if (r == kMirror) {
+        // the sender has a single clipboard: fill this one from the one it
+        // was sent as.  the server only sends this if we asked for it.
+        ClipboardID source = ClipboardChunk::getMirrorSource();
+        LOG_DEBUG("clipboard %d mirrors clipboard %d", id, source);
+        if (m_client->mirrorSelection()) {
+            Clipboard clipboard;
+            clipboard.unmarshall(m_receivedClipboard[source], 0);
+            m_client->setClipboard(id, &clipboard);
+        }
     }
 }
 
@@ -836,13 +860,23 @@ ServerProxy::setOptions()
             // update keep alive
             setKeepAliveRate(1.0e-3 * static_cast<double>(options[i + 1]));
         }
+        else if (options[i] == kOptionClipboardSingleUpload) {
+            m_serverFillsSelection = (options[i + 1] != 0);
+        }
         else if (options[i] == kOptionClipboardPngOnly && !m_sentClipboardImageFormats) {
             // the server understands clipboard image negotiation: tell it
             // which image formats we can receive
             m_sentClipboardImageFormats = true;
             std::uint32_t formats = IClipboard::localImageFormats();
-            LOG_DEBUG("send clipboard image formats 0x%x", formats);
-            ProtocolUtil::writef(m_stream, kMsgDClipboardImageFormats, formats);
+            std::uint32_t features = kClipboardFeatureMirror;
+            if (m_client->mirrorSelection()) {
+                features |= kClipboardFeatureMirrorWanted;
+            }
+            if (IClipboard::localHasSingleClipboard()) {
+                features |= kClipboardFeatureSingleClipboard;
+            }
+            LOG_DEBUG("send clipboard image formats 0x%x, features 0x%x", formats, features);
+            ProtocolUtil::writef(m_stream, kMsgDClipboardImageFormats, formats, features);
         }
 
         if (id != kKeyModifierIDNull) {
