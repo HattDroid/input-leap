@@ -26,6 +26,8 @@
 #include <QAbstractButton>
 #include <QPushButton>
 
+#include <algorithm>
+
 static const struct
 {
      int x;
@@ -176,8 +178,10 @@ void ServerConfig::loadSettings()
     readSettings<bool>(settings(), switchCorners(), "switchCorner", false,
                        static_cast<int>(SwitchCorner::Count));
 
+    // the settings may hold more screens than the grid has cells (only
+    // asserted, so a release build wrote past the list): ignore the rest
     std::size_t numScreens = settings().beginReadArray("screens");
-    Q_ASSERT(numScreens <= screens().size());
+    numScreens = std::min(numScreens, static_cast<std::size_t>(screens().size()));
     for (std::size_t i = 0; i < numScreens; i++)
     {
         settings().setArrayIndex(static_cast<int>(i));
@@ -200,7 +204,7 @@ void ServerConfig::loadSettings()
 
 int ServerConfig::adjacentScreenIndex(int idx, int deltaColumn, int deltaRow) const
 {
-    if (screens()[idx].isNull())
+    if (idx < 0 || idx >= static_cast<int>(screens().size()) || screens()[idx].isNull())
         return -1;
 
     // if we're at the left or right end of the table, don't find results going further left or right
@@ -337,19 +341,15 @@ int ServerConfig::autoAddScreen(const QString name)
 
     bool success = false;
     int startIndex = serverIndex;
-    int offset = 1;
     int dirIndex = 0;
 
     if (result == kAddClientLeft) {
-        offset = -1;
         dirIndex = 1;
     }
     else if (result == kAddClientUp) {
-        offset = -5;
         dirIndex = 2;
     }
     else if (result == kAddClientDown) {
-        offset = 5;
         dirIndex = 3;
     }
 
@@ -363,7 +363,10 @@ int ServerConfig::autoAddScreen(const QString name)
             break;
         }
 
-        startIndex += offset;
+        // go on from the occupied cell.  (this stepped 5 cells for up and
+        // down, right only with 5 columns: with others it went to the wrong
+        // cell, or past the grid.)
+        startIndex = idx;
         idx = adjacentScreenIndex(startIndex, neighbourDirs[dirIndex].x,
                     neighbourDirs[dirIndex].y);
     }
@@ -394,7 +397,9 @@ bool ServerConfig::findScreenName(const QString& name, int& index)
 bool ServerConfig::fixNoServer(const QString& name, int& index)
 {
     bool fixed = false;
-    if (screens()[serverDefaultIndex].isNull()) {
+    // (a grid smaller than the default has no such cell)
+    if (serverDefaultIndex < static_cast<int>(screens().size()) &&
+        screens()[serverDefaultIndex].isNull()) {
         m_Screens[serverDefaultIndex].setName(name);
         index = serverDefaultIndex;
         fixed = true;
