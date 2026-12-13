@@ -385,8 +385,14 @@ void MSWindowsScreen::send_drag_thread()
 }
 
 bool
-MSWindowsScreen::setClipboard(ClipboardID, const IClipboard* src)
+MSWindowsScreen::setClipboard(ClipboardID id, const IClipboard* src)
 {
+    // windows has a single clipboard.  only the regular (ctrl+c) clipboard
+    // maps to it; the X11 selection would empty it or overwrite it.
+    if (id != kClipboardClipboard) {
+        return true;
+    }
+
     MSWindowsClipboard dst(m_window);
     if (src != nullptr) {
         // save clipboard data
@@ -421,7 +427,6 @@ MSWindowsScreen::checkClipboards()
         LOG_DEBUG("clipboard changed: lost ownership and no notification received");
         m_ownClipboard = false;
         sendClipboardEvent(EventType::CLIPBOARD_GRABBED, kClipboardClipboard);
-        sendClipboardEvent(EventType::CLIPBOARD_GRABBED, kClipboardSelection);
     }
 }
 
@@ -1441,7 +1446,6 @@ MSWindowsScreen::onClipboardChange()
             LOG_DEBUG("clipboard changed: lost ownership");
             m_ownClipboard = false;
             sendClipboardEvent(EventType::CLIPBOARD_GRABBED, kClipboardClipboard);
-            sendClipboardEvent(EventType::CLIPBOARD_GRABBED, kClipboardSelection);
         }
     }
     else if (!m_ownClipboard) {

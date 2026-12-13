@@ -460,7 +460,7 @@ void Server::switchScreen(BaseClientProxy* dst, std::int32_t x, std::int32_t y, 
 			// send the clipboard data to new active screen
 			for (ClipboardID id = 0; id < kClipboardEnd; ++id) {
 				// Hackity hackity hack
-				if (m_clipboards[id].m_clipboard.marshall().size() > m_maximumClipboardSize) {
+				if (m_clipboards[id].m_clipboardData.size() > m_maximumClipboardSize) {
 					continue;
 				}
 				m_active->setClipboard(id, &m_clipboards[id].m_clipboard);
@@ -1475,6 +1475,12 @@ void Server::onClipboardChanged(BaseClientProxy* sender, ClipboardID id, std::ui
 	if (data.size() > m_maximumClipboardSize) {
 		LOG_NOTE("not updating clipboard because its size (%zu bytes) is over the limit "
 			"(%zu bytes) configured by the server", data.size(), m_maximumClipboardSize);
+		// drop it, so that it is not sent on a later screen switch either
+		if (clipboard.m_clipboard.open(0)) {
+			clipboard.m_clipboard.clear();
+			clipboard.m_clipboard.close();
+		}
+		clipboard.m_clipboardData = clipboard.m_clipboard.marshall();
 		return;
 	}
 	if (data == clipboard.m_clipboardData) {

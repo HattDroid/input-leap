@@ -85,7 +85,6 @@ private:
     static UINT            s_ownershipFormat;
     IMSWindowsClipboardFacade* m_facade;
     bool m_deleteFacade;
-    bool m_addedBitmap = false;
 };
 
 //! Clipboard format converter interface

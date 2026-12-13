@@ -82,8 +82,6 @@ MSWindowsClipboard::emptyUnowned()
 bool
 MSWindowsClipboard::clear()
 {
-    m_addedBitmap = false;
-
     if (!emptyUnowned()) {
         return false;
     }
@@ -115,21 +113,6 @@ MSWindowsClipboard::add(EFormat format, const std::string& data)
                 UINT win32Format = converter->getWin32Format();
                 m_facade->write(win32Data, win32Format);
             }
-        }
-    }
-
-    // images from Linux often come as PNG only. Windows does not convert
-    // PNG to a bitmap by itself, so also offer a bitmap, which every Windows
-    // app that accepts images understands. add() gets formats in enum
-    // order, so a bitmap sent along with the PNG has been added already.
-    if (format == kBitmap) {
-        m_addedBitmap = true;
-    }
-    else if (format == kPNG && !m_addedBitmap) {
-        HANDLE dib = MSWindowsClipboardPNGConverter::decodeToDIB(data);
-        if (dib != nullptr) {
-            m_facade->write(dib, CF_DIB);
-            m_addedBitmap = true;
         }
     }
 }
