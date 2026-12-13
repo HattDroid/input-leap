@@ -828,43 +828,26 @@ void XWindowsScreen::fakeMouseRelativeMove(std::int32_t dx, std::int32_t dy) con
 
 void XWindowsScreen::fakeMouseWheel(std::int32_t xDelta, std::int32_t yDelta) const
 {
-    int numEvents;
-
-    if ((!xDelta && !yDelta) || (xDelta && yDelta)) {
-        // Invalid scrolling inputs
+    // 4,  5,    6,    7
+    // up, down, left, right.  a diagonal scroll (both deltas set, e.g.
+    // from a touchpad) used to be dropped entirely: do each axis.
+    int yEvents = (yDelta != 0) ? y_accumulateMouseScroll(yDelta) : 0;
+    int xEvents = (xDelta != 0) ? x_accumulateMouseScroll(xDelta) : 0;
+    if (yEvents == 0 && xEvents == 0) {
         return;
     }
 
-    // 4,  5,    6,    7
-    // up, down, left, right
-    unsigned int xButton;
-
-    if (yDelta) { // vertical scroll
-        numEvents = y_accumulateMouseScroll(yDelta);
-        if (numEvents >= 0) {
-            xButton = 4; // up
-        }
-        else {
-            xButton = 5; // down
-        }
+    // send as many clicks as necessary
+    unsigned int yButton = (yEvents >= 0) ? 4 : 5;
+    for (int i = std::abs(yEvents); i > 0; --i) {
+        m_impl->XTestFakeButtonEvent(m_display, yButton, True, CurrentTime);
+        m_impl->XTestFakeButtonEvent(m_display, yButton, False, CurrentTime);
     }
-    else { // horizontal scroll
-        numEvents = x_accumulateMouseScroll(xDelta);
-        if (numEvents >= 0) {
-            xButton = 7; // right
-        }
-        else {
-            xButton = 6; // left
-        }
-    }
-
-    numEvents = std::abs(numEvents);
-
-	// send as many clicks as necessary
-    for (; numEvents > 0; numEvents--) {
+    unsigned int xButton = (xEvents >= 0) ? 7 : 6;
+    for (int i = std::abs(xEvents); i > 0; --i) {
         m_impl->XTestFakeButtonEvent(m_display, xButton, True, CurrentTime);
         m_impl->XTestFakeButtonEvent(m_display, xButton, False, CurrentTime);
-	}
+    }
 
     m_impl->XFlush(m_display);
 }
