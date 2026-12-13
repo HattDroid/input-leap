@@ -35,6 +35,7 @@
 #include "base/Stopwatch.h"
 
 #include <X11/Xatom.h>
+#include <poll.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -1386,26 +1387,20 @@ XWindowsClipboard::CICCCMGetClipboard::readClipboard(Display* display,
     // synchronize with server before we start following timeout countdown
     XSync(display, False);
 
-    // Xlib inexplicably omits the ability to wait for an event with
-    // a timeout.  (it's inexplicable because there's no portable way
-    // to do it.)  we'll poll until we have what we're looking for or
-    // a timeout expires.  we use a timeout so we don't get locked up
-    // by badly behaved selection owners.
+    // wait for the owner's replies, sleeping on the X connection until
+    // something arrives or the timeout expires.  the timeout restarts on
+    // each reply, and once the owner has replied it is at least
+    // kStallTimeout: a large transfer comes in many replies (INCR), and
+    // the owner may take a while between them, but an owner that stops
+    // in the middle must not block us forever.
+    static const double kStallTimeout = 5.0;
     XEvent xevent;
     std::vector<XEvent> events;
     Stopwatch timer(false);    // timer not stopped, not triggered
-    bool noWait = false;
     while (!m_done && !m_failed) {
-        // fail if timeout has expired
-        if (timer.getTime() >= timeout) {
-            m_failed = true;
-            m_timedOut = true;
-            break;
-        }
-
-        // process events if any otherwise sleep
-        if (noWait || XPending(display) > 0) {
-            while (!m_done && !m_failed && (noWait || XPending(display) > 0)) {
+        // process the events Xlib already has or can read without waiting
+        if (XPending(display) > 0) {
+            while (!m_done && !m_failed && XPending(display) > 0) {
                 XNextEvent(display, &xevent);
                 if (!processEvent(display, &xevent)) {
                     // not processed so save it
@@ -1414,18 +1409,26 @@ XWindowsClipboard::CICCCMGetClipboard::readClipboard(Display* display,
                 else {
                     // reset timer since we've made some progress
                     timer.reset();
-
-                    // don't sleep anymore, just block waiting for events.
-                    // we're assuming here that the clipboard owner will
-                    // complete the protocol correctly.  if we continue to
-                    // sleep we'll get very bad performance.
-                    noWait = true;
+                    timeout = std::max(timeout, kStallTimeout);
                 }
             }
+            continue;
         }
-        else {
-            inputleap::this_thread_sleep(0.01);
+
+        // fail if timeout has expired
+        double left = timeout - timer.getTime();
+        if (left <= 0.0) {
+            m_failed = true;
+            m_timedOut = true;
+            break;
         }
+
+        // wait for the X connection to become readable
+        struct pollfd pfd;
+        pfd.fd      = ConnectionNumber(display);
+        pfd.events  = POLLIN;
+        pfd.revents = 0;
+        poll(&pfd, 1, static_cast<int>(left * 1000.0) + 1);
     }
 
     // put unprocessed events back
