@@ -88,6 +88,16 @@ public:
     */
     virtual void add(EFormat, const std::string& data) = 0;
 
+    //! Add data, taking it over
+    /*!
+    Like add(EFormat, const std::string&), for data the caller no longer
+    needs: clipboards that keep the data move it instead of copying it.
+    */
+    virtual void add(EFormat format, std::string&& data)
+    {
+        add(format, static_cast<const std::string&>(data));
+    }
+
     //@}
     //! @name accessors
     //@{

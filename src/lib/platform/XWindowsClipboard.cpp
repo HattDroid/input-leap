@@ -330,6 +330,17 @@ void XWindowsClipboard::add(EFormat format, const std::string& data)
     // FIXME -- set motif clipboard item?
 }
 
+void XWindowsClipboard::add(EFormat format, std::string&& data)
+{
+    assert(m_open);
+    assert(m_owner);
+
+    LOG_DEBUG("add %zd bytes to clipboard %d format: %d", data.size(), m_id, format);
+
+    m_data[format]  = std::move(data);
+    m_added[format] = true;
+}
+
 bool
 XWindowsClipboard::open(Time time) const
 {

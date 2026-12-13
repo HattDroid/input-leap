@@ -98,6 +98,7 @@ public:
     // IClipboard overrides
     bool clear() override;
     void add(EFormat, const std::string& data) override;
+    void add(EFormat, std::string&& data) override;
     bool open(Time) const override;
     void close() const override;
     Time getTime() const override;

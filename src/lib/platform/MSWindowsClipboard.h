@@ -59,6 +59,7 @@ public:
     // IClipboard overrides
     virtual bool clear();
     virtual void add(EFormat, const std::string& data);
+    using IClipboard::add;   // converts the data anyway: nothing to move
     virtual bool open(Time) const;
     virtual void close() const;
     virtual Time getTime() const;
