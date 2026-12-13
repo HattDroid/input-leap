@@ -433,7 +433,7 @@ std::string InputFilter::KeyboardBroadcastAction::format() const
     }
     else {
         return inputleap::string::sprintf("%s(%s,%.*s)", s_name, s_mode[m_mode],
-                            m_screens.size() - 2,
+                            static_cast<int>(m_screens.size()) - 2,
                             m_screens.c_str() + 1);
     }
 }
@@ -487,9 +487,12 @@ std::string InputFilter::KeystrokeAction::format() const
                             inputleap::KeyMap::formatKey(info_.m_key, info_.m_mask).c_str());
     }
     else {
-        return inputleap::string::sprintf("%s(%s,%s)", type,
+        // the screens are stored as ":a:b:"; written as "a:b", the way they
+        // are read and as keyboardBroadcast writes them
+        return inputleap::string::sprintf("%s(%s,%.*s)", type,
                             inputleap::KeyMap::formatKey(info_.m_key, info_.m_mask).c_str(),
-                            info_.screens_.c_str());
+                            static_cast<int>(info_.screens_.size()) - 2,
+                            info_.screens_.c_str() + 1);
     }
 }
 

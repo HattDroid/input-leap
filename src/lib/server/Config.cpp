@@ -1865,6 +1865,12 @@ bool ConfigReadContext::readLine(std::string& line)
 {
 	++m_line;
 	while (std::getline(m_stream, line)) {
+		// a file saved with a UTF-8 byte order mark (e.g. by Notepad)
+		// failed on its first line with "invalid character"
+		if (m_line == 1 && line.compare(0, 3, "\xEF\xBB\xBF") == 0) {
+			line.erase(0, 3);
+		}
+
 		// strip leading whitespace
         std::string::size_type i = line.find_first_not_of(" \t");
         if (i != std::string::npos) {
@@ -1929,7 +1935,8 @@ OptionValue ConfigReadContext::parseInt(const std::string& arg) const
 	const char* s = arg.c_str();
 	char* end;
 	long tmp      = strtol(s, &end, 10);
-	if (*end != '\0') {
+	// (an empty argument was taken for 0)
+	if (end == s || *end != '\0') {
 		// invalid characters
 		throw XConfigRead(*this, "invalid integer argument \"%{1}\"", arg);
 	}
