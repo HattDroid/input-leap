@@ -913,6 +913,12 @@ ServerProxy::setOptions()
         }
 
         if (id != kKeyModifierIDNull) {
+            // the value indexes the translation tables
+            if (options[i + 1] >= static_cast<std::uint32_t>(kKeyModifierIDLast)) {
+                LOG_WARN("ignoring invalid modifier mapping %u from the server",
+                         options[i + 1]);
+                continue;
+            }
             m_modifierTranslationTable[id] =
                 static_cast<KeyModifierID>(options[i + 1]);
             LOG_DEBUG1("modifier %d mapped to %d", id, m_modifierTranslationTable[id]);
