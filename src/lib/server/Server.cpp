@@ -464,7 +464,7 @@ void Server::switchScreen(BaseClientProxy* dst, std::int32_t x, std::int32_t y, 
 			// send the clipboard data to new active screen
 			for (ClipboardID id = 0; id < kClipboardEnd; ++id) {
 				// Hackity hackity hack
-				if (m_clipboards[id].m_clipboardData.size() > m_maximumClipboardSize) {
+				if (clipboardContents(id).m_clipboardData.size() > m_maximumClipboardSize) {
 					continue;
 				}
 				// still being read in the background: sent when it's there
@@ -1176,18 +1176,22 @@ void Server::sendClipboard(BaseClientProxy* dst, ClipboardID id)
 			}
 			return;
 		}
-		// only tell the screen to copy its regular clipboard if we really
-		// have the same data for both, e.g. not when reading the regular
-		// clipboard failed but reading the selection didn't
-		if (dst != m_primaryClient &&
-				m_clipboards[kClipboardClipboard].m_clipboardData ==
-				m_clipboards[kClipboardSelection].m_clipboardData) {
-			// don't send the data a second time
+		// the screen has the regular clipboard: tell it to copy it instead
+		// of sending the data a second time
+		if (dst != m_primaryClient && m_clipboards[kClipboardSelection].m_mirrorsClipboard) {
 			dst->mirrorClipboard(id, kClipboardClipboard, true);
 			return;
 		}
 	}
-	dst->setClipboard(id, &m_clipboards[id].m_clipboard);
+	dst->setClipboard(id, &clipboardContents(id).m_clipboard);
+}
+
+const Server::ClipboardInfo& Server::clipboardContents(ClipboardID id) const
+{
+	if (id == kClipboardSelection && m_clipboards[kClipboardSelection].m_mirrorsClipboard) {
+		return m_clipboards[kClipboardClipboard];
+	}
+	return m_clipboards[id];
 }
 
 void Server::clipboardCapabilitiesChanged()
@@ -1325,6 +1329,18 @@ void Server::handle_clipboard_grabbed(const Event& event, BaseClientProxy* grabb
     clipboard.m_clipboardSeqNum = info.m_sequenceNumber;
 	// a background read started before this is out of date
 	++m_clipboardGrabCount[info.m_id];
+
+	// the selection no longer has the regular clipboard's contents.  if it
+	// keeps its owner while the regular clipboard goes to another screen,
+	// give it its own copy before the regular clipboard is cleared below.
+	ClipboardInfo& selection = m_clipboards[kClipboardSelection];
+	if (selection.m_mirrorsClipboard && info.m_id == kClipboardClipboard &&
+			selection.m_clipboardOwner != getName(grabber)) {
+		const ClipboardInfo& regular = m_clipboards[kClipboardClipboard];
+		Clipboard::copy(&selection.m_clipboard, &regular.m_clipboard);
+		selection.m_clipboardData = regular.m_clipboardData;
+	}
+	selection.m_mirrorsClipboard = false;
 
 	// clear the clipboard data (since it's not known at this point)
 	if (clipboard.m_clipboard.open(0)) {
@@ -1616,15 +1632,15 @@ void Server::onClipboardChanged(BaseClientProxy* sender, ClipboardID id, std::ui
 		return;
 	}
 
-	clipboardUpdated(sender, id);
+	clipboardUpdated(sender, id, clipboard.m_clipboard.marshall());
 }
 
-void Server::clipboardUpdated(BaseClientProxy* sender, ClipboardID id)
+void Server::clipboardUpdated(BaseClientProxy* sender, ClipboardID id, std::string data)
 {
 	ClipboardInfo& clipboard = m_clipboards[id];
+	ClipboardInfo& selection = m_clipboards[kClipboardSelection];
 
 	// ignore if data hasn't changed
-    std::string data = clipboard.m_clipboard.marshall();
 	if (data.size() > m_maximumClipboardSize) {
 		LOG_NOTE("not updating clipboard because its size (%zu bytes) is over the limit "
 			"(%zu bytes) configured by the server", data.size(), m_maximumClipboardSize);
@@ -1634,6 +1650,7 @@ void Server::clipboardUpdated(BaseClientProxy* sender, ClipboardID id)
 			clipboard.m_clipboard.close();
 		}
 		clipboard.m_clipboardData = clipboard.m_clipboard.marshall();
+		selection.m_mirrorsClipboard = false;
 		return;
 	}
 	if (data == clipboard.m_clipboardData) {
@@ -1643,7 +1660,8 @@ void Server::clipboardUpdated(BaseClientProxy* sender, ClipboardID id)
 
 	// got new data
 	LOG_INFO("screen \"%s\" updated clipboard %d", clipboard.m_clipboardOwner.c_str(), id);
-	clipboard.m_clipboardData = data;
+	clipboard.m_clipboardData = std::move(data);
+	selection.m_mirrorsClipboard = false;
 
 	// tell all clients except the sender that the clipboard is dirty
     for (auto index = m_clients.begin(); index != m_clients.end(); ++index) {
@@ -1656,13 +1674,17 @@ void Server::clipboardUpdated(BaseClientProxy* sender, ClipboardID id)
 
 	// a screen with a single clipboard only provides its regular clipboard:
 	// our own screen (see primaryClipboardsToRead()), and clients that know
-	// kOptionClipboardSingleUpload.  fill in its selection from it.
-	ClipboardInfo& selection = m_clipboards[kClipboardSelection];
+	// kOptionClipboardSingleUpload.  its selection has the same contents,
+	// which stay in the regular clipboard (see clipboardContents()).
 	if (id == kClipboardClipboard && hasSingleClipboard(sender) && canMirrorSelection(sender) &&
 			selection.m_clipboardOwner == clipboard.m_clipboardOwner) {
 		LOG_DEBUG("screen \"%s\" selection filled from clipboard %d", getName(sender).c_str(), id);
-		Clipboard::copy(&selection.m_clipboard, &clipboard.m_clipboard);
-		selection.m_clipboardData = clipboard.m_clipboardData;
+		if (selection.m_clipboard.open(0)) {
+			selection.m_clipboard.clear();
+			selection.m_clipboard.close();
+		}
+		selection.m_clipboardData.clear();
+		selection.m_mirrorsClipboard = true;
 		for (auto index = m_clients.begin(); index != m_clients.end(); ++index) {
 			BaseClientProxy* client = index->second;
 			client->setClipboardDirty(kClipboardSelection, client != sender);
@@ -1766,7 +1788,7 @@ void Server::startPrimaryClipboardRead(const std::vector<ClipboardID>& ids)
 				read.m_data = clipboard.marshall();
 			}
 			m_events->add_event(EventType::SERVER_PRIMARY_CLIPBOARD_READ, this,
-								create_event_data<ClipboardReadInfo>(read));
+								create_event_data<ClipboardReadInfo>(std::move(read)));
 		}
 		// done
 		m_events->add_event(EventType::SERVER_PRIMARY_CLIPBOARD_READ, this,
@@ -1814,7 +1836,7 @@ void Server::handle_primary_clipboard_read(const Event& event)
 	}
 
 	clipboard.m_clipboard.unmarshall(read.m_data, 0);
-	clipboardUpdated(m_primaryClient, read.m_id);
+	clipboardUpdated(m_primaryClient, read.m_id, std::move(read.m_data));
 
 	// it wasn't sent when switching screens because it wasn't there yet.
 	// clipboardUpdated() only sends it if it changed, so send it now in
@@ -1824,7 +1846,8 @@ void Server::handle_primary_clipboard_read(const Event& event)
 			clipboard.m_clipboardData.size() <= m_maximumClipboardSize) {
 		sendClipboard(m_active, read.m_id);
 		if (read.m_id == kClipboardClipboard &&
-				m_clipboards[kClipboardSelection].m_clipboardData.size() <= m_maximumClipboardSize) {
+				clipboardContents(kClipboardSelection).m_clipboardData.size() <=
+				m_maximumClipboardSize) {
 			sendClipboard(m_active, kClipboardSelection);
 		}
 	}

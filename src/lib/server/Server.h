@@ -68,7 +68,8 @@ public:
         ClipboardID m_id = kClipboardEnd;   //!< kClipboardEnd: the read is done
         std::uint32_t m_grabCount = 0;      //!< m_clipboardGrabCount when started
         bool m_ok = false;
-        std::string m_data;                 //!< marshalled clipboard
+        //! marshalled clipboard; moved out by the handler, hence mutable
+        mutable std::string m_data;
     };
 
     class SwitchToScreenInfo {
@@ -335,8 +336,9 @@ private:
 
     // event processing
     void onClipboardChanged(BaseClientProxy* sender, ClipboardID id, std::uint32_t seqNum);
-    // process a clipboard whose new contents are in m_clipboards[id]
-    void clipboardUpdated(BaseClientProxy* sender, ClipboardID id);
+    // process a clipboard whose new contents are in m_clipboards[id], and
+    // \c data, the same contents marshalled
+    void clipboardUpdated(BaseClientProxy* sender, ClipboardID id, std::string data);
 
     // reading the primary screen's clipboards: directly, or in the
     // background if the screen allows it
@@ -406,7 +408,13 @@ private:
         std::string m_clipboardData;
         std::string m_clipboardOwner;
         std::uint32_t m_clipboardSeqNum;
+        // selection only: it has the same contents as the regular clipboard
+        // of a screen with a single clipboard, which holds the data
+        bool m_mirrorsClipboard = false;
     };
+
+    // the clipboard holding the contents of clipboard id
+    const ClipboardInfo& clipboardContents(ClipboardID id) const;
 
     // the primary screen client
     PrimaryClient* m_primaryClient;
