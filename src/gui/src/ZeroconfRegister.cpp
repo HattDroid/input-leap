@@ -27,6 +27,8 @@ ZeroconfRegister::ZeroconfRegister(QObject* parent) :
 
 ZeroconfRegister::~ZeroconfRegister()
 {
+    // stop watching the socket before it is closed with the service
+    socket_.reset();
     if (m_DnsServiceRef) {
         DNSServiceRefDeallocate(m_DnsServiceRef);
         m_DnsServiceRef = nullptr;
