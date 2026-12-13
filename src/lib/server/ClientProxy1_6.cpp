@@ -594,7 +594,10 @@ void ClientProxy1_6::dragInfoReceived()
     // parse
     std::uint32_t fileNum = 0;
     std::string content;
-    ProtocolUtil::readf(getStream(), kMsgDDragInfo + 4, &fileNum, &content);
+    if (!ProtocolUtil::readf(getStream(), kMsgDDragInfo + 4, &fileNum, &content)) {
+        LOG_WARN("truncated drag info from \"%s\"", getName().c_str());
+        return;
+    }
 
     m_server->dragInfoReceived(fileNum, content);
 }
