@@ -91,8 +91,10 @@ void IpcClientProxy::handle_data()
             event_data = create_event_data<IpcCommandMessage>(parseCommand());
         }
         else {
+            // the stream is closed: don't post an empty message or read on
             LOG_ERR("invalid ipc message");
             disconnect();
+            return;
         }
 
         m_events->add_event(EventType::IPC_CLIENT_PROXY_MESSAGE_RECEIVED, this, event_data);
@@ -155,6 +157,11 @@ IpcCommandMessage IpcClientProxy::parseCommand()
 void
 IpcClientProxy::disconnect()
 {
+    // once: a write error and the input shutdown that follows it both
+    // end up here
+    if (m_disconnecting) {
+        return;
+    }
     LOG_DEBUG("ipc disconnect, closing stream");
     m_disconnecting = true;
     stream_->close();

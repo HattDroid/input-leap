@@ -26,6 +26,7 @@
 #include "base/Fwd.h"
 
 #include <mutex>
+#include <atomic>
 
 namespace inputleap {
 
@@ -53,7 +54,7 @@ private:
 private:
     std::unique_ptr<inputleap::IStream> stream_;
     EIpcClientType m_clientType;
-    bool m_disconnecting;
+    std::atomic<bool> m_disconnecting;
     std::mutex m_readMutex;
     std::mutex m_writeMutex;
     IEventQueue* m_events;
