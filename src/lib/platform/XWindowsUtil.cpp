@@ -76,7 +76,12 @@ bool XWindowsUtil::getWindowProperty(Display* display, Window window, Atom prope
             break;
 
         case 32:
-            numBytes = 4 * numItems;
+            // Xlib returns format 32 data as an array of long, 8 bytes
+            // each on 64-bit systems.  only 4 bytes per item were kept,
+            // half the data: TARGETS lists and MULTIPLE requests lost
+            // their second half, a TIMESTAMP was read past its end.
+            // setWindowProperty() already writes longs.
+            numBytes = sizeof(long) * numItems;
             offset  += numItems;
             break;
         }

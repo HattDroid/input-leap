@@ -653,9 +653,10 @@ XWindowsClipboard::icccmGetTime() const
     Atom actualTarget;
     std::string data;
     if (icccmGetSelection(m_atomTimestamp, &actualTarget, &data) &&
-        actualTarget == m_atomInteger) {
-        Time time = *reinterpret_cast<const Time*>(data.data());
-        LOG_DEBUG1("got ICCCM time %d", time);
+        actualTarget == m_atomInteger && data.size() >= sizeof(Time)) {
+        Time time;
+        std::memcpy(&time, data.data(), sizeof(time));
+        LOG_DEBUG1("got ICCCM time %lu", static_cast<unsigned long>(time));
         return time;
     }
     else {
