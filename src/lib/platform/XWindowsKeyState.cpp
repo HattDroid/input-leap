@@ -320,6 +320,10 @@ XWindowsKeyState::updateKeysymMap(inputleap::KeyMap& keyMap)
     KeySym* allKeysyms = m_impl->XGetKeyboardMapping(m_display,
                                                      minKeycode, numKeycodes,
                                                      &keysymsPerKeycode);
+    if (allKeysyms == nullptr) {
+        LOG_ERR("cannot get the keyboard mapping");
+        return;
+    }
 
     // it's more convenient to always have maxKeysyms KeySyms per key
     {
@@ -396,7 +400,7 @@ XWindowsKeyState::updateKeysymMap(inputleap::KeyMap& keyMap)
         // if the keysyms in levels 2 or 3 exist and differ from levels
         // 0 and 1 then the key is sensitive AltGr (Mode_switch)
         if ((keysyms[2] != NoSymbol && keysyms[2] != keysyms[0]) ||
-            (keysyms[3] != NoSymbol && keysyms[2] != keysyms[1])) {
+            (keysyms[3] != NoSymbol && keysyms[3] != keysyms[1])) {
             item.m_sensitive |= KeyModifierAltGr;
         }
 
