@@ -1064,7 +1064,7 @@ void MainWindow::updateZeroconfService()
                 m_pZeroconfService = nullptr;
             }
 
-            if (m_AppConfig->autoConfig() || app_role() == AppRole::Server) {
+            if (m_AppConfig->autoConfig()) {
                 m_pZeroconfService = new ZeroconfService(this);
             }
         }
@@ -1136,7 +1136,11 @@ void MainWindow::updateSSLFingerprint()
 void MainWindow::on_m_pGroupClient_toggled(bool on)
 {
     ui_->m_pGroupServer->setChecked(!on);
+    // unchecking the client group disables its children, but auto config
+    // (Bonjour) applies to the server too, so keep its checkbox usable
+    ui_->m_pCheckBoxAutoConfig->setEnabled(true);
     if (on) {
+        ui_->m_pLineEditHostname->setDisabled(appConfig().autoConfig());
         updateZeroconfService();
     }
 }
@@ -1428,7 +1432,11 @@ void MainWindow::on_m_pCheckBoxAutoConfig_toggled(bool checked)
         return;
     }
 
-    ui_->m_pLineEditHostname->setDisabled(checked);
+    // in server mode the hostname field stays disabled with the client group;
+    // it is synced to the checkbox when the client group is re-enabled
+    if (ui_->m_pGroupClient->isChecked()) {
+        ui_->m_pLineEditHostname->setDisabled(checked);
+    }
     appConfig().setAutoConfig(checked);
     updateZeroconfService();
 
