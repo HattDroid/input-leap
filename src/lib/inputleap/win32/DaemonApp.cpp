@@ -45,11 +45,65 @@
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 
+#include <sddl.h>
+
 #include <string>
 #include <iostream>
 #include <sstream>
+#include <vector>
+
+#pragma comment(lib, "advapi32.lib")
 
 namespace inputleap {
+
+// let interactive users start and stop this service, so that the GUI, which
+// runs as the user, can stop it with Stop or Quit and start it with Start.
+// the service runs as SYSTEM, which may change its own permissions.
+static void allowInteractiveUsersToControlService()
+{
+    static const char* const kAce = "(A;;RPWP;;;IU)";  // start, stop
+
+    SC_HANDLE manager = OpenSCManager(nullptr, nullptr, SC_MANAGER_CONNECT);
+    if (manager == nullptr) {
+        return;
+    }
+    SC_HANDLE service = OpenServiceA(manager, "InputLeap", READ_CONTROL | WRITE_DAC);
+    if (service == nullptr) {
+        CloseServiceHandle(manager);
+        return;
+    }
+
+    DWORD needed = 0;
+    QueryServiceObjectSecurity(service, DACL_SECURITY_INFORMATION, nullptr, 0, &needed);
+    std::vector<BYTE> current(needed);
+    LPSTR text = nullptr;
+    if (needed != 0 &&
+            QueryServiceObjectSecurity(service, DACL_SECURITY_INFORMATION, current.data(),
+                                       needed, &needed) &&
+            ConvertSecurityDescriptorToStringSecurityDescriptorA(
+                current.data(), SDDL_REVISION_1, DACL_SECURITY_INFORMATION, &text, nullptr)) {
+        std::string sddl(text);
+        LocalFree(text);
+        if (sddl.find(kAce) == std::string::npos) {
+            sddl += kAce;
+            PSECURITY_DESCRIPTOR updated = nullptr;
+            if (ConvertStringSecurityDescriptorToSecurityDescriptorA(
+                    sddl.c_str(), SDDL_REVISION_1, &updated, nullptr)) {
+                if (SetServiceObjectSecurity(service, DACL_SECURITY_INFORMATION, updated)) {
+                    LOG_DEBUG("allowed interactive users to start and stop the service");
+                }
+                else {
+                    LOG_WARN("could not allow users to start and stop the service: %d",
+                             GetLastError());
+                }
+                LocalFree(updated);
+            }
+        }
+    }
+
+    CloseServiceHandle(service);
+    CloseServiceHandle(manager);
+}
 
 DaemonApp* DaemonApp::s_instance = nullptr;
 
@@ -176,6 +230,7 @@ DaemonApp::mainLoop(bool daemonized)
         if (daemonized) {
             m_fileLogOutputter = new FileLogOutputter(logFilename().c_str());
             CLOG->insert(m_fileLogOutputter);
+            allowInteractiveUsersToControlService();
         }
 
         // create socket multiplexer.  this must happen after daemonization

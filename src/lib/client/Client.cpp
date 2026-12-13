@@ -378,6 +378,13 @@ Client::sendClipboard(ClipboardID id)
     assert(m_screen != nullptr);
     assert(m_server != nullptr);
 
+    // a single clipboard is sent once, as the regular clipboard, when the
+    // server fills in the selection from it: don't even read it again
+    if (id == kClipboardSelection && m_server->serverFillsSelection() &&
+            IClipboard::localHasSingleClipboard()) {
+        return;
+    }
+
     // get clipboard data.  set the clipboard time to the last
     // clipboard time before getting the data from the screen
     // as the screen may detect an unchanged clipboard and
@@ -398,16 +405,16 @@ Client::sendClipboard(ClipboardID id)
         std::string data = clipboard.marshall();
         if (data.size() >= m_maximumClipboardSize) {
             LOG_NOTE("Skipping clipboard transfer because the clipboard"
-                " contents exceeds the %zi MB size limit set by the server",
-                m_maximumClipboardSize);
+                " contents (%zu bytes) exceed the %zu byte size limit set by the server",
+                data.size(), m_maximumClipboardSize);
             return;
         }
 
         // save and send data if different or not yet sent
         if (!m_sentClipboard[id] || data != m_dataClipboard[id]) {
             m_sentClipboard[id] = true;
-            m_dataClipboard[id] = data;
-            m_server->onClipboardChanged(id, &clipboard);
+            m_dataClipboard[id] = std::move(data);
+            m_server->onClipboardChanged(id, m_dataClipboard[id]);
         }
     }
 }

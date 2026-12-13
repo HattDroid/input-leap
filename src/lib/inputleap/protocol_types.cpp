@@ -45,6 +45,7 @@ const char*                kMsgDMouseWheel        = "DMWM%2i%2i";
 const char*                kMsgDMouseWheel1_0    = "DMWM%2i";
 const char*                kMsgDClipboard        = "DCLP%1i%4i%1i%s";
 const char*                kMsgDInfo            = "DINF%2i%2i%2i%2i%2i%2i%2i";
+const char*                kMsgDClipboardCapabilities = "DCIF%4i%4i";
 const char*                kMsgDSetOptions        = "DSOP%4I";
 const char*                kMsgDFileTransfer    = "DFTR%1i%s";
 const char*                kMsgDDragInfo        = "DDRG%2i%s";

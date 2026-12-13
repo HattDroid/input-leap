@@ -129,7 +129,7 @@ ServerApp::help()
            << "\n"
            << "Usage: " << args().m_exename
            << " [--address <address>]"
-           << " [--config <pathname>]"
+           << " [--config <pathname>] [--no-selection-mirror]"
 #ifdef WINAPI_XWINDOWS
            << " [--use-x11] [--display <display>]"
 #endif
@@ -146,6 +146,9 @@ ServerApp::help()
            << HELP_COMMON_INFO_1
            << "      --disable-client-cert-checking disable client SSL certificate \n"
               "                                     checking (deprecated)\n"
+           << "      --no-selection-mirror  don't fill the selection (middle-click paste)\n"
+           << "                           with what is copied on a computer that has a\n"
+           << "                           single clipboard, such as Windows.\n"
 #ifdef WINAPI_XWINDOWS
            << "      --use-x11            use the X11 backend\n"
            << "      --display <display>  connect to the X server at <display>\n"
@@ -569,7 +572,10 @@ ServerApp::startServer()
         m_serverState = kStarted;
         return true;
     }
-    catch (XSocketAddressInUse& e) {
+    catch (XSocketBind& e) {
+        // includes "address in use" and, e.g. right after resuming from
+        // sleep, "address not available" while the network adapter is still
+        // coming back up.  these are usually temporary, so keep retrying.
         LOG_ERR("cannot listen for clients: %s", e.what());
         closeClientListener(listener);
         updateStatus(std::string("cannot listen for clients: ") + e.what());
@@ -623,8 +629,15 @@ void ServerApp::handle_suspend()
 {
     if (!m_suspended) {
         LOG_INFO("suspend");
-        stopServer();
         m_suspended = true;
+        // stopping waits for the clients to disconnect, and the system may
+        // sleep and wake up meanwhile; the resume is then handled in that
+        // wait, while the server still counts as started
+        stopServer();
+        if (!m_suspended) {
+            LOG_INFO("resumed while stopping, restarting the server");
+            startServer();
+        }
     }
 }
 
@@ -632,8 +645,10 @@ void ServerApp::handle_resume()
 {
     if (m_suspended) {
         LOG_INFO("resume");
-        startServer();
         m_suspended = false;
+        // does nothing while handle_suspend() is still stopping the server,
+        // which then restarts it itself
+        startServer();
     }
 }
 

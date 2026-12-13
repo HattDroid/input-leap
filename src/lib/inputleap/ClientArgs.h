@@ -27,6 +27,8 @@ public:
 
 public:
     int m_yscroll;
+    //! fill the selection from screens with a single clipboard (Windows)
+    bool m_mirrorSelection = true;
 };
 
 } // namespace inputleap

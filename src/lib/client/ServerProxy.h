@@ -25,6 +25,8 @@
 #include "base/Event.h"
 #include "base/EventTarget.h"
 
+#include <string>
+
 namespace inputleap {
 
 class Client;
@@ -50,7 +52,19 @@ public:
 
     void onInfoChanged();
     bool onGrabClipboard(ClipboardID);
-    void onClipboardChanged(ClipboardID, const IClipboard*);
+    //! Send a clipboard, already marshalled
+    void onClipboardChanged(ClipboardID, const std::string& data);
+
+    //@}
+    //! @name accessors
+    //@{
+
+    //! Whether the server fills in the selection from the regular clipboard
+    /*!
+    True if the server sent kOptionClipboardSingleUpload: a screen with a
+    single clipboard then sends only its regular clipboard.
+    */
+    bool serverFillsSelection() const { return m_serverFillsSelection; }
 
     //@}
 
@@ -122,6 +136,16 @@ private:
     std::int32_t m_dxMouse, m_dyMouse;
 
     bool m_ignoreMouse;
+
+    // whether the clipboard capabilities were sent to the server
+    bool m_sentClipboardCapabilities = false;
+
+    // whether the server fills in our selection from the regular clipboard
+    // (kOptionClipboardSingleUpload)
+    bool m_serverFillsSelection = false;
+
+    // the last clipboard data received, per clipboard, for kDataMirror
+    std::string m_receivedClipboard[kClipboardEnd];
 
     KeyModifierID m_modifierTranslationTable[kKeyModifierIDLast];
 

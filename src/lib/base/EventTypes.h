@@ -195,6 +195,12 @@ enum class EventType : std::uint32_t {
     /// This event is sent when the screen has been switched to a client.
     SERVER_SCREEN_SWITCHED,
 
+    /** This event is sent by the thread that reads the primary screen's
+        clipboard in the background, once per clipboard read and once when it
+        is done. The data is an instance of Server::ClipboardReadInfo.
+    */
+    SERVER_PRIMARY_CLIPBOARD_READ,
+
     SERVER_APP_RELOAD_CONFIG,
     SERVER_APP_FORCE_RECONNECT,
     SERVER_APP_RESET_SERVER,

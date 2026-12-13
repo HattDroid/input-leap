@@ -45,6 +45,38 @@ public:
     */
     void setJumpCursorPos(std::int32_t x, std::int32_t y);
 
+    //! Set the image formats the screen can receive
+    /*!
+    Bitmask of (1 << IClipboard::EFormat), as reported by the screen.
+    */
+    void setClipboardImageFormats(std::uint32_t formats) { m_clipboardImageFormats = formats; }
+
+    //! Set the clipboard features of the screen (EClipboardFeatures)
+    void setClipboardFeatures(std::uint32_t features) { m_clipboardFeatures = features; }
+
+    //! Tell the screen a clipboard has the same contents as another
+    /*!
+    Used instead of setClipboard() when the clipboard is the same single
+    clipboard as \c source on the screen it came from. The screen fills it
+    in from \c source if \c fill is true, otherwise leaves it alone. Only
+    called for screens that reported kClipboardFeatureMirror.
+    */
+    virtual void mirrorClipboard(ClipboardID id, ClipboardID source, bool fill)
+    {
+        (void) id; (void) source; (void) fill;
+    }
+
+    //! Send a clipboard whose marshalled contents \c data are known
+    /*!
+    Like setClipboard(), without marshalling \c clipboard again.
+    */
+    virtual void setClipboardData(ClipboardID id, const IClipboard* clipboard,
+                                  const std::string& data)
+    {
+        (void) data;
+        setClipboard(id, clipboard);
+    }
+
     //@}
     //! @name accessors
     //@{
@@ -61,6 +93,16 @@ public:
     */
     virtual bool isPrimary() const { return false; }
 
+    //! Get the image formats the screen can receive
+    /*!
+    Bitmask of (1 << IClipboard::EFormat); 0 if the screen did not report
+    them, which older versions and other programs don't.
+    */
+    std::uint32_t getClipboardImageFormats() const { return m_clipboardImageFormats; }
+
+    //! Get the clipboard features of the screen (EClipboardFeatures)
+    std::uint32_t getClipboardFeatures() const { return m_clipboardFeatures; }
+
     //@}
 
     // IClient overrides
@@ -72,6 +114,8 @@ public:
 private:
     std::string m_name;
     std::int32_t m_x, m_y;
+    std::uint32_t m_clipboardImageFormats = 0;
+    std::uint32_t m_clipboardFeatures = 0;
 };
 
 } // namespace inputleap

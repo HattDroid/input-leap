@@ -22,6 +22,7 @@
 #include "platform/MSWindowsDropTarget.h"
 #include "client/Client.h"
 #include "platform/MSWindowsClipboard.h"
+#include "inputleap/option_types.h"
 #include "platform/MSWindowsDesks.h"
 #include "platform/MSWindowsEventQueueBuffer.h"
 #include "platform/MSWindowsKeyState.h"
@@ -109,7 +110,6 @@ MSWindowsScreen::MSWindowsScreen(
     m_screensaverNotify(false),
     m_screensaverActive(false),
     m_window(nullptr),
-    m_nextClipboardWindow(nullptr),
     m_ownClipboard(false),
     m_desks(nullptr),
     m_keyState(nullptr),
@@ -210,8 +210,12 @@ MSWindowsScreen::enable()
     m_events->add_handler(EventType::TIMER, m_fixTimer,
                           [this](const auto& e){ handle_fixes(); });
 
-    // install our clipboard snooper
-    m_nextClipboardWindow = SetClipboardViewer(m_window);
+    // listen for clipboard changes.  AddClipboardFormatListener replaces the
+    // old clipboard viewer chain, where a single misbehaving program in the
+    // chain could stop change notifications from ever reaching us.
+    if (!AddClipboardFormatListener(m_window)) {
+        LOG_WARN("failed to add clipboard listener: %d", GetLastError());
+    }
 
     // track the active desk and (re)install the hooks
     m_desks->enable();
@@ -253,9 +257,8 @@ MSWindowsScreen::disable()
     // tell key state
     m_keyState->disable();
 
-    // stop snooping the clipboard
-    ChangeClipboardChain(m_window, m_nextClipboardWindow);
-    m_nextClipboardWindow = nullptr;
+    // stop listening for clipboard changes
+    RemoveClipboardFormatListener(m_window);
 
     // uninstall fix timer
     if (m_fixTimer != nullptr) {
@@ -382,14 +385,36 @@ void MSWindowsScreen::send_drag_thread()
 }
 
 bool
-MSWindowsScreen::setClipboard(ClipboardID, const IClipboard* src)
+MSWindowsScreen::setClipboard(ClipboardID id, const IClipboard* src)
 {
+    // the clipboard may be open for a moment, e.g. by a background read of
+    // it waiting for a slow app (see Server::readPrimaryClipboards()): wait
+    // for that a little rather than lose this change.  doesn't wait at all
+    // when it isn't open, and at most 500 ms.
+    for (int i = 0; i < 50 && GetOpenClipboardWindow() != nullptr; ++i) {
+        Sleep(10);
+    }
+
     MSWindowsClipboard dst(m_window);
     if (src != nullptr) {
+        // windows has a single clipboard, but X11 screens have two (the
+        // regular clipboard and the selection).  when both changed, their
+        // data arrives one after the other in a fixed order; keep only the
+        // one that changed last instead of letting the second overwrite it.
+        if (id != m_lastGrabbedClipboard) {
+            LOG_DEBUG("ignoring clipboard %d, clipboard %d changed more recently",
+                      id, m_lastGrabbedClipboard);
+            return true;
+        }
+
         // save clipboard data
         return Clipboard::copy(&dst, src);
     }
     else {
+        // another screen grabbed this clipboard; grabs arrive in the order
+        // they happened, before the data
+        m_lastGrabbedClipboard = id;
+
         // assert clipboard ownership
         if (!dst.open(0)) {
             return false;
@@ -404,16 +429,9 @@ void
 MSWindowsScreen::checkClipboards()
 {
     // if we think we own the clipboard but we don't then somebody
-    // grabbed the clipboard on this screen without us knowing.
-    // tell the server that this screen grabbed the clipboard.
-    //
-    // this works around bugs in the clipboard viewer chain.
-    // sometimes NT will simply never send WM_DRAWCLIPBOARD
-    // messages for no apparent reason and rebooting fixes the
-    // problem.  since we don't want a broken clipboard until the
-    // next reboot we do this double check.  clipboard ownership
-    // won't be reflected on other screens until we leave but at
-    // least the clipboard itself will work.
+    // grabbed the clipboard on this screen without us knowing (e.g. a
+    // missed WM_CLIPBOARDUPDATE).  tell the server that this screen
+    // grabbed the clipboard.
     if (m_ownClipboard && !MSWindowsClipboard::is_owned_by_us()) {
         LOG_DEBUG("clipboard changed: lost ownership and no notification received");
         m_ownClipboard = false;
@@ -468,12 +486,24 @@ void
 MSWindowsScreen::resetOptions()
 {
     m_desks->resetOptions();
+    m_clipboardPngOnly = false;
+    m_clipboardOwnerTimeout = kDefaultClipboardOwnerTimeout;
 }
 
 void
 MSWindowsScreen::setOptions(const OptionsList& options)
 {
     m_desks->setOptions(options);
+    for (std::size_t i = 0; i + 1 < options.size(); i += 2) {
+        if (options[i] == kOptionClipboardPngOnly) {
+            m_clipboardPngOnly = (options[i + 1] != 0);
+        }
+        else if (options[i] == kOptionClipboardOwnerTimeout) {
+            // keep it sane: at least 100 ms, at most 30 s
+            std::uint32_t timeout = options[i + 1];
+            m_clipboardOwnerTimeout = timeout < 100 ? 100 : (timeout > 30000 ? 30000 : timeout);
+        }
+    }
 }
 
 void MSWindowsScreen::setSequenceNumber(std::uint32_t seqNum)
@@ -495,9 +525,34 @@ const EventTarget* MSWindowsScreen::get_event_target() const
 bool
 MSWindowsScreen::getClipboard(ClipboardID, IClipboard* dst) const
 {
+    // don't read from a clipboard owner that doesn't respond: reading data it
+    // renders on request waits for it with no time limit.  the wait for a
+    // response is configurable (clipboardOwnerTimeout); since the server
+    // reads before leaving the screen, waiting delays at most the switch.
+    const UINT timeout = m_clipboardOwnerTimeout;
+    HWND owner = GetClipboardOwner();
+    if (owner != nullptr && !MSWindowsClipboard::is_owned_by_us()) {
+        DWORD_PTR result = 0;
+        SetLastError(0);
+        if (!SendMessageTimeout(owner, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK,
+                                timeout, &result)) {
+            // an owner running at a higher integrity level (e.g. an admin
+            // window, while we run as the user) refuses our message: that
+            // says nothing about whether it responds, so read anyway.  a
+            // blocked read can no longer take the keyboard and mouse with it
+            // since the server reads before leaving the screen.
+            if (GetLastError() != ERROR_ACCESS_DENIED) {
+                LOG_WARN("clipboard owner did not respond within %u ms, not reading the clipboard",
+                         timeout);
+                return false;
+            }
+        }
+    }
+
     MSWindowsClipboard src(m_window);
-    Clipboard::copy(dst, &src);
-    return true;
+    src.setPngOnly(m_clipboardPngOnly);
+    // fails if the clipboard can't be opened, e.g. while it's being written
+    return Clipboard::copy(dst, &src);
 }
 
 void MSWindowsScreen::getShape(std::int32_t& x, std::int32_t& y, std::int32_t& w,
@@ -1009,23 +1064,24 @@ MSWindowsScreen::onEvent(HWND, UINT msg,
                 WPARAM wParam, LPARAM lParam, LRESULT* result)
 {
     switch (msg) {
-    case WM_DRAWCLIPBOARD:
-        // first pass on the message
-        if (m_nextClipboardWindow != nullptr) {
-            SendMessage(m_nextClipboardWindow, msg, wParam, lParam);
-        }
-
-        // now handle the message
+    case WM_CLIPBOARDUPDATE:
         return onClipboardChange();
 
-    case WM_CHANGECBCHAIN:
-        if (m_nextClipboardWindow == (HWND)wParam) {
-            m_nextClipboardWindow = (HWND)lParam;
-            LOG_DEBUG("clipboard chain: new next: 0x%08x", m_nextClipboardWindow);
-        }
-        else if (m_nextClipboardWindow != nullptr) {
-            SendMessage(m_nextClipboardWindow, msg, wParam, lParam);
-        }
+    // a bitmap we promised for PNG received without one (see
+    // MSWindowsClipboard::add())
+    case WM_RENDERFORMAT:
+        MSWindowsClipboard::renderFormat(static_cast<UINT>(wParam));
+        *result = 0;
+        return true;
+
+    case WM_RENDERALLFORMATS:
+        MSWindowsClipboard::renderAllFormats(m_window);
+        *result = 0;
+        return true;
+
+    case WM_DESTROYCLIPBOARD:
+        MSWindowsClipboard::discardDelayedFormats();
+        *result = 0;
         return true;
 
     case WM_DISPLAYCHANGE:
@@ -1556,30 +1612,10 @@ MSWindowsScreen::updateScreenShape()
 
 void MSWindowsScreen::handle_fixes()
 {
-    // fix clipboard chain
-    fixClipboardViewer();
-
     // update keys if keyboard layouts have changed
     if (m_keyState->didGroupsChange()) {
         updateKeys();
     }
-}
-
-void
-MSWindowsScreen::fixClipboardViewer()
-{
-    // XXX -- disable this code for now.  somehow it can cause an infinite
-    // recursion in the WM_DRAWCLIPBOARD handler.  either we're sending
-    // the message to our own window or some window farther down the chain
-    // forwards the message to our window or a window farther up the chain.
-    // i'm not sure how that could happen.  the m_nextClipboardWindow = nullptr
-    // was not in the code that infinite loops and may fix the bug but i
-    // doubt it.
-/*
-    ChangeClipboardChain(m_window, m_nextClipboardWindow);
-    m_nextClipboardWindow = nullptr;
-    m_nextClipboardWindow = SetClipboardViewer(m_window);
-*/
 }
 
 void

@@ -35,6 +35,8 @@
 
 #include <map>
 #include <set>
+#include <string>
+#include <thread>
 #include <vector>
 
 namespace inputleap {
@@ -60,6 +62,16 @@ public:
     };
 
     //! Switch to screen data
+    //! A clipboard of the primary screen read in the background
+    class ClipboardReadInfo {
+    public:
+        ClipboardID m_id = kClipboardEnd;   //!< kClipboardEnd: the read is done
+        std::uint32_t m_grabCount = 0;      //!< m_clipboardGrabCount when started
+        bool m_ok = false;
+        //! marshalled clipboard; moved out by the handler, hence mutable
+        mutable std::string m_data;
+    };
+
     class SwitchToScreenInfo {
     public:
         SwitchToScreenInfo(const std::string& screen) :
@@ -153,6 +165,9 @@ public:
 
     //! Received dragging information from client
     void dragInfoReceived(std::uint32_t fileNum, std::string content);
+
+    //! A screen reported its clipboard capabilities
+    void clipboardCapabilitiesChanged();
 
     //! Store ClientListener pointer
     void setListener(ClientListener* p) { m_clientListener = p; }
@@ -321,6 +336,16 @@ private:
 
     // event processing
     void onClipboardChanged(BaseClientProxy* sender, ClipboardID id, std::uint32_t seqNum);
+    // process a clipboard whose new contents are in m_clipboards[id], and
+    // \c data, the same contents marshalled
+    void clipboardUpdated(BaseClientProxy* sender, ClipboardID id, std::string data);
+
+    // reading the primary screen's clipboards: directly, or in the
+    // background if the screen allows it
+    std::vector<ClipboardID> primaryClipboardsToRead() const;
+    void readPrimaryClipboards();
+    void startPrimaryClipboardRead(const std::vector<ClipboardID>& ids);
+    void handle_primary_clipboard_read(const Event& event);
     void onScreensaver(bool activated);
     void onKeyDown(KeyID, KeyModifierMask, KeyButton,
                             const char* screens);
@@ -383,7 +408,13 @@ private:
         std::string m_clipboardData;
         std::string m_clipboardOwner;
         std::uint32_t m_clipboardSeqNum;
+        // selection only: it has the same contents as the regular clipboard
+        // of a screen with a single clipboard, which holds the data
+        bool m_mirrorsClipboard = false;
     };
+
+    // the clipboard holding the contents of clipboard id
+    const ClipboardInfo& clipboardContents(ClipboardID id) const;
 
     // the primary screen client
     PrimaryClient* m_primaryClient;
@@ -477,6 +508,35 @@ private:
     bool m_ignoreFileTransfer;
     bool m_enableClipboard;
     size_t m_maximumClipboardSize;
+
+    // how clipboard images are sent (EClipboardImageFormat), and whether
+    // that currently resolves to PNG without a bitmap
+    std::uint32_t m_clipboardImageFormat = kClipboardImageAuto;
+    bool m_clipboardPngOnly = false;
+
+    // background reads of the primary screen's clipboards (main thread state)
+    std::thread m_clipboardReadThread;
+    bool m_clipboardReadRunning = false;
+    std::vector<ClipboardID> m_clipboardReadIds;          // being read
+    std::vector<std::uint32_t> m_clipboardReadGrabCounts; // ...when started
+    bool m_clipboardReadAgain = false;                    // changed meanwhile
+    bool m_clipboardReadPending[kClipboardEnd] = {};      // not sent until read
+    std::uint32_t m_clipboardGrabCount[kClipboardEnd] = {};
+    bool computeClipboardPngOnly() const;
+    void updateClipboardPngOnly();
+
+    // whether a screen has a single clipboard (Windows), so that its
+    // selection is the same as its regular clipboard
+    bool hasSingleClipboard(const BaseClientProxy* client) const;
+    // whether the selection currently is the regular clipboard of a screen
+    // with a single clipboard
+    bool selectionMirrorsClipboard() const;
+    // send a clipboard to a screen, or tell it to fill it in from another
+    void sendClipboard(BaseClientProxy* dst, ClipboardID id);
+    // whether a screen can fill its selection from a single clipboard, and
+    // whether it wants to
+    bool canMirrorSelection(const BaseClientProxy* client) const;
+    bool wantsMirroredSelection(const BaseClientProxy* client) const;
 
     Thread* m_sendDragInfoThread;
     bool m_waitDragInfoThread;

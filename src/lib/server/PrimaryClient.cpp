@@ -104,6 +104,11 @@ PrimaryClient::getClipboard(ClipboardID id, IClipboard* clipboard) const
     return m_screen->getClipboard(id, clipboard);
 }
 
+bool PrimaryClient::canGetClipboardFromAnyThread() const
+{
+    return m_screen->canGetClipboardFromAnyThread();
+}
+
 void PrimaryClient::getShape(std::int32_t& x, std::int32_t& y, std::int32_t& width,
                              std::int32_t& height) const
 {

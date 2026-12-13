@@ -100,6 +100,9 @@ public:
     */
     bool isConnected() const;
 
+    //! Whether to fill the selection from screens with a single clipboard
+    bool mirrorSelection() const { return m_args.m_mirrorSelection; }
+
     //! Test if connecting
     /*!
     Returns true iff the client is currently attempting to connect to

@@ -46,21 +46,6 @@ enum {
 
 typedef VOID (WINAPI *SendSas)(BOOL asUser);
 
-std::string activeDesktopName()
-{
-    const std::size_t BufferLength = 1024;
-    std::string name;
-    HDESK desk = OpenInputDesktop(0, FALSE, GENERIC_READ);
-    if (desk != nullptr) {
-        TCHAR buffer[BufferLength];
-        if (GetUserObjectInformation(desk, UOI_NAME, buffer, BufferLength - 1, nullptr) == TRUE)
-            name = buffer;
-        CloseDesktop(desk);
-    }
-    LOG_DEBUG("found desktop name: %.64s", name.c_str());
-    return name;
-}
-
 MSWindowsWatchdog::MSWindowsWatchdog(
     bool daemonized,
     bool autoDetectCommand,
@@ -183,6 +168,8 @@ void MSWindowsWatchdog::main_loop()
 
             if (m_processRunning && getCommand().empty()) {
                 LOG_INFO("process started but command is empty, shutting down");
+                // stop the process we started, then any others left over
+                shutdownProcess(m_processInfo.hProcess, m_processInfo.dwProcessId, 10);
                 shutdownExistingProcesses();
                 m_processRunning = false;
                 continue;
@@ -285,11 +272,18 @@ MSWindowsWatchdog::startProcess()
     if (!m_daemonized) {
         createRet = doStartProcessAsSelf(m_command);
     } else {
-        m_autoElevated = activeDesktopName() != "Default";
+        // only "elevate as needed" (which adds --stop-on-desk-switch) may
+        // elevate on its own, at the login or lock screen; with "never" the
+        // process always runs as the user.  the service runs in session 0
+        // and cannot open the user's input desktop to check its name, but it
+        // can see that LogonUI.exe, which shows those screens, is running.
+        // the process is restarted when the desktop switches, so this is
+        // decided again after unlocking.
+        m_autoElevated = m_command.find("--stop-on-desk-switch") != std::string::npos &&
+                         m_session.isProcessInSession("LogonUI.exe", nullptr);
 
         SECURITY_ATTRIBUTES sa{ 0 };
         HANDLE userToken = getUserToken(&sa);
-        m_elevateProcess = m_autoElevated ? m_autoElevated : m_elevateProcess;
         m_autoElevated = false;
 
         // patch by Jack Zhou and Henry Tung
@@ -511,11 +505,17 @@ MSWindowsWatchdog::shutdownExistingProcesses()
         // make sure we're not checking the system process
         if (entry.th32ProcessID != 0) {
 
-            if (_stricmp(entry.szExeFile, "InputLeapc.exe") == 0 ||
-                _stricmp(entry.szExeFile, "InputLeaps.exe") == 0) {
+            if (_stricmp(entry.szExeFile, "input-leapc.exe") == 0 ||
+                _stricmp(entry.szExeFile, "input-leaps.exe") == 0) {
 
                 HANDLE handle = OpenProcess(PROCESS_ALL_ACCESS, FALSE, entry.th32ProcessID);
-                shutdownProcess(handle, entry.th32ProcessID, 10);
+                if (handle != nullptr) {
+                    shutdownProcess(handle, entry.th32ProcessID, 10);
+                    CloseHandle(handle);
+                }
+                else {
+                    LOG_WARN("could not open process %d to shut it down", entry.th32ProcessID);
+                }
             }
         }
 

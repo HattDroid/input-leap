@@ -417,6 +417,16 @@ XWindowsScreen::resetOptions()
 {
 	m_xtestIsXineramaUnaware = true;
 	m_preserveFocus = false;
+	setClipboardPngOnly(false);
+}
+
+void XWindowsScreen::setClipboardPngOnly(bool pngOnly)
+{
+	for (ClipboardID id = 0; id < kClipboardEnd; ++id) {
+		if (m_clipboard[id] != nullptr) {
+			m_clipboard[id]->setPngOnly(pngOnly);
+		}
+	}
 }
 
 void
@@ -430,6 +440,9 @@ XWindowsScreen::setOptions(const OptionsList& options)
 		else if (options[i] == kOptionScreenPreserveFocus) {
 			m_preserveFocus = (options[i + 1] != 0);
 			LOG_DEBUG1("Preserve Focus = %s", m_preserveFocus ? "true" : "false");
+		}
+		else if (options[i] == kOptionClipboardPngOnly) {
+			setClipboardPngOnly(options[i + 1] != 0);
 		}
 	}
 }

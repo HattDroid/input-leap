@@ -22,13 +22,15 @@ bool WindowsHookResource::set(int idHook, HOOKPROC lpfn, HINSTANCE hmod, DWORD d
 
 bool WindowsHookResource::unset()
 {
-    if (is_set()) {
-        if (UnhookWindowsHookEx(_hook) == 0) {
-            return false;
-        }
-        _hook = nullptr;
-    }
-    return true;
+    if (!is_set())
+        return true;
+    // this fails when the hook was installed by a thread on another desktop
+    // (e.g. the lock screen before waking up), or that thread has exited and
+    // the hook is gone. either way it no longer hooks this desktop, so forget
+    // it: keeping it would make every later set() fail
+    bool ok = UnhookWindowsHookEx(_hook) != 0;
+    _hook = nullptr;
+    return ok;
 }
 
 bool WindowsHookResource::is_set() const { return _hook != nullptr; }

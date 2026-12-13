@@ -67,6 +67,30 @@ public:
 
     void setFacade(IMSWindowsClipboardFacade& facade);
 
+    //! Read images as PNG only
+    /*!
+    When true and the copying app offers PNG, images are read as PNG only,
+    without the much larger bitmap. Only allowed when every screen can
+    receive PNG (see kOptionClipboardPngOnly).
+    */
+    void setPngOnly(bool pngOnly) { m_pngOnly = pngOnly; }
+
+    //! @name delayed rendering
+    /*!
+    PNG received without a bitmap is put on the clipboard together with a
+    promise of a bitmap (CF_DIB), for apps that only take bitmaps. It is
+    only decoded if an app asks for it. The window that owns the clipboard
+    must forward these messages.
+    */
+    //@{
+    //! Handle WM_RENDERFORMAT
+    static void renderFormat(UINT format);
+    //! Handle WM_RENDERALLFORMATS
+    static void renderAllFormats(HWND window);
+    //! Handle WM_DESTROYCLIPBOARD
+    static void discardDelayedFormats();
+    //@}
+
 private:
     void clearConverters();
 
@@ -85,6 +109,11 @@ private:
     static UINT            s_ownershipFormat;
     IMSWindowsClipboardFacade* m_facade;
     bool m_deleteFacade;
+    bool m_pngOnly = false;
+    bool m_addedBitmap = false;
+
+    // PNG data a promised bitmap is decoded from
+    static std::string s_delayedPng;
 };
 
 //! Clipboard format converter interface

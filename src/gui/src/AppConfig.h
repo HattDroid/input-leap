@@ -100,6 +100,8 @@ class AppConfig: public QObject
 
         void setMinimizeToTray(bool b);
         bool getMinimizeToTray();
+        void setMirrorSelection(bool b) { m_MirrorSelection = b; }
+        bool getMirrorSelection() const { return m_MirrorSelection; }
 
         void saveSettings();
 
@@ -137,6 +139,7 @@ protected:
         bool m_AutoHide;
         bool m_AutoStart;
         bool m_MinimizeToTray;
+        bool m_MirrorSelection = true;
 
         static const char server_name_[];
         static const char client_name_[];

@@ -143,6 +143,9 @@ ArgParser::parseServerArgs(ServerArgs& args, int argc, const char* const* argv)
             }
             else if (a.shift("--disable-client-cert-checking")) {
                 args.check_client_certificates = false;
+            }
+            else if (a.shift("--no-selection-mirror")) {
+                args.m_mirrorSelection = false;
             } else {
                 throw XArgvParserError("unrecognized option `%s'", a.peek());
             }
@@ -187,6 +190,9 @@ ArgParser::parseClientArgs(ClientArgs& args, int argc, const char* const* argv)
             else if (a.shift("--yscroll", nullptr, &optarg)) {
                 // define scroll
                 args.m_yscroll = atoi(optarg);
+            }
+            else if (a.shift("--no-selection-mirror")) {
+                args.m_mirrorSelection = false;
             }
             else if (a.size() == 1) {
                 args.network_address = a.shift();

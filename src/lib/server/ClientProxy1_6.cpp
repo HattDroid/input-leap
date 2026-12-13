@@ -243,7 +243,25 @@ bool ClientProxy1_6::parseMessage(const std::uint8_t* code)
     else if (memcmp(code, kMsgDClipboard, 4) == 0) {
         return recvClipboard();
     }
+    else if (memcmp(code, kMsgDClipboardCapabilities, 4) == 0) {
+        return recvClipboardCapabilities();
+    }
     return false;
+}
+
+bool ClientProxy1_6::recvClipboardCapabilities()
+{
+    std::uint32_t formats;
+    std::uint32_t features;
+    if (!ProtocolUtil::readf(getStream(), kMsgDClipboardCapabilities + 4, &formats, &features)) {
+        return false;
+    }
+    LOG_INFO("client \"%s\" can receive clipboard images as 0x%x, clipboard features 0x%x",
+             getName().c_str(), formats, features);
+    setClipboardImageFormats(formats);
+    setClipboardFeatures(features);
+    m_server->clipboardCapabilitiesChanged();
+    return true;
 }
 
 void ClientProxy1_6::handle_disconnect()
@@ -309,16 +327,43 @@ void ClientProxy1_6::setClipboard(ClipboardID id, const IClipboard* clipboard)
 {
     // ignore if this clipboard is already clean
     if (m_clipboard[id].m_dirty) {
-        // this clipboard is now clean
-        m_clipboard[id].m_dirty = false;
-        Clipboard::copy(&m_clipboard[id].m_clipboard, clipboard);
+        setClipboardData(id, clipboard, IClipboard::marshall(clipboard));
+    }
+}
 
-        std::string data = m_clipboard[id].m_clipboard.marshall();
+void ClientProxy1_6::setClipboardData(ClipboardID id, const IClipboard* clipboard,
+                                      const std::string& data)
+{
+    (void) clipboard;
 
-        size_t size = data.size();
-        LOG_DEBUG("sending clipboard %d to \"%s\"", id, getName().c_str());
+    // ignore if this clipboard is already clean
+    if (!m_clipboard[id].m_dirty) {
+        return;
+    }
+    // this clipboard is now clean.  what we send isn't kept: the copy kept
+    // here is what the client sends us (see recvClipboard()).
+    m_clipboard[id].m_dirty = false;
 
-        StreamChunker::sendClipboard(data, size, id, 0, m_events, this);
+    LOG_DEBUG("sending clipboard %d to \"%s\"", id, getName().c_str());
+    StreamChunker::sendClipboard(data, data.size(), id, 0, m_events, this);
+}
+
+void ClientProxy1_6::mirrorClipboard(ClipboardID id, ClipboardID source, bool fill)
+{
+    // ignore if this clipboard is already clean
+    if (!m_clipboard[id].m_dirty) {
+        return;
+    }
+    m_clipboard[id].m_dirty = false;
+
+    if (fill) {
+        // goes through the same queue as the clipboard data, so it arrives
+        // after the source clipboard
+        LOG_DEBUG("sending clipboard %d to \"%s\" as a copy of clipboard %d",
+                  id, getName().c_str(), source);
+        m_events->add_event(EventType::CLIPBOARD_SENDING, this,
+                            create_event_data<ClipboardChunk>(
+                                ClipboardChunk::mirror(id, 0, source)));
     }
 }
 

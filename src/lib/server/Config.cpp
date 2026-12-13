@@ -726,6 +726,24 @@ Config::readSectionOptions(ConfigReadContext& s)
 		else if (name == "clipboardSharingSize") {
 			addOption("", kOptionClipboardSharingSize, s.parseInt(value));
 		}
+		else if (name == "clipboardOwnerTimeout") {
+			addOption("", kOptionClipboardOwnerTimeout, s.parseInt(value));
+		}
+		else if (name == "clipboardImageFormat") {
+			if (value == "auto") {
+				addOption("", kOptionClipboardImageFormat, kClipboardImageAuto);
+			}
+			else if (value == "both") {
+				addOption("", kOptionClipboardImageFormat, kClipboardImageBoth);
+			}
+			else if (value == "png") {
+				addOption("", kOptionClipboardImageFormat, kClipboardImagePngOnly);
+			}
+			else {
+				throw XConfigRead(s, "invalid clipboardImageFormat \"%{1}\", use auto, both or png",
+								  value);
+			}
+		}
 
 		else {
 			handled = false;
@@ -1338,6 +1356,12 @@ Config::getOptionName(OptionID id)
 	if (id == kOptionClipboardSharingSize) {
 		return "clipboardSharingSize";
 	}
+	if (id == kOptionClipboardImageFormat) {
+		return "clipboardImageFormat";
+	}
+	if (id == kOptionClipboardOwnerTimeout) {
+		return "clipboardOwnerTimeout";
+	}
 	return nullptr;
 }
 
@@ -1354,8 +1378,7 @@ std::string Config::getOptionValue(OptionID id, OptionValue value)
 		id == kOptionRelativeMouseMoves ||
 		id == kOptionWin32KeepForeground ||
 		id == kOptionScreenPreserveFocus ||
-		id == kOptionClipboardSharing ||
-		id == kOptionClipboardSharingSize) {
+		id == kOptionClipboardSharing) {
 		return (value != 0) ? "true" : "false";
 	}
 	if (id == kOptionModifierMapForShift ||
@@ -1388,10 +1411,22 @@ std::string Config::getOptionValue(OptionID id, OptionValue value)
 		}
 	}
 	if (id == kOptionHeartbeat ||
+		id == kOptionClipboardSharingSize ||
+		id == kOptionClipboardOwnerTimeout ||
 		id == kOptionScreenSwitchCornerSize ||
 		id == kOptionScreenSwitchDelay ||
 		id == kOptionScreenSwitchTwoTap) {
 		return inputleap::string::sprintf("%d", value);
+	}
+	if (id == kOptionClipboardImageFormat) {
+		switch (value) {
+		case kClipboardImageBoth:
+			return "both";
+		case kClipboardImagePngOnly:
+			return "png";
+		default:
+			return "auto";
+		}
 	}
 	if (id == kOptionScreenSwitchCorners) {
 		std::string result("none");

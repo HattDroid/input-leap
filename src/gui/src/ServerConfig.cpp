@@ -121,6 +121,8 @@ void ServerConfig::saveSettings()
     settings().setValue("enableDragAndDrop", enableDragAndDrop());
     settings().setValue("clipboardSharing", clipboardSharing());
     settings().setValue("clipboardSharingSize", (int)clipboardSharingSize());
+    settings().setValue("clipboardImageFormat", clipboardImageFormat());
+    settings().setValue("clipboardOwnerTimeout", clipboardOwnerTimeout());
 
     writeSettings<bool>(settings(), switchCorners(), "switchCorner");
 
@@ -168,6 +170,8 @@ void ServerConfig::loadSettings()
     setClipboardSharing(settings().value("clipboardSharing", true).toBool());
     setClipboardSharingSize(settings().value("clipboardSharingSize",
         (int) ServerConfig::defaultClipboardSharingSize()).toULongLong());
+    setClipboardImageFormat(settings().value("clipboardImageFormat", 0).toInt());
+    setClipboardOwnerTimeout(settings().value("clipboardOwnerTimeout", 2000).toInt());
 
     readSettings<bool>(settings(), switchCorners(), "switchCorner", false,
                        static_cast<int>(SwitchCorner::Count));
@@ -260,6 +264,13 @@ QTextStream& operator<<(QTextStream& outStream, const ServerConfig& config)
     outStream << "\t" << "win32KeepForeground = " << (config.win32KeepForeground() ? "true" : "false") << "\n";
     outStream << "\t" << "clipboardSharing = " << (config.clipboardSharing() ? "true" : "false") << "\n";
     outStream << "\t" << "clipboardSharingSize = " << config.clipboardSharingSize() << "\n";
+    {
+        static const char* const imageFormats[] = { "auto", "both", "png" };
+        int format = config.clipboardImageFormat();
+        outStream << "\t" << "clipboardImageFormat = "
+                  << imageFormats[(format >= 0 && format <= 2) ? format : 0] << "\n";
+    }
+    outStream << "\t" << "clipboardOwnerTimeout = " << config.clipboardOwnerTimeout() << "\n";
 
     if (config.hasSwitchDelay())
         outStream << "\t" << "switchDelay = " << config.switchDelay() << "\n";

@@ -55,20 +55,41 @@ void IpcClient::connectToHost()
 {
     m_Enabled = true;
 
-    Q_EMIT infoMessage("connecting to service...");
-    m_Socket->connectToHost(QHostAddress(QHostAddress::LocalHost), IPC_PORT);
-
     if (!m_ReaderStarted) {
         m_Reader->start();
         m_ReaderStarted = true;
     }
+
+    // already connected or connecting
+    if (m_Socket->state() != QAbstractSocket::UnconnectedState) {
+        return;
+    }
+
+    Q_EMIT infoMessage("connecting to service...");
+    m_Socket->connectToHost(QHostAddress(QHostAddress::LocalHost), IPC_PORT);
 }
 
 void IpcClient::disconnectFromHost()
 {
+    // on purpose: don't reconnect
+    m_Enabled = false;
     Q_EMIT infoMessage("service disconnect");
     m_Reader->stop();
+    m_ReaderStarted = false;
     m_Socket->close();
+}
+
+bool IpcClient::waitForConnected(int ms)
+{
+    return m_Socket->state() == QAbstractSocket::ConnectedState ||
+        m_Socket->waitForConnected(ms);
+}
+
+void IpcClient::flush(int ms)
+{
+    if (m_Socket->state() == QAbstractSocket::ConnectedState && m_Socket->bytesToWrite() > 0) {
+        m_Socket->waitForBytesWritten(ms);
+    }
 }
 
 void IpcClient::error(QAbstractSocket::SocketError error)

@@ -98,6 +98,9 @@ private:
     void sendEvent(EventType, EventDataBase* = nullptr);
     void sendClipboardEvent(EventType, ClipboardID);
 
+    // read images as PNG only (kOptionClipboardPngOnly)
+    void setClipboardPngOnly(bool pngOnly);
+
     // create the transparent cursor
     Cursor createBlankCursor() const;
 
