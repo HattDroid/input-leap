@@ -841,17 +841,29 @@ InputFilter::operator=(const InputFilter& x)
 void
 InputFilter::addFilterRule(const Rule& rule)
 {
+    // with the rules enabled, unregister them around the change: growing
+    // the list copies them, and a copy loses its registered hotkey, which
+    // then never matched and was never unregistered
+    PrimaryClient* client = m_primaryClient;
+    setPrimaryClient(nullptr);
     m_ruleList.push_back(rule);
-    if (m_primaryClient != nullptr) {
-        m_ruleList.back().enable(m_primaryClient);
-    }
+    setPrimaryClient(client);
 }
 
 void InputFilter::add_rules(const std::vector<Rule>& rules)
 {
-    for (const auto& rule : rules) {
-        addFilterRule(rule);
-    }
+    PrimaryClient* client = m_primaryClient;
+    setPrimaryClient(nullptr);
+    m_ruleList.insert(m_ruleList.end(), rules.begin(), rules.end());
+    setPrimaryClient(client);
+}
+
+void InputFilter::set_rules(const std::vector<Rule>& rules)
+{
+    PrimaryClient* client = m_primaryClient;
+    setPrimaryClient(nullptr);
+    m_ruleList = rules;
+    setPrimaryClient(client);
 }
 
 void

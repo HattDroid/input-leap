@@ -255,8 +255,12 @@ Server::setConfig(const Config& config)
         InputFilter::Rule rule(new InputFilter::KeystrokeCondition(key));
         rule.adoptAction(new InputFilter::LockCursorToScreenAction(), true);
         m_config->get_input_filter_rules().push_back(rule);
-        input_filter_.addFilterRule(rule);
 	}
+
+	// the hotkeys of this configuration.  they were only taken when the
+	// server was made: a reloaded configuration kept the old ones (and
+	// added the ScrollLock one again)
+	input_filter_.set_rules(m_config->get_input_filter_rules());
 
 	// tell primary screen about reconfiguration
 	m_primaryClient->reconfigure(getActivePrimarySides());
