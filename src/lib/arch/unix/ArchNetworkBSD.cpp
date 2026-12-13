@@ -345,6 +345,18 @@ ArchNetworkBSD::pollSocket(PollEntry pe[], int num, double timeout)
         if ((pfd[i].revents & POLLNVAL) != 0) {
             pe[i].m_revents |= kPOLLNVAL;
         }
+        // a hung up socket: reported whatever was asked for, and it was left
+        // out, so a socket not polled for reading came back with nothing to
+        // handle and the poll returned at once, again and again.  reading
+        // gives the end of stream; otherwise there is nothing left to do.
+        if ((pfd[i].revents & POLLHUP) != 0 && pe[i].m_revents == 0) {
+            if ((pe[i].m_events & kPOLLIN) != 0) {
+                pe[i].m_revents |= kPOLLIN;
+            }
+            else {
+                pe[i].m_revents |= kPOLLERR;
+            }
+        }
     }
 
     return n;
