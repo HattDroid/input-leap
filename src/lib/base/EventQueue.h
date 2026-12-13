@@ -25,6 +25,7 @@
 #include "base/PriorityQueue.h"
 #include "base/Stopwatch.h"
 
+#include <atomic>
 #include <condition_variable>
 #include <map>
 #include <memory>
@@ -123,13 +124,9 @@ private:
     HandlerTable m_handlers;
 
 private:
-    // returns nullptr if handler is not found
-
-    std::shared_ptr<EventHandler> get_handler(EventType type, const EventTarget* target) const;
-
     mutable std::mutex          ready_mutex_;
     mutable std::condition_variable ready_cv_;
-    bool                        is_ready_ = false;
+    std::atomic<bool>           is_ready_{false};
     std::queue<Event> m_pending;
 };
 
