@@ -101,14 +101,12 @@ void ScreenSettingsDialog::accept()
         return;
     }
 
-    m_pScreen->init();
-
-    m_pScreen->setName(ui_->m_pLineEditName->text());
-
+    // check before changing the screen: it was cleared first, so after this
+    // warning, cancelling the dialog left the screen without its name and
+    // settings, i.e. removed from the layout
     for (int i = 0; i < ui_->m_pListAliases->count(); i++)
     {
-        QString alias(ui_->m_pListAliases->item(i)->text());
-        if (alias == ui_->m_pLineEditName->text())
+        if (ui_->m_pListAliases->item(i)->text() == ui_->m_pLineEditName->text())
         {
             QMessageBox::warning(
                 this, tr("Screen name matches alias"),
@@ -116,7 +114,15 @@ void ScreenSettingsDialog::accept()
                    "Please either remove the alias or change the screen name."));
             return;
         }
-        m_pScreen->addAlias(alias);
+    }
+
+    m_pScreen->init();
+
+    m_pScreen->setName(ui_->m_pLineEditName->text());
+
+    for (int i = 0; i < ui_->m_pListAliases->count(); i++)
+    {
+        m_pScreen->addAlias(ui_->m_pListAliases->item(i)->text());
     }
 
     m_pScreen->setModifier(Screen::Modifier::Shift,
