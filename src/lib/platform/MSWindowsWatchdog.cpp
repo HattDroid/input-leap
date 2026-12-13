@@ -285,7 +285,13 @@ MSWindowsWatchdog::startProcess()
     if (!m_daemonized) {
         createRet = doStartProcessAsSelf(m_command);
     } else {
-        m_autoElevated = activeDesktopName() != "Default";
+        // only "elevate as needed" (which adds --stop-on-desk-switch) may
+        // elevate on its own; with "never" the process must always run as
+        // the user.  note that the service cannot open the user's input
+        // desktop, so activeDesktopName() returns "" here and this check
+        // elevates every launch in "as needed" mode.
+        m_autoElevated = m_command.find("--stop-on-desk-switch") != std::string::npos &&
+                         activeDesktopName() != "Default";
 
         SECURITY_ATTRIBUTES sa{ 0 };
         HANDLE userToken = getUserToken(&sa);
