@@ -75,6 +75,13 @@ public:
     */
     void setPngOnly(bool pngOnly) { m_pngOnly = pngOnly; }
 
+    //! Retry open() for a moment if another program has the clipboard open
+    /*!
+    For reading a clipboard that just changed: the program that changed it,
+    and others reacting to the change, may still have it open.
+    */
+    void setOpenRetry(bool retry) { m_openRetry = retry; }
+
     //! @name delayed rendering
     /*!
     PNG received without a bitmap is put on the clipboard together with a
@@ -110,6 +117,7 @@ private:
     IMSWindowsClipboardFacade* m_facade;
     bool m_deleteFacade;
     bool m_pngOnly = false;
+    bool m_openRetry = false;
     bool m_addedBitmap = false;
 
     // PNG data a promised bitmap is decoded from

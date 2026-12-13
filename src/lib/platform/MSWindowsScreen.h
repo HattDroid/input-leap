@@ -304,6 +304,8 @@ private:
     // how long to wait for the clipboard owner to respond, in ms
     // (kOptionClipboardOwnerTimeout)
     std::atomic<UINT> m_clipboardOwnerTimeout{kDefaultClipboardOwnerTimeout};
+    // GetClipboardSequenceNumber() at the last successful clipboard read
+    mutable std::atomic<DWORD> m_clipboardReadSequence{0};
 
     // one desk per desktop and a cond var to communicate with it
     MSWindowsDesks* m_desks;

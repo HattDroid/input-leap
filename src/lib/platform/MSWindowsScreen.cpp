@@ -551,8 +551,19 @@ MSWindowsScreen::getClipboard(ClipboardID, IClipboard* dst) const
 
     MSWindowsClipboard src(m_window);
     src.setPngOnly(m_clipboardPngOnly);
+
+    // if the clipboard changed since we last read it, whoever changed it may
+    // still have it open (a screenshot tool writing the image): wait for it
+    // a moment.  an unchanged clipboard gets a single attempt, as before.
+    const DWORD sequence = GetClipboardSequenceNumber();
+    src.setOpenRetry(sequence != m_clipboardReadSequence);
+
     // fails if the clipboard can't be opened, e.g. while it's being written
-    return Clipboard::copy(dst, &src);
+    if (!Clipboard::copy(dst, &src)) {
+        return false;
+    }
+    m_clipboardReadSequence = sequence;
+    return true;
 }
 
 void MSWindowsScreen::getShape(std::int32_t& x, std::int32_t& y, std::int32_t& w,
