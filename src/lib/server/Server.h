@@ -321,7 +321,7 @@ private:
     void handle_wheel_event(const Event& event);
     void handle_screensaver_activated_event();
     void handle_screensaver_deactivated_event();
-    void handle_switch_wait_event();
+    void handle_switch_wait_event(const Event& event);
     void handle_client_disconnected(BaseClientProxy* client);
     void handle_client_close_timeout(BaseClientProxy* client);
     void handle_switch_to_screen_event(const Event& event);

@@ -115,7 +115,7 @@ Server::Server(
 
     // install event handlers
     m_events->add_handler(EventType::TIMER, this,
-                          [this](const auto& e){ handle_switch_wait_event(); });
+                          [this](const auto& e){ handle_switch_wait_event(e); });
     m_events->add_handler(EventType::KEY_STATE_KEY_DOWN, &input_filter_,
                           [this](const auto& e){ handle_key_down_event(e); });
     m_events->add_handler(EventType::KEY_STATE_KEY_UP, &input_filter_,
@@ -1438,8 +1438,17 @@ void Server::handle_screensaver_deactivated_event()
 	onScreensaver(false);
 }
 
-void Server::handle_switch_wait_event()
+void Server::handle_switch_wait_event(const Event& event)
 {
+	// the timer's event may already have been queued when the wait was
+	// stopped or restarted, e.g. by moving away from the edge or the
+	// target client disconnecting: then there is nothing to switch to
+	const auto* timerEvent = event.get_data_as<IEventQueue::TimerEvent*>();
+	if (m_switchScreen == nullptr || timerEvent == nullptr ||
+			timerEvent->m_timer != m_switchWaitTimer) {
+		return;
+	}
+
 	// ignore if mouse is locked to screen
 	if (isLockedToScreen()) {
 		LOG_DEBUG1("locked to screen");
@@ -2491,6 +2500,14 @@ Server::removeOldClient(BaseClientProxy* client)
 void
 Server::forceLeaveClient(BaseClientProxy* client)
 {
+	// a pending switch to this client (switch delay or double tap) must
+	// not fire after it's gone: it was only stopped if the client was
+	// also the active screen, and the timer then switched to a deleted
+	// client
+	if (m_switchScreen == client) {
+		stopSwitch();
+	}
+
 	BaseClientProxy* active =
 		(m_activeSaver != nullptr) ? m_activeSaver : m_active;
 	if (active == client) {
