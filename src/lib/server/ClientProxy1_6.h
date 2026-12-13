@@ -53,8 +53,8 @@ public:
     void grabClipboard(ClipboardID) override;
     void setClipboardDirty(ClipboardID, bool) override;
     void mirrorClipboard(ClipboardID id, ClipboardID source, bool fill) override;
-    void setClipboardData(ClipboardID id, const IClipboard* clipboard,
-                          const std::string& data) override;
+    void setClipboardData(ClipboardID id, const std::string& data) override;
+    std::string takeClipboardData(ClipboardID id) override;
     void keyDown(KeyID, KeyModifierMask, KeyButton) override;
     void keyRepeat(KeyID, KeyModifierMask, std::int32_t count, KeyButton) override;
     void keyUp(KeyID, KeyModifierMask, KeyButton) override;
@@ -104,12 +104,16 @@ protected:
         ClientClipboard();
 
     public:
-        Clipboard m_clipboard;
+        // the marshalled clipboard received from the client
+        std::string m_data;
         std::uint32_t m_sequenceNumber;
         bool m_dirty;
     };
 
     ClientClipboard m_clipboard[kClipboardEnd];
+
+    // the clipboard being received
+    std::string m_receivingClipboard;
 
 protected:
     typedef bool (ClientProxy1_6::*MessageParser)(const std::uint8_t*);

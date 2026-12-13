@@ -17,6 +17,7 @@
  */
 
 #include "server/BaseClientProxy.h"
+#include "inputleap/Clipboard.h"
 
 namespace inputleap {
 
@@ -31,6 +32,13 @@ BaseClientProxy::BaseClientProxy(const std::string& name) :
 BaseClientProxy::~BaseClientProxy()
 {
     // do nothing
+}
+
+void BaseClientProxy::setClipboardData(ClipboardID id, const std::string& data)
+{
+    Clipboard clipboard;
+    clipboard.unmarshall(data, 0);
+    setClipboard(id, &clipboard);
 }
 
 void BaseClientProxy::setJumpCursorPos(std::int32_t x, std::int32_t y)

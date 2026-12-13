@@ -404,7 +404,8 @@ private:
         ClipboardInfo();
 
     public:
-        Clipboard m_clipboard;
+        // the marshalled contents; there is no unmarshalled copy, which is
+        // only made when giving the contents to our own screen
         std::string m_clipboardData;
         std::string m_clipboardOwner;
         std::uint32_t m_clipboardSeqNum;

@@ -66,15 +66,23 @@ public:
         (void) id; (void) source; (void) fill;
     }
 
-    //! Send a clipboard whose marshalled contents \c data are known
+    //! Send a clipboard given its marshalled contents \c data
     /*!
-    Like setClipboard(), without marshalling \c clipboard again.
+    Like setClipboard().  By default \c data is unmarshalled into a
+    temporary clipboard for setClipboard().
     */
-    virtual void setClipboardData(ClipboardID id, const IClipboard* clipboard,
-                                  const std::string& data)
+    virtual void setClipboardData(ClipboardID id, const std::string& data);
+
+    //! Hand over the marshalled clipboard received from the screen
+    /*!
+    Returns the contents of clipboard \c id last received from the screen
+    and forgets them, so that they are not kept twice, or an empty string
+    if they must be read with getClipboard().
+    */
+    virtual std::string takeClipboardData(ClipboardID id)
     {
-        (void) data;
-        setClipboard(id, clipboard);
+        (void) id;
+        return {};
     }
 
     //@}

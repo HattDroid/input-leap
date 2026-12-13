@@ -290,8 +290,24 @@ void ClientProxy1_6::handle_clipboard_sending_event(const Event& event)
 
 bool ClientProxy1_6::getClipboard(ClipboardID id, IClipboard* clipboard) const
 {
-    Clipboard::copy(clipboard, &m_clipboard[id].m_clipboard);
+    const std::string& data = m_clipboard[id].m_data;
+    if (data.empty()) {
+        // nothing received (or already handed over): empty
+        if (clipboard->open(0)) {
+            clipboard->clear();
+            clipboard->close();
+        }
+    } else {
+        IClipboard::unmarshall(clipboard, data, 0);
+    }
     return true;
+}
+
+std::string ClientProxy1_6::takeClipboardData(ClipboardID id)
+{
+    std::string data = std::move(m_clipboard[id].m_data);
+    m_clipboard[id].m_data.clear();
+    return data;
 }
 
 void ClientProxy1_6::getShape(std::int32_t& x, std::int32_t& y, std::int32_t& w,
@@ -327,15 +343,12 @@ void ClientProxy1_6::setClipboard(ClipboardID id, const IClipboard* clipboard)
 {
     // ignore if this clipboard is already clean
     if (m_clipboard[id].m_dirty) {
-        setClipboardData(id, clipboard, IClipboard::marshall(clipboard));
+        setClipboardData(id, IClipboard::marshall(clipboard));
     }
 }
 
-void ClientProxy1_6::setClipboardData(ClipboardID id, const IClipboard* clipboard,
-                                      const std::string& data)
+void ClientProxy1_6::setClipboardData(ClipboardID id, const std::string& data)
 {
-    (void) clipboard;
-
     // ignore if this clipboard is already clean
     if (!m_clipboard[id].m_dirty) {
         return;
@@ -499,20 +512,22 @@ bool ClientProxy1_6::recvInfo()
 bool ClientProxy1_6::recvClipboard()
 {
     // parse message
-    static std::string dataCached;
     ClipboardID id;
     std::uint32_t seq;
 
-    int r = ClipboardChunk::assemble(getStream(), dataCached, id, seq);
+    int r = ClipboardChunk::assemble(getStream(), m_receivingClipboard, id, seq);
 
     if (r == kStart) {
         size_t size = ClipboardChunk::getExpectedSize();
         LOG_DEBUG("receiving clipboard %d size=%zd", id, size);
     } else if (r == kFinish) {
         LOG_DEBUG("received client \"%s\" clipboard %d seqnum=%d, size=%zd",
-                getName().c_str(), id, seq, dataCached.size());
-        // save clipboard
-        m_clipboard[id].m_clipboard.unmarshall(dataCached, 0);
+                getName().c_str(), id, seq, m_receivingClipboard.size());
+        // keep it as received, until the server takes it.  appending the
+        // chunks left up to twice the memory needed
+        m_clipboard[id].m_data = std::move(m_receivingClipboard);
+        m_clipboard[id].m_data.shrink_to_fit();
+        std::string().swap(m_receivingClipboard);
         m_clipboard[id].m_sequenceNumber = seq;
 
         // notify
@@ -521,6 +536,8 @@ bool ClientProxy1_6::recvClipboard()
         info.m_sequenceNumber = seq;
         m_events->add_event(EventType::CLIPBOARD_CHANGED, get_event_target(),
                             create_event_data<ClipboardInfo>(info));
+    } else if (r == kError) {
+        std::string().swap(m_receivingClipboard);
     }
 
     return true;
@@ -583,7 +600,7 @@ void ClientProxy1_6::dragInfoReceived()
 }
 
 ClientProxy1_6::ClientClipboard::ClientClipboard() :
-    m_clipboard(),
+    m_data(),
     m_sequenceNumber(0),
     m_dirty(true)
 {
