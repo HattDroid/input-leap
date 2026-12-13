@@ -17,6 +17,7 @@
  */
 
 #include "platform/MSWindowsWatchdog.h"
+#include "base/finally.h"
 
 #include "ipc/IpcLogOutputter.h"
 #include "ipc/IpcServer.h"
@@ -110,9 +111,12 @@ MSWindowsWatchdog::duplicateProcessToken(HANDLE process, LPSECURITY_ATTRIBUTES s
         SecurityImpersonation, TokenPrimary, &newToken);
 
     if (!duplicateRet) {
+        DWORD error = GetLastError();
         LOG_ERR("could not duplicate token %i", sourceToken);
-        throw std::runtime_error(error_code_to_string_windows(GetLastError()));
+        CloseHandle(sourceToken);
+        throw std::runtime_error(error_code_to_string_windows(error));
     }
+    CloseHandle(sourceToken);
 
     LOG_DEBUG("duplicated, new token: %i", newToken);
     return newToken;
@@ -133,6 +137,11 @@ MSWindowsWatchdog::getUserToken(LPSECURITY_ATTRIBUTES security)
         if (!m_session.isProcessInSession("winlogon.exe", &process)) {
             throw XMSWindowsWatchdogError("cannot get user token without winlogon.exe");
         }
+        if (process == nullptr) {
+            throw std::runtime_error(error_code_to_string_windows(GetLastError()));
+        }
+        // the process handle was leaked on every start
+        auto close_process = inputleap::finally([process]() { CloseHandle(process); });
 
         return duplicateProcessToken(process, security);
     } else {
@@ -233,6 +242,7 @@ void MSWindowsWatchdog::main_loop()
         LOG_DEBUG("terminated running process on exit");
         shutdownProcess(m_processInfo.hProcess, m_processInfo.dwProcessId, 20);
     }
+    closeProcessHandles();
 
     LOG_DEBUG("watchdog main thread finished");
 }
@@ -240,7 +250,7 @@ void MSWindowsWatchdog::main_loop()
 bool
 MSWindowsWatchdog::isProcessActive()
 {
-    DWORD exitCode;
+    DWORD exitCode = 0;   // stays 0 (not active) if the call fails
     GetExitCodeProcess(m_processInfo.hProcess, &exitCode);
     return exitCode == STILL_ACTIVE;
 }
@@ -265,6 +275,8 @@ MSWindowsWatchdog::startProcess()
         shutdownProcess(m_processInfo.hProcess, m_processInfo.dwProcessId, 20);
         m_processRunning = false;
     }
+    // the handles of the previous process were leaked on every restart
+    closeProcessHandles();
 
     m_session.updateActiveSession();
 
@@ -355,8 +367,10 @@ BOOL MSWindowsWatchdog::doStartProcessAsUser(std::string& command, HANDLE userTo
     LPVOID environment;
     BOOL blockRet = CreateEnvironmentBlock(&environment, userToken, FALSE);
     if (!blockRet) {
+        DWORD error = GetLastError();
         LOG_ERR("could not create environment block");
-        throw std::runtime_error(error_code_to_string_windows(GetLastError()));
+        CloseHandle(userToken);
+        throw std::runtime_error(error_code_to_string_windows(error));
     }
 
     DWORD creationFlags =
@@ -440,7 +454,7 @@ void MSWindowsWatchdog::output_loop()
 void
 MSWindowsWatchdog::shutdownProcess(HANDLE handle, DWORD pid, int timeout)
 {
-    DWORD exitCode;
+    DWORD exitCode = 0;   // stays 0 (not active) if the call fails
     GetExitCodeProcess(handle, &exitCode);
     if (exitCode != STILL_ACTIVE) {
         return;
@@ -449,32 +463,32 @@ MSWindowsWatchdog::shutdownProcess(HANDLE handle, DWORD pid, int timeout)
     IpcShutdownMessage shutdown;
     m_ipcServer.send(shutdown, kIpcClientNode);
 
-    // wait for process to exit gracefully.
-    double start = inputleap::current_time_seconds();
-    while (true) {
-
-        GetExitCodeProcess(handle, &exitCode);
-        if (exitCode != STILL_ACTIVE) {
-            // yay, we got a graceful shutdown. there should be no hook in use errors!
-            LOG_INFO("process %d was shutdown gracefully", pid);
-            break;
-        }
-        else {
-
-            double elapsed = (inputleap::current_time_seconds() - start);
-            if (elapsed > timeout) {
-                // if timeout reached, kill forcefully.
-                // calling TerminateProcess on InputLeap is very bad!
-                // it causes the hook DLL to stay loaded in some apps,
-                // making it impossible to start InputLeap again.
-                LOG_WARN("shutdown timed out after %d secs, forcefully terminating", (int)elapsed);
-                TerminateProcess(handle, kExitSuccess);
-                break;
-            }
-
-            inputleap::this_thread_sleep(1);
-        }
+    // wait for process to exit gracefully.  waits on the process itself
+    // rather than checking once a second, which delayed every restart
+    // (e.g. on each desktop switch) by up to a second.
+    if (WaitForSingleObject(handle, static_cast<DWORD>(timeout) * 1000) != WAIT_TIMEOUT) {
+        // yay, we got a graceful shutdown. there should be no hook in use errors!
+        LOG_INFO("process %d was shutdown gracefully", pid);
     }
+    else {
+        // if timeout reached, kill forcefully.
+        // calling TerminateProcess on InputLeap is very bad!
+        // it causes the hook DLL to stay loaded in some apps,
+        // making it impossible to start InputLeap again.
+        LOG_WARN("shutdown timed out after %d secs, forcefully terminating", timeout);
+        TerminateProcess(handle, kExitSuccess);
+    }
+}
+
+void MSWindowsWatchdog::closeProcessHandles()
+{
+    if (m_processInfo.hProcess != nullptr) {
+        CloseHandle(m_processInfo.hProcess);
+    }
+    if (m_processInfo.hThread != nullptr) {
+        CloseHandle(m_processInfo.hThread);
+    }
+    ZeroMemory(&m_processInfo, sizeof(PROCESS_INFORMATION));
 }
 
 void

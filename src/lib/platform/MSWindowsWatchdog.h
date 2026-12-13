@@ -53,6 +53,7 @@ private:
     void main_loop();
     void output_loop();
     void shutdownProcess(HANDLE handle, DWORD pid, int timeout);
+    void closeProcessHandles();
     void shutdownExistingProcesses();
     HANDLE duplicateProcessToken(HANDLE process, LPSECURITY_ATTRIBUTES security);
     HANDLE getUserToken(LPSECURITY_ATTRIBUTES security);
