@@ -1241,30 +1241,28 @@ bool MainWindow::isServiceRunning(QString name)
     hSCManager = OpenSCManager(nullptr, nullptr, SC_MANAGER_CONNECT);
     if (hSCManager == nullptr) {
         appendLogError("failed to open a service controller manager, error: " +
-            GetLastError());
+            QString::number(GetLastError()));
         return false;
     }
 
-    auto array = name.toLocal8Bit();
-
-#if QT_VERSION_MAJOR < 6
-    SC_HANDLE hService = OpenService(hSCManager, array.data(), SERVICE_QUERY_STATUS);
-#else
-    SC_HANDLE hService = OpenService(hSCManager, reinterpret_cast<LPCWSTR>(array.data()), SERVICE_QUERY_STATUS);
-#endif
+    // QString stores UTF-16, which is what the wide Win32 API expects
+    SC_HANDLE hService = OpenServiceW(hSCManager, reinterpret_cast<LPCWSTR>(name.utf16()),
+                                      SERVICE_QUERY_STATUS);
     if (hService == nullptr) {
         appendLogDebug("failed to open service: " + name);
+        CloseServiceHandle(hSCManager);
         return false;
     }
 
+    bool running = false;
     SERVICE_STATUS status;
     if (QueryServiceStatus(hService, &status)) {
-        if (status.dwCurrentState == SERVICE_RUNNING) {
-            return true;
-        }
+        running = status.dwCurrentState == SERVICE_RUNNING;
     }
 
-    return false;
+    CloseServiceHandle(hService);
+    CloseServiceHandle(hSCManager);
+    return running;
 }
 #else
 bool MainWindow::isServiceRunning()
