@@ -165,36 +165,25 @@ vformat(const char* fmt, va_list args)
 std::string
 sprintf(const char* fmt, ...)
 {
+    // vsnprintf() says how long the result is: print into the stack buffer
+    // and, if it didn't fit, once more into a string of the right size.
+    // a result of exactly the buffer size used to lose its last character.
     char tmp[1024];
-    char* buffer = tmp;
-    int len = static_cast<int>(sizeof(tmp) / sizeof(tmp[0]));
-    std::string result;
-    while (buffer != nullptr) {
-        // try printing into the buffer
-        va_list args;
-        va_start(args, fmt);
-        int n = std::vsnprintf(buffer, len, fmt, args);
-        va_end(args);
-
-        // if the buffer wasn't big enough then make it bigger and try again
-        if (n < 0 || n > len) {
-            if (buffer != tmp) {
-                delete[] buffer;
-            }
-            len   *= 2;
-            buffer = new char[len];
-        }
-
-        // if it was big enough then save the string and don't try again
-        else {
-            result = buffer;
-            if (buffer != tmp) {
-                delete[] buffer;
-            }
-            buffer = nullptr;
-        }
+    va_list args;
+    va_start(args, fmt);
+    int n = std::vsnprintf(tmp, sizeof(tmp), fmt, args);
+    va_end(args);
+    if (n < 0) {
+        return {};
+    }
+    if (static_cast<std::size_t>(n) < sizeof(tmp)) {
+        return std::string(tmp, static_cast<std::size_t>(n));
     }
 
+    std::string result(static_cast<std::size_t>(n), '\0');
+    va_start(args, fmt);
+    std::vsnprintf(&result[0], result.size() + 1, fmt, args);
+    va_end(args);
     return result;
 }
 
@@ -264,7 +253,10 @@ std::vector<std::uint8_t> from_hex(const std::string& data)
 void
 uppercase(std::string& subject)
 {
-    std::transform(subject.begin(), subject.end(), subject.begin(), ::toupper);
+    // the <cctype> functions take unsigned char values: a byte of a UTF-8
+    // character is negative as a char, which they are undefined for
+    std::transform(subject.begin(), subject.end(), subject.begin(),
+                   [](char c) { return static_cast<char>(::toupper(static_cast<unsigned char>(c))); });
 }
 
 void
@@ -285,8 +277,10 @@ size_t
 stringToSizeType(std::string string)
 {
     std::istringstream iss(string);
-    size_t value;
-    iss >> value;
+    size_t value = 0;
+    if (!(iss >> value)) {
+        return 0;
+    }
     return value;
 }
 
@@ -319,15 +313,13 @@ splitString(std::string string, const char c)
 bool CaselessCmp::cmpEqual(const std::string::value_type& a,
                            const std::string::value_type& b)
 {
-    // should use std::tolower but not in all versions of libstdc++ have it
-    return tolower(a) == tolower(b);
+    return tolower(static_cast<unsigned char>(a)) == tolower(static_cast<unsigned char>(b));
 }
 
 bool CaselessCmp::cmpLess(const std::string::value_type& a,
                           const std::string::value_type& b)
 {
-    // should use std::tolower but not in all versions of libstdc++ have it
-    return tolower(a) < tolower(b);
+    return tolower(static_cast<unsigned char>(a)) < tolower(static_cast<unsigned char>(b));
 }
 
 bool
