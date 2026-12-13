@@ -130,6 +130,8 @@ public slots:
         void quit_app();
         void logOutput();
         void logError();
+        void appendProcessOutput(QByteArray& partial_line, const QByteArray& data);
+        void flushProcessOutput();
         void bonjourInstallFinished();
         void showLogWindow();
 
@@ -177,6 +179,9 @@ public slots:
         QSettings& m_Settings;
         AppConfig* m_AppConfig;
         QProcess* cmd_app_process_;
+        // output of cmd_app_process_ after its last line end
+        QByteArray stdout_partial_line_;
+        QByteArray stderr_partial_line_;
         AppConnectionState connection_state_ = AppConnectionState::DISCONNECTED;
         ServerConfig m_ServerConfig;
         QTemporaryFile* m_pTempConfigFile;

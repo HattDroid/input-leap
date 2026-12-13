@@ -394,18 +394,7 @@ void MainWindow::logOutput()
 {
     if (cmd_app_process_)
     {
-        QString text(cmd_app_process_->readAllStandardOutput());
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        const auto results = text.split(QRegularExpression("\r|\n|\r\n"));
-#else
-        const auto results = text.split(QRegExp("\r|\n|\r\n"));
-#endif
-        for (const auto& line : results) {
-            if (!line.isEmpty())
-            {
-                appendLogRaw(line);
-            }
-        }
+        appendProcessOutput(stdout_partial_line_, cmd_app_process_->readAllStandardOutput());
     }
 }
 
@@ -413,7 +402,34 @@ void MainWindow::logError()
 {
     if (cmd_app_process_)
     {
-        appendLogRaw(cmd_app_process_->readAllStandardError());
+        appendProcessOutput(stderr_partial_line_, cmd_app_process_->readAllStandardError());
+    }
+}
+
+void MainWindow::appendProcessOutput(QByteArray& partial_line, const QByteArray& data)
+{
+    // the output arrives in pieces that need not end at a line end: a line
+    // cut in two was shown as two lines, and the connection state and
+    // fingerprint checks, which look at whole lines, could miss it.  keep
+    // the unfinished line until the rest arrives.
+    partial_line.append(data);
+    const int end = partial_line.lastIndexOf('\n');
+    if (end < 0) {
+        return;
+    }
+    appendLogRaw(QString::fromUtf8(partial_line.constData(), end));
+    partial_line.remove(0, end + 1);
+}
+
+void MainWindow::flushProcessOutput()
+{
+    if (!stdout_partial_line_.isEmpty()) {
+        appendLogRaw(QString::fromUtf8(stdout_partial_line_));
+        stdout_partial_line_.clear();
+    }
+    if (!stderr_partial_line_.isEmpty()) {
+        appendLogRaw(QString::fromUtf8(stderr_partial_line_));
+        stderr_partial_line_.clear();
     }
 }
 
@@ -437,11 +453,10 @@ void MainWindow::appendLogError(const QString& text)
 
 void MainWindow::appendLogRaw(const QString& text)
 {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    const auto lines = text.split(QRegularExpression("\r|\n|\r\n"));
-#else
-    const auto lines = text.split(QRegExp("\r|\n|\r\n"));
-#endif
+    // compiled once instead of for every piece of output.  splits the same
+    // way: empty lines are skipped anyway.
+    static const QRegularExpression line_ends(QStringLiteral("[\r\n]+"));
+    const auto lines = text.split(line_ends);
     for (const auto& line : lines) {
         if (!line.isEmpty()) {
             m_pLogWindow->appendRaw(line);
@@ -481,8 +496,13 @@ void MainWindow::checkConnected(const QString& line)
 
 void MainWindow::checkFingerprint(const QString& line)
 {
+    // runs for every log line: skip the regular expression, which was
+    // compiled each time, for the lines that can't match
+    if (!line.contains(QLatin1String("peer fingerprint"))) {
+        return;
+    }
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    QRegularExpression fingerprintRegex("peer fingerprint \\(SHA1\\): ([A-F0-9:]+) \\(SHA256\\): ([A-F0-9:]+)$");
+    static const QRegularExpression fingerprintRegex("peer fingerprint \\(SHA1\\): ([A-F0-9:]+) \\(SHA256\\): ([A-F0-9:]+)$");
     QRegularExpressionMatch match = fingerprintRegex.match(line);
     if (!match.hasMatch()) {
         return;
@@ -909,12 +929,16 @@ void MainWindow::stopDesktop()
         cmd_app_process_->close();
     }
 
+    flushProcessOutput();
     delete cmd_app_process_;
     cmd_app_process_ = nullptr;
 }
 
 void MainWindow::cmd_app_finished(int exitCode, QProcess::ExitStatus)
 {
+    // the last line may have had no line end
+    flushProcessOutput();
+
     if (exitCode == 0) {
         appendLogInfo(QString("process exited normally"));
     }
