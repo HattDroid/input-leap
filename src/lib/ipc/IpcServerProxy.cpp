@@ -58,8 +58,11 @@ void IpcServerProxy::handle_data()
             event_data = create_event_data<IpcShutdownMessage>(IpcShutdownMessage{});
         }
         else {
+            // stop here: this went on to post an empty message and read
+            // from the closed stream, as IpcClientProxy did
             LOG_ERR("invalid ipc message");
             disconnect();
+            return;
         }
 
         m_events->add_event(EventType::IPC_SERVER_PROXY_MESSAGE_RECEIVED, this, event_data);
