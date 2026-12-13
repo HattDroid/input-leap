@@ -125,6 +125,15 @@ void ClientListener::handle_client_connecting()
         handle_client_accepted(socket_ptr);
     });
 
+    // a failed secure accept, e.g. a client that doesn't trust us yet and
+    // retries, disconnects instead: the socket used to be kept until the
+    // server stopped, one more open socket per attempt
+    m_events->add_handler(EventType::SOCKET_DISCONNECTED, socket_ptr->get_event_target(),
+                          [this, socket_ptr](const auto& e)
+    {
+        handle_client_accept_failed(socket_ptr);
+    });
+
     // When using non SSL, server accepts clients immediately, while SSL
     // has to call secure accept which may require retry
     if (security_level_ == ConnectionSecurityLevel::PLAINTEXT) {
@@ -139,6 +148,9 @@ void ClientListener::handle_client_accepted(IDataSocket* socket_ptr)
     if (!socket) {
         throw std::runtime_error("Got more than one CLIENT_LISTENER_ACCEPTED event");
     }
+
+    // the stream and the client proxy handle disconnection from now on
+    m_events->remove_handler(EventType::SOCKET_DISCONNECTED, socket_ptr->get_event_target());
 
     // filter socket messages, including a packetizing filter
     auto stream = std::make_unique<PacketStreamFilter>(m_events, std::move(socket));
@@ -155,6 +167,17 @@ void ClientListener::handle_client_accepted(IDataSocket* socket_ptr)
                           [this, client](const auto& e){ handle_unknown_client(client); });
     m_events->add_handler(EventType::CLIENT_PROXY_UNKNOWN_FAILURE, client,
                           [this, client](const auto& e){ handle_unknown_client(client); });
+}
+
+void ClientListener::handle_client_accept_failed(IDataSocket* socket_ptr)
+{
+    // still ours: it never got to the accepted state
+    auto socket = client_sockets_.erase(socket_ptr);
+    if (socket) {
+        LOG_DEBUG("dropping client connection that failed before being accepted");
+        // destroying the socket removes its handlers, this one included
+        socket.reset();
+    }
 }
 
 void ClientListener::handle_unknown_client(ClientProxyUnknown* unknownClient)
