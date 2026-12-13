@@ -629,8 +629,15 @@ void ServerApp::handle_suspend()
 {
     if (!m_suspended) {
         LOG_INFO("suspend");
-        stopServer();
         m_suspended = true;
+        // stopping waits for the clients to disconnect, and the system may
+        // sleep and wake up meanwhile; the resume is then handled in that
+        // wait, while the server still counts as started
+        stopServer();
+        if (!m_suspended) {
+            LOG_INFO("resumed while stopping, restarting the server");
+            startServer();
+        }
     }
 }
 
@@ -638,8 +645,10 @@ void ServerApp::handle_resume()
 {
     if (m_suspended) {
         LOG_INFO("resume");
-        startServer();
         m_suspended = false;
+        // does nothing while handle_suspend() is still stopping the server,
+        // which then restarts it itself
+        startServer();
     }
 }
 
