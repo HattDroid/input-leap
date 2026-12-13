@@ -46,21 +46,6 @@ enum {
 
 typedef VOID (WINAPI *SendSas)(BOOL asUser);
 
-std::string activeDesktopName()
-{
-    const std::size_t BufferLength = 1024;
-    std::string name;
-    HDESK desk = OpenInputDesktop(0, FALSE, GENERIC_READ);
-    if (desk != nullptr) {
-        TCHAR buffer[BufferLength];
-        if (GetUserObjectInformation(desk, UOI_NAME, buffer, BufferLength - 1, nullptr) == TRUE)
-            name = buffer;
-        CloseDesktop(desk);
-    }
-    LOG_DEBUG("found desktop name: %.64s", name.c_str());
-    return name;
-}
-
 MSWindowsWatchdog::MSWindowsWatchdog(
     bool daemonized,
     bool autoDetectCommand,
@@ -288,16 +273,17 @@ MSWindowsWatchdog::startProcess()
         createRet = doStartProcessAsSelf(m_command);
     } else {
         // only "elevate as needed" (which adds --stop-on-desk-switch) may
-        // elevate on its own; with "never" the process must always run as
-        // the user.  note that the service cannot open the user's input
-        // desktop, so activeDesktopName() returns "" here and this check
-        // elevates every launch in "as needed" mode.
+        // elevate on its own, at the login or lock screen; with "never" the
+        // process always runs as the user.  the service runs in session 0
+        // and cannot open the user's input desktop to check its name, but it
+        // can see that LogonUI.exe, which shows those screens, is running.
+        // the process is restarted when the desktop switches, so this is
+        // decided again after unlocking.
         m_autoElevated = m_command.find("--stop-on-desk-switch") != std::string::npos &&
-                         activeDesktopName() != "Default";
+                         m_session.isProcessInSession("LogonUI.exe", nullptr);
 
         SECURITY_ATTRIBUTES sa{ 0 };
         HANDLE userToken = getUserToken(&sa);
-        m_elevateProcess = m_autoElevated ? m_autoElevated : m_elevateProcess;
         m_autoElevated = false;
 
         // patch by Jack Zhou and Henry Tung
