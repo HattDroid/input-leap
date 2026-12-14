@@ -1171,7 +1171,9 @@ bool KeyMap::parseKey(const std::string& x, KeyID& key)
         }
         key = static_cast<KeyID>(x[0]);
     }
-    else if (x.size() == 6 && x[0] == '\\' && x[1] == 'u') {
+    else if (x.size() >= 6 && x.size() <= 8 && x[0] == '\\' && x[1] == 'u') {
+        // (4 to 6 digits: formatKey() writes keys past 0xffff with more
+        // than 4, which couldn't be read back)
         // escaped unicode (\uXXXX where XXXX is a hex number)
         char* end;
         key = static_cast<KeyID>(strtol(x.c_str() + 2, &end, 16));
