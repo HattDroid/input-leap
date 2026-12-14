@@ -142,7 +142,6 @@ ArchDaemonWindows::installDaemon(const char* name,
     if (key == nullptr) {
         // can't open key
         DWORD err = GetLastError();
-        ArchMiscWindows::closeKey(key);
         try {
             uninstallDaemon(name);
         }
@@ -265,9 +264,12 @@ ArchDaemonWindows::canInstallDaemon(const char* /*name*/)
 
     // check if we can open the registry key
     HKEY key = openNTServicesKey();
+    if (key == nullptr) {
+        return false;
+    }
     ArchMiscWindows::closeKey(key);
 
-    return (key != nullptr);
+    return true;
 }
 
 bool
@@ -463,6 +465,7 @@ ArchDaemonWindows::serviceMain(DWORD argc, LPTSTR* argvIn)
         if (key != nullptr) {
             commandLine = ArchMiscWindows::readValueString(key,
                                                 _T("CommandLine"));
+            ArchMiscWindows::closeKey(key);
         }
 
         // if the command line isn't empty then parse and use it
