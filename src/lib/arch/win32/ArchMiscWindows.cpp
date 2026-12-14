@@ -391,9 +391,10 @@ ArchMiscWindows::setThreadExecutionState(DWORD busyModes)
     if ((busyModes & kDISPLAY) != 0) {
         state |= ES_DISPLAY_REQUIRED;
     }
-    if (state != 0) {
-        state |= ES_CONTINUOUS;
-    }
+    // always continuous: a call without it is a one-off reset and leaves
+    // the previous continuous state in place, so removing the last busy
+    // state (e.g. a client being disabled) never let the system sleep again
+    state |= ES_CONTINUOUS;
 
     // do it
     s_stes(state);
@@ -483,6 +484,12 @@ ArchMiscWindows::getProcessEntry(PROCESSENTRY32& entry, DWORD processID)
             GetLastError());
         return FALSE;
     }
+
+    // (the snapshot was never closed)
+    struct SnapshotCloser {
+        HANDLE handle;
+        ~SnapshotCloser() { CloseHandle(handle); }
+    } closer{snapshot};
 
     entry.dwSize = sizeof(PROCESSENTRY32);
 
