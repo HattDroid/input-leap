@@ -479,8 +479,16 @@ SecureSocket::secureAccept(int socket)
 int
 SecureSocket::secureConnect(int socket)
 {
+    // once, before the handshake starts: this runs again on every step of
+    // it, re-reading the certificate file each time
+    bool started = false;
+    {
+        std::lock_guard<std::mutex> ssl_lock{ssl_mutex_};
+        started = (m_ssl->m_ssl != nullptr);
+    }
+
     // note that load_certificates acquires ssl_mutex_
-    if (!load_certificates(inputleap::DataDirectories::ssl_certificate_path())) {
+    if (!started && !load_certificates(inputleap::DataDirectories::ssl_certificate_path())) {
         LOG_ERR("could not load client certificates");
         // FIXME: this is fatal error, but we current don't disconnect because whole logic in this
         // function needs to be cleaned up
