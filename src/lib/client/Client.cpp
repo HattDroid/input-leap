@@ -332,6 +332,11 @@ Client::screensaver(bool activate)
 void
 Client::resetOptions()
 {
+    // back to the defaults: the server resets before sending its options,
+    // and an option it no longer sends (clipboard sharing turned back on
+    // in a reloaded configuration) otherwise stayed in effect
+    m_enableClipboard = true;
+    m_maximumClipboardSize = INT_MAX;
     m_screen->resetOptions();
 }
 
@@ -505,6 +510,10 @@ Client::cleanupConnecting()
 {
     if (m_stream != nullptr) {
         m_events->remove_handler(EventType::DATA_SOCKET_CONNECTED, m_stream->get_event_target());
+        // the one setupConnecting() adds with encryption on: it was left
+        // behind, on a target that is deleted with the stream
+        m_events->remove_handler(EventType::DATA_SOCKET_SECURE_CONNECTED,
+                                m_stream->get_event_target());
         m_events->remove_handler(EventType::DATA_SOCKET_CONNECTION_FAILED,
                                 m_stream->get_event_target());
     }
