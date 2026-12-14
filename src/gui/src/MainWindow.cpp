@@ -590,6 +590,14 @@ void MainWindow::start_cmd_app()
     bool desktopMode = appConfig().processMode() == Desktop;
     bool serviceMode = appConfig().processMode() == Service;
 
+    if (desktopMode) {
+        // one process at a time: the tray's Start stays enabled while
+        // starting, and an automatic restart left the finished one behind.
+        // (stopped as not expected to run, or its end would restart it)
+        m_ExpectedRunningState = kStopped;
+        stopDesktop();
+    }
+
     appendLogDebug("starting process");
     m_ExpectedRunningState = kStarted;
     set_connection_state(AppConnectionState::CONNECTING);
@@ -685,6 +693,8 @@ void MainWindow::start_cmd_app()
         cmd_app_process_->start(app, args);
         if (!cmd_app_process_->waitForStarted())
         {
+            // it stayed "starting" with the process object kept
+            stop_cmd_app();
             show();
             QMessageBox::warning(this, tr("Program can not be started"), QString(tr("The executable<br><br>%1<br><br>could not be successfully started, although it does exist. Please check if you have sufficient permissions to run this program.").arg(app)));
             return;
@@ -832,6 +842,7 @@ bool MainWindow::serverArgs(QStringList& args, QString& app)
 
     if (!QFile::exists(app))
     {
+        show();
         QMessageBox::warning(this, tr("InputLeap server not found"),
                              tr("The executable for the InputLeap server does not exist."));
         return false;
@@ -858,6 +869,11 @@ bool MainWindow::serverArgs(QStringList& args, QString& app)
     }
 
     QString configFilename = this->configFilename();
+    if (configFilename.isEmpty()) {
+        // no configuration (couldn't be written, or none chosen): the
+        // server was started without one anyway
+        return false;
+    }
     m_ServerConfigFilename = configFilename;
 #if defined(Q_OS_WIN)
     // wrap in quotes in case username contains spaces.
@@ -959,7 +975,12 @@ void MainWindow::cmd_app_finished(int exitCode, QProcess::ExitStatus)
     }
 
     if (m_ExpectedRunningState == kStarted) {
-        QTimer::singleShot(1000, this, &MainWindow::start_cmd_app);
+        // unless stopped in the meantime: it restarted anyway
+        QTimer::singleShot(1000, this, [this]() {
+            if (m_ExpectedRunningState == kStarted) {
+                start_cmd_app();
+            }
+        });
         appendLogInfo(QString("detected process not running, auto restarting"));
     }
     else {
