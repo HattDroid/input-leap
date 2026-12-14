@@ -203,7 +203,8 @@ ArgParser::parseClientArgs(ClientArgs& args, int argc, const char* const* argv)
             }
         }
 
-        if (args.network_address.empty())
+        // --help or --version alone: they are done, not missing an address
+        if (args.network_address.empty() && !args.m_shouldExit)
             throw XArgvParserError("a server address or name is required");
 
     } catch (XArgvParserError e) {
@@ -437,8 +438,9 @@ ArgParser::parseGenericArgs(Argv& argv)
             argsBase().m_enableDragDrop = true;
         }
     }
-    else if (argv.shift("--drop-dir")) {
-        argsBase().m_dropTarget = argv.shift();
+    else if (argv.shift("--drop-dir", nullptr, &optarg)) {
+        // (as the last argument, its missing value was a null string)
+        argsBase().m_dropTarget = optarg;
     }
     else if (argv.shift("--enable-crypto")) {
         LOG_INFO("--enable-crypto is used by default. The option is deprecated.");
@@ -531,7 +533,8 @@ bool ArgParser::searchDoubleQuotes(std::string& command, size_t& left, size_t& r
 void ArgParser::removeDoubleQuotes(std::string& arg)
 {
     // if string is surrounded by double quotes, remove them
-    if (arg[0] == '\"' &&
+    // (an empty one, from two spaces in a row, was read before its start)
+    if (arg.size() >= 2 && arg[0] == '\"' &&
         arg[arg.size() - 1] == '\"') {
         arg = arg.substr(1, arg.size() - 2);
     }
