@@ -147,7 +147,9 @@ bool IpcLogOutputter::isBufferEmpty()
 
 void IpcLogOutputter::buffer_thread()
 {
-    m_bufferThreadId = m_bufferThread->getID();
+    // (not m_bufferThread->getID(): this can run before the constructor has
+    // stored m_bufferThread)
+    m_bufferThreadId = Thread::getCurrentThread().getID();
 
     try {
         while (isRunning()) {

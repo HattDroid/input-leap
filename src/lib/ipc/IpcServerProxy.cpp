@@ -88,7 +88,8 @@ IpcServerProxy::send(const IpcMessage& message)
     case kIpcCommand: {
         const IpcCommandMessage& cm = static_cast<const IpcCommandMessage&>(message);
         std::string command = cm.command();
-        ProtocolUtil::writef(&m_stream, kIpcMsgCommand, &command);
+        ProtocolUtil::writef(&m_stream, kIpcMsgCommand, &command,
+                             static_cast<std::uint32_t>(cm.elevate() ? 1 : 0));
         break;
     }
 
