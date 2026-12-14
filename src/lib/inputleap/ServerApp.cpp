@@ -188,9 +188,25 @@ ServerApp::reloadSignalHandler(Arch::ESignal, void*)
 void ServerApp::reload_config()
 {
     LOG_DEBUG("reload configuration");
+    // the configuration is replaced in place: keep it to go back to
+    Config previous = *args().m_config;
     if (loadConfig(args().m_configFile)) {
-        if (server_) {
-            server_->setConfig(*args().m_config);
+        // the listen address set up in mainLoop() was replaced by the
+        // file's, possibly none, and the server is started with it again
+        // after a suspend: an unresolved address was dereferenced then
+        if (listen_address_->isValid()) {
+            args().m_config->set_listen_address(*listen_address_);
+        }
+        else if (!args().m_config->get_listen_address().isValid()) {
+            args().m_config->set_listen_address(NetworkAddress(kDefaultPort));
+        }
+        if (server_ && !server_->setConfig(*args().m_config)) {
+            // the server keeps running with this configuration: one
+            // without this screen is refused, but it was kept anyway
+            LOG_ERR("not reloading configuration: it has no screen \"%s\"",
+                    args().m_name.c_str());
+            *args().m_config = previous;
+            return;
         }
         LOG_NOTE("reloaded configuration");
     }
@@ -715,10 +731,12 @@ void ServerApp::handle_screen_switched(const Event& e)
                 if (pid == 0) {
                     execl(args().m_screenChangeScript.c_str(),args().m_screenChangeScript.c_str(),
                           info.m_screen.c_str(),nullptr);
-                    exit(0);
+                    // the exec failed: leave without running the server's
+                    // exit handlers and destructors in this copy of it
+                    _exit(127);
                 } else if (pid < 0) {
+                    // not a reason to stop the server: it exited here
                     LOG_ERR("Script forking error");
-                    exit(1);
                 }
             } else {
                 LOG_ERR("Script not accessible \"%s\"", args().m_screenChangeScript.c_str());
