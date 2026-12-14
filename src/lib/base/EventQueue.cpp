@@ -458,7 +458,7 @@ EventQueue::waitForReady() const
     std::unique_lock<std::mutex> lock(ready_mutex_);
 
     if (!ready_cv_.wait_for(lock, std::chrono::seconds{10}, [this](){ return is_ready_.load(); })) {
-        throw std::runtime_error("event queue is not ready within 5 sec");
+        throw std::runtime_error("event queue is not ready within 10 sec");
     }
 }
 

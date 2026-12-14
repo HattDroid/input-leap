@@ -444,11 +444,8 @@ SecureSocket::secureAccept(int socket)
     // If not fatal and no retry, state is good
     if (secure_accept_retry_ == 0) {
         if (security_level_ == ConnectionSecurityLevel::ENCRYPTED_AUTHENTICATED) {
-            if (verify_peer_certificate(
+            if (!verify_peer_certificate(
                         inputleap::DataDirectories::trusted_clients_ssl_fingerprints_path())) {
-                LOG_INFO("accepted secure socket");
-            }
-            else {
                 LOG_ERR("failed to verify client certificate fingerprint");
                 secure_accept_retry_ = 0;
                 disconnect();
