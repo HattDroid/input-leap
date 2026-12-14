@@ -23,6 +23,9 @@
 
 #include <sys/un.h> // for EIS fd hack, remove
 #include <sys/socket.h> // for EIS fd hack, remove
+#include <unistd.h>
+#include <cerrno>
+#include <cstring>
 
 namespace inputleap {
 
@@ -98,6 +101,10 @@ int PortalInputCapture::fake_eis_fd()
     }
 
     auto sock = socket(AF_UNIX, SOCK_STREAM|SOCK_NONBLOCK, 0);
+    if (sock < 0) {
+        LOG_DEBUG("Cannot fake EIS socket: %s", strerror(errno));
+        return -1;
+    }
 
     // Dealing with the socket directly because nothing in lib/... supports
     // AF_UNIX and I'm too lazy to fix all this for a temporary hack
@@ -109,8 +116,12 @@ int PortalInputCapture::fake_eis_fd()
     std::snprintf(addr.sun_path, sizeof(addr.sun_path), "%s", path);
 
     auto result = connect(fd, (struct sockaddr*)&addr, sizeof(addr));
-    if (result != 0) {
+    // (non-blocking: still connecting is fine.)  a socket that didn't
+    // connect was handed on anyway, and leaked if there was none
+    if (result != 0 && errno != EINPROGRESS) {
         LOG_DEBUG("Faked EIS fd failed: %s", strerror(errno));
+        close(fd);
+        return -1;
     }
 
     return sock;

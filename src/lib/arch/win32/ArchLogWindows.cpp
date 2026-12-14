@@ -63,6 +63,7 @@ ArchLogWindows::writeLog(ELevel level, const char* msg)
         // convert priority
         WORD type;
         switch (level) {
+        case kFATAL:    // (was logged as information)
         case kERROR:
             type = EVENTLOG_ERROR_TYPE;
             break;
