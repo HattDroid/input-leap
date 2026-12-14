@@ -21,8 +21,11 @@
 #include "ipc/IpcMessage.h"
 #include "ipc/Ipc.h"
 #include "inputleap/ProtocolUtil.h"
+#include "inputleap/protocol_types.h"
 #include "io/IStream.h"
 #include "base/Log.h"
+
+#include <cstring>
 
 namespace inputleap {
 
@@ -43,31 +46,52 @@ void IpcServerProxy::handle_data()
 {
     LOG_DEBUG("start ipc handle data");
 
-    std::uint8_t code[4];
-    std::uint32_t n = m_stream.read(code, 4);
-    while (n != 0) {
+    // take all that has arrived: a message may come in several pieces, and
+    // the stream says input is ready again only once it has been emptied
+    std::uint8_t chunk[4096];
+    std::uint32_t n;
+    while ((n = m_stream.read(chunk, sizeof(chunk))) != 0) {
+        read_buffer_.append(reinterpret_cast<const char*>(chunk), n);
+    }
 
-        LOG_DEBUG("ipc read: %c%c%c%c",
-            code[0], code[1], code[2], code[3]);
+    while (read_buffer_.size() >= 4) {
+        const char* data = read_buffer_.data();
+        LOG_DEBUG("ipc read: %c%c%c%c", data[0], data[1], data[2], data[3]);
 
+        std::size_t size = 0;
         EventDataBase* event_data = nullptr;
-        if (memcmp(code, kIpcMsgLogLine, 4) == 0) {
-            event_data = create_event_data<IpcLogLineMessage>(parseLogLine());
+        if (memcmp(data, kIpcMsgLogLine, 4) == 0) {
+            // code, 4 byte length, text
+            if (read_buffer_.size() < 8) {
+                break;
+            }
+            std::uint32_t len = ipc_read_uint32(data + 4);
+            if (len > PROTOCOL_MAX_STRING_LENGTH) {
+                LOG_ERR("ipc message too long");
+                read_buffer_.clear();
+                disconnect();
+                return;
+            }
+            if (read_buffer_.size() < 8 + static_cast<std::size_t>(len)) {
+                break;
+            }
+            event_data = create_event_data<IpcLogLineMessage>(
+                        IpcLogLineMessage(read_buffer_.substr(8, len)));
+            size = 8 + static_cast<std::size_t>(len);
         }
-        else if (memcmp(code, kIpcMsgShutdown, 4) == 0) {
+        else if (memcmp(data, kIpcMsgShutdown, 4) == 0) {
             event_data = create_event_data<IpcShutdownMessage>(IpcShutdownMessage{});
+            size = 4;
         }
         else {
-            // stop here: this went on to post an empty message and read
-            // from the closed stream, as IpcClientProxy did
             LOG_ERR("invalid ipc message");
+            read_buffer_.clear();
             disconnect();
             return;
         }
 
+        read_buffer_.erase(0, size);
         m_events->add_event(EventType::IPC_SERVER_PROXY_MESSAGE_RECEIVED, this, event_data);
-
-        n = m_stream.read(code, 4);
     }
 
     LOG_DEBUG("finished ipc handle data");
@@ -97,15 +121,6 @@ IpcServerProxy::send(const IpcMessage& message)
         LOG_ERR("ipc message not supported: %d", message.type());
         break;
     }
-}
-
-IpcLogLineMessage IpcServerProxy::parseLogLine()
-{
-    std::string logLine;
-    ProtocolUtil::readf(&m_stream, kIpcMsgLogLine + 4, &logLine);
-
-    // must be deleted by event handler.
-    return IpcLogLineMessage(logLine);
 }
 
 void
