@@ -414,12 +414,23 @@ ArchMultithreadWindows::setSignalHandler(
 void
 ArchMultithreadWindows::raiseSignal(ESignal signal)
 {
-    std::lock_guard<std::mutex> lock(thread_mutex_);
-    if (m_signalFunc[signal] != nullptr) {
-        m_signalFunc[signal](signal, m_signalUserData[signal]);
+    bool unblock = false;
+    bool cancel = false;
+    {
+        std::lock_guard<std::mutex> lock(thread_mutex_);
+        if (m_signalFunc[signal] != nullptr) {
+            m_signalFunc[signal](signal, m_signalUserData[signal]);
+            unblock = true;
+        }
+        else if (signal == kINTERRUPT || signal == kTERMINATE) {
+            cancel = true;
+        }
+    }
+    // (outside the lock: unblockPollSocket() takes it too)
+    if (unblock) {
         ARCH->unblockPollSocket(m_mainThread);
     }
-    else if (signal == kINTERRUPT || signal == kTERMINATE) {
+    if (cancel) {
         ARCH->cancelThread(m_mainThread);
     }
 }
