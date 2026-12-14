@@ -239,7 +239,7 @@ MSWindowsClientTaskBarReceiver::copyLog() const
 }
 
 void
-MSWindowsClientTaskBarReceiver::onStatusChanged()
+MSWindowsClientTaskBarReceiver::onStatusChanged(Client*)
 {
     if (IsWindowVisible(m_window)) {
         showStatus();

@@ -41,7 +41,7 @@ protected:
     void copyLog() const;
 
     // ClientTaskBarReceiver overrides
-    virtual void onStatusChanged();
+    void onStatusChanged(Client* client) override;
 
 private:
     HICON loadIcon(UINT);
