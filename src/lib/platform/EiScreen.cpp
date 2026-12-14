@@ -748,6 +748,7 @@ void EiScreen::handle_system_event(const Event& sysevent)
     // EiEventQueueBuffer::addEvent
     ei_dispatch(ei_);
     struct ei_event * event;
+    bool reconnect = false;
 
     while ((event = ei_get_event(ei_)) != nullptr) {
         auto type = ei_event_get_type(event);
@@ -803,7 +804,9 @@ void EiScreen::handle_system_event(const Event& sysevent)
                         portal_input_capture_ = new PortalInputCapture(this, this->events_);
                     }
                 }
-                this->handle_portal_session_closed(sysevent);
+                // reconnected after the loop: that frees this ei context
+                // (through the old event buffer), whose event is still in use
+                reconnect = true;
                 break;
             case EI_EVENT_DEVICE_PAUSED:
                 LOG_DEBUG("device %s is paused", ei_device_get_name(device));
@@ -856,6 +859,14 @@ void EiScreen::handle_system_event(const Event& sysevent)
                 break;
         }
         ei_event_unref(event);
+        if (reconnect) {
+            break;
+        }
+    }
+
+    if (reconnect) {
+        cleanup_ei();
+        init_ei();
     }
 }
 
