@@ -167,6 +167,11 @@ NetworkAddress::resolve()
 bool
 NetworkAddress::operator==(const NetworkAddress& addr) const
 {
+    // an address not resolved (e.g. a Config without a listen address) is
+    // null: comparing one dereferenced it
+    if (m_address == nullptr || addr.m_address == nullptr) {
+        return m_address == addr.m_address;
+    }
     return ARCH->isEqualAddr(m_address, addr.m_address);
 }
 
