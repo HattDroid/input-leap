@@ -1676,11 +1676,11 @@ XWindowsScreen::processClipboardRequest(Window requestor,
 void
 XWindowsScreen::destroyClipboardRequest(Window requestor)
 {
-	// check every clipboard until one returns success
+	// every clipboard: the window may have asked for both, and the replies
+	// left in the other one (possibly a whole image) were never freed
 	for (ClipboardID id = 0; id < kClipboardEnd; ++id) {
-        if (m_clipboard[id] != nullptr &&
-			m_clipboard[id]->destroyRequest(requestor)) {
-			break;
+        if (m_clipboard[id] != nullptr) {
+			m_clipboard[id]->destroyRequest(requestor);
 		}
 	}
 }
