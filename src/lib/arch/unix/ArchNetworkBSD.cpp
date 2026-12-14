@@ -841,19 +841,24 @@ ArchNetworkBSD::throwNameError(int err)
         "An unknown name server error occurred"
     };
 
+    // the error is from getaddrinfo(), an EAI_ code: the h_errno codes that
+    // were checked (HOST_NOT_FOUND etc.) never matched, so every failure to
+    // resolve a name was reported as an unknown name server error
     switch (err) {
-    case HOST_NOT_FOUND:
+    case EAI_NONAME:
         throw XArchNetworkNameUnknown(s_msg[0]);
-
-    case NO_DATA:
+#if defined(EAI_NODATA) && EAI_NODATA != EAI_NONAME
+    case EAI_NODATA:
         throw XArchNetworkNameNoAddress(s_msg[1]);
-
-    case NO_RECOVERY:
+#endif
+#if defined(EAI_ADDRFAMILY)
+    case EAI_ADDRFAMILY:
+        throw XArchNetworkNameNoAddress(s_msg[1]);
+#endif
+    case EAI_FAIL:
         throw XArchNetworkNameFailure(s_msg[2]);
-
-    case TRY_AGAIN:
+    case EAI_AGAIN:
         throw XArchNetworkNameUnavailable(s_msg[3]);
-
     default:
         throw XArchNetworkName(s_msg[4]);
     }
