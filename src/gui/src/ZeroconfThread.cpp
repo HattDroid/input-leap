@@ -19,7 +19,7 @@
 
 #include <QtNetwork>
 
-ZeroconfThread::ZeroconfThread(int socketDescriptor, QObject* parent) :
+ZeroconfThread::ZeroconfThread(qintptr socketDescriptor, QObject* parent) :
     QThread(parent),
     m_SocketDescriptor(socketDescriptor)
 {
