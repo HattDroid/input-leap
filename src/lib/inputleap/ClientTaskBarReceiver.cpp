@@ -41,6 +41,8 @@ void
 ClientTaskBarReceiver::updateStatus(Client* client, const std::string& errorMsg)
 {
     {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+
         // update our status
         m_errorMessage = errorMsg;
         if (client == nullptr) {
@@ -64,10 +66,11 @@ ClientTaskBarReceiver::updateStatus(Client* client, const std::string& errorMsg)
                 m_state = kNotConnected;
             }
         }
-
-        // let subclasses have a go
-        onStatusChanged(client);
     }
+
+    // let subclasses have a go (not under the lock: they may show a
+    // window, which could wait for the task bar thread)
+    onStatusChanged(client);
 
     // tell task bar
     ARCH->updateReceiver(this);
@@ -99,13 +102,13 @@ ClientTaskBarReceiver::onStatusChanged(Client*)
 void
 ClientTaskBarReceiver::lock() const
 {
-    // do nothing
+    mutex_.lock();
 }
 
 void
 ClientTaskBarReceiver::unlock() const
 {
-    // do nothing
+    mutex_.unlock();
 }
 
 std::string

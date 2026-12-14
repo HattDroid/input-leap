@@ -39,6 +39,8 @@ ServerTaskBarReceiver::~ServerTaskBarReceiver()
 void ServerTaskBarReceiver::updateStatus(Server* server, const std::string& errorMsg)
 {
     {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+
         // update our status
         m_errorMessage = errorMsg;
         if (server == nullptr) {
@@ -59,10 +61,11 @@ void ServerTaskBarReceiver::updateStatus(Server* server, const std::string& erro
                 m_state = kConnected;
             }
         }
-
-        // let subclasses have a go
-        onStatusChanged(server);
     }
+
+    // let subclasses have a go (not under the lock: they may show a
+    // window, which could wait for the task bar thread)
+    onStatusChanged(server);
 
     // tell task bar
     ARCH->updateReceiver(this);
@@ -100,13 +103,13 @@ ServerTaskBarReceiver::onStatusChanged(Server*)
 void
 ServerTaskBarReceiver::lock() const
 {
-    // do nothing
+    mutex_.lock();
 }
 
 void
 ServerTaskBarReceiver::unlock() const
 {
-    // do nothing
+    mutex_.unlock();
 }
 
 std::string

@@ -39,6 +39,8 @@ PortableTaskBarReceiver::~PortableTaskBarReceiver()
 void PortableTaskBarReceiver::updateStatus(INode* node, const std::string& errorMsg)
 {
     {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+
         // update our status
         m_errorMessage = errorMsg;
         if (node == nullptr) {
@@ -52,10 +54,11 @@ void PortableTaskBarReceiver::updateStatus(INode* node, const std::string& error
         else {
             m_state = kNotConnected;
         }
-
-        // let subclasses have a go
-        onStatusChanged(node);
     }
+
+    // let subclasses have a go (not under the lock: they may show a
+    // window, which could wait for the task bar thread)
+    onStatusChanged(node);
 
     // tell task bar
     ARCH->updateReceiver(this);
@@ -87,13 +90,13 @@ PortableTaskBarReceiver::onStatusChanged(INode*)
 void
 PortableTaskBarReceiver::lock() const
 {
-    // do nothing
+    mutex_.lock();
 }
 
 void
 PortableTaskBarReceiver::unlock() const
 {
-    // do nothing
+    mutex_.unlock();
 }
 
 std::string
