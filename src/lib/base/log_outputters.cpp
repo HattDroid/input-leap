@@ -192,16 +192,20 @@ BufferedLogOutputter::~BufferedLogOutputter()
     // do nothing
 }
 
-BufferedLogOutputter::const_iterator
-BufferedLogOutputter::begin() const
+std::string BufferedLogOutputter::getText() const
 {
-    return m_buffer.begin();
-}
-
-BufferedLogOutputter::const_iterator
-BufferedLogOutputter::end() const
-{
-    return m_buffer.end();
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::size_t size = 0;
+    for (const auto& line : m_buffer) {
+        size += line.size() + 1;
+    }
+    std::string text;
+    text.reserve(size);
+    for (const auto& line : m_buffer) {
+        text += line;
+        text += '\n';
+    }
+    return text;
 }
 
 void
@@ -214,6 +218,7 @@ void
 BufferedLogOutputter::close()
 {
     // remove all elements from the buffer
+    std::lock_guard<std::mutex> lock(mutex_);
     m_buffer.clear();
 }
 
@@ -226,6 +231,7 @@ BufferedLogOutputter::show(bool)
 bool
 BufferedLogOutputter::write(ELevel, const char* message)
 {
+    std::lock_guard<std::mutex> lock(mutex_);
     while (m_buffer.size() >= m_maxBufferSize) {
         m_buffer.pop_front();
     }

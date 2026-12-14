@@ -90,8 +90,9 @@ MSWindowsServerTaskBarReceiver::showStatus()
     // get the current status
     std::string status = getToolTip();
 
-    // get the connect clients, if any
-    const Clients& clients = getClients();
+    // get the connect clients, if any.  a copy: the list may change once
+    // unlocked
+    const Clients clients = getClients();
 
     // done getting status
     unlock();
@@ -252,11 +253,7 @@ MSWindowsServerTaskBarReceiver::copyLog() const
 {
     if (m_logBuffer != nullptr) {
         // collect log buffer
-        std::string data;
-        for (auto index = m_logBuffer->begin(); index != m_logBuffer->end(); ++index) {
-            data += *index;
-            data += "\n";
-        }
+        std::string data = m_logBuffer->getText();
 
         // copy log to clipboard
         if (!data.empty()) {

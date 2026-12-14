@@ -225,11 +225,7 @@ MSWindowsClientTaskBarReceiver::copyLog() const
 {
     if (m_logBuffer != nullptr) {
         // collect log buffer
-        std::string data;
-        for (auto index = m_logBuffer->begin(); index != m_logBuffer->end(); ++index) {
-            data += *index;
-            data += "\n";
-        }
+        std::string data = m_logBuffer->getText();
 
         // copy log to clipboard
         if (!data.empty()) {
