@@ -417,13 +417,21 @@ ArchMultithreadPosix::setSignalHandler(
 void
 ArchMultithreadPosix::raiseSignal(ESignal signal)
 {
-    std::lock_guard<std::mutex> lock(m_threadMutex);
-    if (m_signalFunc[signal] != nullptr) {
-        m_signalFunc[signal](signal, m_signalUserData[signal]);
-        pthread_kill(m_mainThread->m_thread, SIGWAKEUP);
+    bool cancel = false;
+    {
+        std::lock_guard<std::mutex> lock(m_threadMutex);
+        if (m_signalFunc[signal] != nullptr) {
+            m_signalFunc[signal](signal, m_signalUserData[signal]);
+            pthread_kill(m_mainThread->m_thread, SIGWAKEUP);
+        }
+        else if (signal == kINTERRUPT || signal == kTERMINATE) {
+            cancel = true;
+        }
     }
-    else if (signal == kINTERRUPT || signal == kTERMINATE) {
-        ARCH->cancelThread(m_mainThread);
+    // (outside the lock: cancelThread() takes it too, so this deadlocked the
+    // signal thread, e.g. on a second SIGTERM while shutting down)
+    if (cancel) {
+        cancelThread(m_mainThread);
     }
 }
 
