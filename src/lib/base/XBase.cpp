@@ -20,6 +20,7 @@
 #include "base/String.h"
 
 #include <cerrno>
+#include <cstring>
 #include <cstdarg>
 
 //

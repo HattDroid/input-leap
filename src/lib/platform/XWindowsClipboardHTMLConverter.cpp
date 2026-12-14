@@ -70,7 +70,6 @@ std::string XWindowsClipboardHTMLConverter::toIClipboard(const std::string& data
     } else {
         return Unicode::UTF16ToUTF8(data);
     }
-    return data;
 }
 
 } // namespace inputleap
