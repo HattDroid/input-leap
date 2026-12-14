@@ -59,6 +59,16 @@ static BYTE                g_keyState[256] = { 0 };
 static bool                g_fakeServerInput = false;
 static std::vector<DWORD> g_immuneKeys;
 static std::string g_immuneKeysPath;
+// the hook's debug messages (several per key) are only logged at DEBUG1:
+// don't fill the message queue with them otherwise.  set on install.
+static bool g_postDebug = false;
+
+static inline void postDebug(WPARAM wParam, LPARAM lParam)
+{
+    if (g_postDebug) {
+        PostThreadMessage(g_threadID, INPUTLEAP_MSG_DEBUG, wParam, lParam);
+    }
+}
 
 static std::vector<DWORD> immune_keys_list()
 {
@@ -164,8 +174,7 @@ keyboardHookHandler(WPARAM wParam, LPARAM lParam)
         ((lParam >> 16) & 0xffu) == INPUTLEAP_HOOK_FAKE_INPUT_SCANCODE) {
         // update flag
         g_fakeServerInput = ((lParam & 0x80000000u) == 0);
-        PostThreadMessage(g_threadID, INPUTLEAP_MSG_DEBUG,
-            0xff000000u | wParam, lParam);
+        postDebug(0xff000000u | wParam, lParam);
 
         // discard event
         return true;
@@ -174,8 +183,7 @@ keyboardHookHandler(WPARAM wParam, LPARAM lParam)
     // if we're expecting fake input then just pass the event through
     // and do not forward to the server
     if (g_fakeServerInput) {
-        PostThreadMessage(g_threadID, INPUTLEAP_MSG_DEBUG,
-            0xfe000000u | wParam, lParam);
+        postDebug(0xfe000000u | wParam, lParam);
         return false;
     }
 
@@ -186,14 +194,13 @@ keyboardHookHandler(WPARAM wParam, LPARAM lParam)
     }
 
     // tell server about event
-    PostThreadMessage(g_threadID, INPUTLEAP_MSG_DEBUG, wParam, lParam);
+    postDebug(wParam, lParam);
 
     // ignore dead key release
     if ((g_deadVirtKey == wParam || g_deadRelease == wParam) &&
         (lParam & 0x80000000u) != 0) {
         g_deadRelease = 0;
-        PostThreadMessage(g_threadID, INPUTLEAP_MSG_DEBUG,
-            wParam | 0x40000000, lParam);
+        postDebug(wParam | 0x40000000, lParam);
         return false;
     }
 
@@ -278,8 +285,7 @@ keyboardHookHandler(WPARAM wParam, LPARAM lParam)
     bool noAltGr = false;
     if (n == 0 && (control & 0x80) != 0 && (menu & 0x80) != 0) {
         noAltGr = true;
-        PostThreadMessage(g_threadID, INPUTLEAP_MSG_DEBUG,
-            wParam | 0x50000000, lParam);
+        postDebug(wParam | 0x50000000, lParam);
         if (g_deadVirtKey != 0) {
             if (ToUnicode((UINT)g_deadVirtKey, (g_deadLParam & 0x10ff0000u) >> 16,
                 g_deadKeyState, wc, 2, flags) == 2) {
@@ -301,8 +307,7 @@ keyboardHookHandler(WPARAM wParam, LPARAM lParam)
         n = ToUnicode((UINT)wParam, scanCode, keys2, wc, 2, flags);
     }
 
-    PostThreadMessage(g_threadID, INPUTLEAP_MSG_DEBUG,
-        (wc[0] & 0xffff) | ((wParam & 0xff) << 16) |
+    postDebug((wc[0] & 0xffff) | ((wParam & 0xff) << 16) |
         ((n & 0xf) << 24) | 0x60000000,
         lParam);
     WPARAM charAndVirtKey = 0;
@@ -374,8 +379,7 @@ keyboardHookHandler(WPARAM wParam, LPARAM lParam)
     // XXX -- with hot keys for actions we may only need to do this when
     // forwarding.
     if (charAndVirtKey != 0) {
-        PostThreadMessage(g_threadID, INPUTLEAP_MSG_DEBUG,
-            charAndVirtKey | 0x70000000, lParam);
+        postDebug(charAndVirtKey | 0x70000000, lParam);
         PostThreadMessage(g_threadID, INPUTLEAP_MSG_KEY, charAndVirtKey, lParam);
     }
 
@@ -571,6 +575,8 @@ MSWindowsHook::install()
 
     // reset fake input flag
     g_fakeServerInput = false;
+
+    g_postDebug = (CLOG->getFilter() >= kDEBUG1);
 
     // setup immune keys
     g_immuneKeysPath = (inputleap::DataDirectories::profile() / "ImmuneKeys.txt").u8string();
