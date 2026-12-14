@@ -948,7 +948,11 @@ void MainWindow::stopDesktop()
     }
 
     flushProcessOutput();
-    delete cmd_app_process_;
+    // not deleted right away: this can run from one of its own signals (a
+    // log line asking to trust a fingerprint stops the client), and the
+    // object is still used after the signal handlers return
+    cmd_app_process_->disconnect(this);
+    cmd_app_process_->deleteLater();
     cmd_app_process_ = nullptr;
 }
 
