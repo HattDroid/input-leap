@@ -384,12 +384,14 @@ SecureSocket::initContext(bool server)
     SSL_METHOD* m = const_cast<SSL_METHOD*>(method);
     m_ssl->m_context = SSL_CTX_new(m);
 
-    // drop SSLv3 support
-    SSL_CTX_set_options(m_ssl->m_context, SSL_OP_NO_SSLv3);
-
+    // (checked first: the options were set on a context that failed)
     if (m_ssl->m_context == nullptr) {
         showError("");
+        return;
     }
+
+    // drop SSLv3 support
+    SSL_CTX_set_options(m_ssl->m_context, SSL_OP_NO_SSLv3);
 
     if (security_level_ == ConnectionSecurityLevel::ENCRYPTED_AUTHENTICATED) {
         // We want to ask for peer certificate, but not verify it. If we don't ask for peer
@@ -513,8 +515,8 @@ SecureSocket::secureConnect(int socket)
     }
 
     secure_connect_retry_ = 0;
-    // No error, set ready, process and return ok
-    m_secureReady = true;
+    // ready only once the server is trusted: it was set before the check,
+    // and stayed set for a server that failed it
     if (verify_peer_certificate(inputleap::DataDirectories::trusted_servers_ssl_fingerprints_path())) {
         LOG_INFO("connected to secure socket");
     }
@@ -523,6 +525,7 @@ SecureSocket::secureConnect(int socket)
         disconnect();
         return -1; // Fingerprint failed, error
     }
+    m_secureReady = true;
     LOG_DEBUG2("connected secure socket");
     if (CLOG->getFilter() >= kDEBUG1) {
         showSecureCipherInfo();
@@ -784,7 +787,7 @@ MultiplexerJobStatus SecureSocket::serviceAccept(ISocketMultiplexerJob* job,
 
 void
 showCipherStackDesc(STACK_OF(SSL_CIPHER) * stack) {
-    char msg[kMsgSize];
+    char msg[kMsgSize] = {};
     int i = 0;
     for ( ; i < sk_SSL_CIPHER_num(stack) ; i++) {
         const SSL_CIPHER * cipher = sk_SSL_CIPHER_value(stack,i);
@@ -793,7 +796,7 @@ showCipherStackDesc(STACK_OF(SSL_CIPHER) * stack) {
 
         // Why does SSL put a newline in the description?
         int pos = static_cast<int>(strlen(msg)) - 1;
-        if (msg[pos] == '\n') {
+        if (pos >= 0 && msg[pos] == '\n') {
             msg[pos] = '\0';
         }
 
