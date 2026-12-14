@@ -717,7 +717,9 @@ ArchNetworkWinsock::nameToAddr(const std::string& name)
 {
     // allocate address
 
-    ArchNetAddressImpl* addr = new ArchNetAddressImpl;
+    // (allocated with alloc(), like every other address: closeAddr() frees
+    // it with free(), which didn't match the new it was allocated with)
+    ArchNetAddressImpl* addr = ArchNetAddressImpl::alloc(sizeof(struct sockaddr_in6));
 
     struct addrinfo hints;
     struct addrinfo *p;
@@ -727,7 +729,7 @@ ArchNetworkWinsock::nameToAddr(const std::string& name)
 
     std::lock_guard<std::mutex> lock(mutex_);
     if ((ret = getaddrinfo(name.c_str(), nullptr, &hints, &p)) != 0) {
-        delete addr;
+        free(addr);
         throwNameError(ret);
     }
 
@@ -869,7 +871,7 @@ ArchNetworkWinsock::isAnyAddr(ArchNetAddress addr)
 
     case kINET6: {
         auto* ipAddr = TYPED_ADDR(struct sockaddr_in6, addr);
-        return (addr->m_len == sizeof(struct sockaddr_in) &&
+        return (addr->m_len == sizeof(struct sockaddr_in6) &&
                 memcmp(&ipAddr->sin6_addr, &in6addr_any, sizeof(in6addr_any))== 0);
     }
 
