@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include <atomic>
 #include "inputleap/IScreenSaver.h"
 
 #define WIN32_LEAN_AND_MEAN
@@ -86,7 +87,8 @@ private:
 
     // checkActive state.  true if the screen saver is being watched
     // for deactivation (and is therefore active).
-    bool m_active;
+    // set by the watching thread
+    std::atomic<bool> m_active;
 };
 
 } // namespace inputleap

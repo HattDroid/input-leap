@@ -262,10 +262,11 @@ MSWindowsScreenSaver::unwatchProcess()
 
 void MSWindowsScreenSaver::watch_desktop_thread()
 {
-    DWORD reserved = 0;
-    TCHAR* name = nullptr;
-
     for (;;) {
+        // stopping waits for this thread: it only ended once the screen
+        // saver did
+        Thread::testCancel();
+
         // wait a bit
         inputleap::this_thread_sleep(0.2);
 
