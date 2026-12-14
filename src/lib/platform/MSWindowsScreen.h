@@ -334,9 +334,9 @@ private:
     // m_showingMouse is true when we're doing that.
     bool m_hasMouse;
     bool m_showingMouse;
-    bool m_gotOldMouseKeys;
-    MOUSEKEYS m_mouseKeys;
-    MOUSEKEYS m_oldMouseKeys;
+    bool m_gotOldMouseKeys = false;
+    MOUSEKEYS m_mouseKeys{};
+    MOUSEKEYS m_oldMouseKeys{};
 
     MSWindowsHook m_hook;
 

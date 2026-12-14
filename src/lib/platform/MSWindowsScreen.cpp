@@ -1798,6 +1798,13 @@ MSWindowsScreen::forceShowCursor()
 void
 MSWindowsScreen::updateForceShowCursor()
 {
+    // only while forceShowCursor() shows the cursor that way: the key
+    // fakes call this for every key, and set MouseKeys from a structure
+    // never filled in (no size, whatever flags) when it doesn't
+    if (!m_showingMouse) {
+        return;
+    }
+
     DWORD oldFlags = m_mouseKeys.dwFlags;
 
     // turn on MouseKeys
