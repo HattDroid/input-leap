@@ -568,24 +568,39 @@ ArchMultithreadPosix::doThreadFunc(ArchThread thread)
     }
     catch (...) {
         // note -- don't catch (...) to avoid masking bugs
-        {
-            std::lock_guard<std::mutex> lock(m_threadMutex);
-            thread->m_exited = true;
-        }
-        thread_exited_cv_.notify_all();
-        closeThread(thread);
+        finishThread(thread);
         throw;
     }
 
     // thread has exited
+    finishThread(thread);
+}
+
+void
+ArchMultithreadPosix::finishThread(ArchThread thread)
+{
+    // mark the thread exited and drop its own reference in one go, notifying
+    // under the lock: a waiter wakes at once now, and the process could exit
+    // (destroying this object) while this thread still used it afterwards
+    bool last = false;
     {
         std::lock_guard<std::mutex> lock(m_threadMutex);
         thread->m_exited = true;
+        if (--thread->m_refCount == 0) {
+            last = true;
+            assert(findNoRef(thread->m_thread) == thread);
+            erase(thread);
+        }
+        thread_exited_cv_.notify_all();
     }
-    thread_exited_cv_.notify_all();
 
-    // done with thread
-    closeThread(thread);
+    // nothing of this object from here on
+    if (last) {
+        if (thread->func_) {
+            pthread_detach(thread->m_thread);
+        }
+        delete thread;
+    }
 }
 
 void
