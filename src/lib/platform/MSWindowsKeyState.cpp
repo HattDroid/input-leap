@@ -870,7 +870,7 @@ std::int32_t MSWindowsKeyState::pollActiveGroup() const
 	// get group
 	GroupMap::const_iterator i = m_groupMap.find(hkl);
 	if (i == m_groupMap.end()) {
-		LOG_DEBUG1("can't find keyboard layout %08x", hkl);
+		LOG_DEBUG1("can't find keyboard layout %p", static_cast<void*>(hkl));
 		return 0;
 	}
 

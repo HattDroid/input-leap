@@ -139,7 +139,7 @@ MSWindowsScreen::MSWindowsScreen(
         m_window      = createWindow(m_class, "InputLeap");
         forceShowCursor();
         LOG_DEBUG("screen shape: %d,%d %dx%d %s", m_x, m_y, m_w, m_h, m_multimon ? "(multi-monitor)" : "");
-        LOG_DEBUG("window is 0x%08x", m_window);
+        LOG_DEBUG("window is %p", static_cast<void*>(m_window));
 
         OleInitialize(0);
         m_dropWindow = createDropWindow(m_class, "DropWindow");
@@ -1003,7 +1003,7 @@ MSWindowsScreen::onPreDispatch(HWND hwnd,
         return onScreensaver(wParam != 0);
 
     case INPUTLEAP_MSG_DEBUG:
-        LOG_DEBUG1("hook: 0x%08x 0x%08x", wParam, lParam);
+        LOG_DEBUG1("hook: 0x%08x 0x%08x", static_cast<unsigned>(wParam), static_cast<unsigned>(lParam));
         return true;
     }
 
@@ -1141,7 +1141,7 @@ MSWindowsScreen::onKey(WPARAM wParam, LPARAM lParam)
     static const KeyModifierMask s_ctrlAlt =
         KeyModifierControl | KeyModifierAlt;
 
-    LOG_DEBUG1("event: Key char=%d, vk=0x%02x, nagr=%d, lParam=0x%08x", wParam & 0xffffu, (wParam >> 16) & 0xffu, (wParam & 0x1000000u) ? 1 : 0, lParam);
+    LOG_DEBUG1("event: Key char=%u, vk=0x%02x, nagr=%d, lParam=0x%08x", static_cast<unsigned>(wParam & 0xffffu), static_cast<unsigned>((wParam >> 16) & 0xffu), (wParam & 0x1000000u) ? 1 : 0, static_cast<unsigned>(lParam));
 
     // get event info
     KeyButton button         = (KeyButton)((lParam & 0x01ff0000) >> 16);
@@ -1839,7 +1839,8 @@ MSWindowsScreen::wndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 void
 MSWindowsScreen::fakeLocalKey(KeyButton button, bool press) const
 {
-    INPUT input;
+    // (zeroed: the scan code was left uninitialized and passed on)
+    INPUT input = {};
     input.type = INPUT_KEYBOARD;
     input.ki.wVk =  m_keyState->mapButtonToVirtualKey(button);
     DWORD pressFlag = press ? KEYEVENTF_EXTENDEDKEY : KEYEVENTF_KEYUP;

@@ -99,11 +99,11 @@ MSWindowsWatchdog::duplicateProcessToken(HANDLE process, LPSECURITY_ATTRIBUTES s
         &sourceToken);
 
     if (!tokenRet) {
-        LOG_ERR("could not open token, process handle: %d", process);
+        LOG_ERR("could not open token, process handle: %p", process);
         throw std::runtime_error(error_code_to_string_windows(GetLastError()));
     }
 
-    LOG_DEBUG("got token %i, duplicating", sourceToken);
+    LOG_DEBUG("got token %p, duplicating", sourceToken);
 
     HANDLE newToken;
     BOOL duplicateRet = DuplicateTokenEx(
@@ -112,13 +112,13 @@ MSWindowsWatchdog::duplicateProcessToken(HANDLE process, LPSECURITY_ATTRIBUTES s
 
     if (!duplicateRet) {
         DWORD error = GetLastError();
-        LOG_ERR("could not duplicate token %i", sourceToken);
+        LOG_ERR("could not duplicate token %p", sourceToken);
         CloseHandle(sourceToken);
         throw std::runtime_error(error_code_to_string_windows(error));
     }
     CloseHandle(sourceToken);
 
-    LOG_DEBUG("duplicated, new token: %i", newToken);
+    LOG_DEBUG("duplicated, new token: %p", newToken);
     return newToken;
 }
 
@@ -500,6 +500,8 @@ MSWindowsWatchdog::shutdownExistingProcesses()
         LOG_ERR("could not get process snapshot");
         throw std::runtime_error(error_code_to_string_windows(GetLastError()));
     }
+    // closed on every way out, errors included
+    auto close_snapshot = inputleap::finally([snapshot]() { CloseHandle(snapshot); });
 
     PROCESSENTRY32 entry;
     entry.dwSize = sizeof(PROCESSENTRY32);
@@ -512,8 +514,6 @@ MSWindowsWatchdog::shutdownExistingProcesses()
         throw std::runtime_error(error_code_to_string_windows(GetLastError()));
     }
 
-    // now just iterate until we can find winlogon.exe pid
-    DWORD pid = 0;
     while (gotEntry) {
 
         // make sure we're not checking the system process
@@ -547,7 +547,6 @@ MSWindowsWatchdog::shutdownExistingProcesses()
         }
     }
 
-    CloseHandle(snapshot);
     m_processRunning = false;
 }
 

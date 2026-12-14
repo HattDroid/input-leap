@@ -617,7 +617,7 @@ void MSWindowsDesks::desk_thread(Desk* desk)
         // create a window.  we use this window to hide the cursor.
         try {
             desk->m_window = createWindow(m_deskClass, "InputLeapDesk");
-            LOG_DEBUG("desk %s window is 0x%08x", desk->m_name.c_str(), desk->m_window);
+            LOG_DEBUG("desk %s window is %p", desk->m_name.c_str(), static_cast<void*>(desk->m_window));
         }
         catch (...) {
             // ignore

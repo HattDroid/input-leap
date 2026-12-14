@@ -581,7 +581,7 @@ MSWindowsHook::install()
     // setup immune keys
     g_immuneKeysPath = (inputleap::DataDirectories::profile() / "ImmuneKeys.txt").u8string();
     g_immuneKeys = immune_keys_list();
-    LOG_DEBUG("Found %u immune keys in %s", g_immuneKeys.size(), g_immuneKeysPath.c_str());
+    LOG_DEBUG("Found %zu immune keys in %s", g_immuneKeys.size(), g_immuneKeysPath.c_str());
 
 #if NO_GRAB_KEYBOARD
     // we only need the mouse hook

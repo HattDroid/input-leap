@@ -104,7 +104,7 @@ MSWindowsClipboard::clear()
 void
 MSWindowsClipboard::add(EFormat format, const std::string& data)
 {
-    LOG_DEBUG("add %d bytes to clipboard format: %d", data.size(), format);
+    LOG_DEBUG("add %zu bytes to clipboard format: %d", data.size(), format);
 
     // convert data to win32 form
     for (auto index = m_converters.begin(); index != m_converters.end(); ++index) {

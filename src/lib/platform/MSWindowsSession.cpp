@@ -146,7 +146,7 @@ MSWindowsSession::getUserToken(LPSECURITY_ATTRIBUTES security)
     // was leaked on every start
     CloseHandle(sourceToken);
 
-    LOG_DEBUG("duplicated, new token: %i", newToken);
+    LOG_DEBUG("duplicated, new token: %p", newToken);
     return newToken;
 }
 
