@@ -298,6 +298,11 @@ XWindowsKeyState::updateKeysymMap(inputleap::KeyMap& keyMap)
 
     // prepare map from X modifier to KeyModifierMask.  certain bits
     // are predefined.
+    // the XKB mapping, if it was used before, sized this for its groups:
+    // possibly none
+    if (m_modifierFromX.size() < 8) {
+        m_modifierFromX.resize(8);
+    }
     std::fill(m_modifierFromX.begin(), m_modifierFromX.end(), 0);
     m_modifierFromX[ShiftMapIndex]   = KeyModifierShift;
     m_modifierFromX[LockMapIndex]    = KeyModifierCapsLock;
