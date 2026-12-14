@@ -233,39 +233,39 @@ static const KeyID s_decomposeTable[] = {
     // Latin-9 (ISO 8859-15)
     0x0178, 0x0308, 0x0059, 0, // Ydiaeresis,   dead_diaeresis,   Y
 
-    // Compose key sequences
+    // Compose key sequences (asciicircum is 0x005e: these had 0x0053, S)
     0x00c6, kKeyCompose, 0x0041, 0x0045, 0, // AE,             A,           E
     0x00c1, kKeyCompose, 0x0041, 0x0027, 0, // Aacute,         A,           apostrophe
-    0x00c2, kKeyCompose, 0x0041, 0x0053, 0, // Acircumflex,    A,           asciicircum
-    0x00c3, kKeyCompose, 0x0041, 0x0022, 0, // Adiaeresis,     A,           quotedbl
+    0x00c2, kKeyCompose, 0x0041, 0x005e, 0, // Acircumflex,    A,           asciicircum
+    0x00c4, kKeyCompose, 0x0041, 0x0022, 0, // Adiaeresis,     A,           quotedbl
     0x00c0, kKeyCompose, 0x0041, 0x0060, 0, // Agrave,         A,           grave
     0x00c5, kKeyCompose, 0x0041, 0x002a, 0, // Aring,           A,           asterisk
     0x00c3, kKeyCompose, 0x0041, 0x007e, 0, // Atilde,         A,           asciitilde
     0x00c7, kKeyCompose, 0x0043, 0x002c, 0, // Ccedilla,       C,           comma
     0x00d0, kKeyCompose, 0x0044, 0x002d, 0, // ETH,            D,           minus
     0x00c9, kKeyCompose, 0x0045, 0x0027, 0, // Eacute,         E,           apostrophe
-    0x00ca, kKeyCompose, 0x0045, 0x0053, 0, // Ecircumflex,    E,           asciicircum
+    0x00ca, kKeyCompose, 0x0045, 0x005e, 0, // Ecircumflex,    E,           asciicircum
     0x00cb, kKeyCompose, 0x0045, 0x0022, 0, // Ediaeresis,     E,           quotedbl
     0x00c8, kKeyCompose, 0x0045, 0x0060, 0, // Egrave,         E,           grave
     0x00cd, kKeyCompose, 0x0049, 0x0027, 0, // Iacute,         I,           apostrophe
-    0x00ce, kKeyCompose, 0x0049, 0x0053, 0, // Icircumflex,    I,           asciicircum
+    0x00ce, kKeyCompose, 0x0049, 0x005e, 0, // Icircumflex,    I,           asciicircum
     0x00cf, kKeyCompose, 0x0049, 0x0022, 0, // Idiaeresis,     I,           quotedbl
     0x00cc, kKeyCompose, 0x0049, 0x0060, 0, // Igrave,         I,           grave
     0x00d1, kKeyCompose, 0x004e, 0x007e, 0, // Ntilde,         N,           asciitilde
     0x00d3, kKeyCompose, 0x004f, 0x0027, 0, // Oacute,         O,           apostrophe
-    0x00d4, kKeyCompose, 0x004f, 0x0053, 0, // Ocircumflex,    O,           asciicircum
+    0x00d4, kKeyCompose, 0x004f, 0x005e, 0, // Ocircumflex,    O,           asciicircum
     0x00d6, kKeyCompose, 0x004f, 0x0022, 0, // Odiaeresis,     O,           quotedbl
     0x00d2, kKeyCompose, 0x004f, 0x0060, 0, // Ograve,         O,           grave
     0x00d8, kKeyCompose, 0x004f, 0x002f, 0, // Ooblique,       O,           slash
     0x00d5, kKeyCompose, 0x004f, 0x007e, 0, // Otilde,         O,           asciitilde
     0x00de, kKeyCompose, 0x0054, 0x0048, 0, // THORN,           T,           H
     0x00da, kKeyCompose, 0x0055, 0x0027, 0, // Uacute,         U,           apostrophe
-    0x00db, kKeyCompose, 0x0055, 0x0053, 0, // Ucircumflex,    U,           asciicircum
+    0x00db, kKeyCompose, 0x0055, 0x005e, 0, // Ucircumflex,    U,           asciicircum
     0x00dc, kKeyCompose, 0x0055, 0x0022, 0, // Udiaeresis,     U,           quotedbl
     0x00d9, kKeyCompose, 0x0055, 0x0060, 0, // Ugrave,         U,           grave
     0x00dd, kKeyCompose, 0x0059, 0x0027, 0, // Yacute,         Y,           apostrophe
     0x00e1, kKeyCompose, 0x0061, 0x0027, 0, // aacute,         a,           apostrophe
-    0x00e2, kKeyCompose, 0x0061, 0x0053, 0, // acircumflex,    a,           asciicircum
+    0x00e2, kKeyCompose, 0x0061, 0x005e, 0, // acircumflex,    a,           asciicircum
     0x00b4, kKeyCompose, 0x0027, 0x0027, 0, // acute,           apostrophe, apostrophe
     0x00e4, kKeyCompose, 0x0061, 0x0022, 0, // adiaeresis,     a,           quotedbl
     0x00e6, kKeyCompose, 0x0061, 0x0065, 0, // ae,             a,           e
@@ -285,11 +285,11 @@ static const KeyID s_decomposeTable[] = {
     0x00a2, kKeyCompose, 0x0063, 0x002f, 0, // cent,           c,           slash
     0x00a9, kKeyCompose, 0x0028, 0x0063, 0, // copyright,       parenleft,  c
     0x00a4, kKeyCompose, 0x006f, 0x0078, 0, // currency,       o,           x
-    0x00b0, kKeyCompose, 0x0030, 0x0053, 0, // degree,         0,           asciicircum
+    0x00b0, kKeyCompose, 0x0030, 0x005e, 0, // degree,         0,           asciicircum
     0x00a8, kKeyCompose, 0x0022, 0x0022, 0, // diaeresis,       quotedbl,   quotedbl
     0x00f7, kKeyCompose, 0x003a, 0x002d, 0, // division,       colon,       minus
     0x00e9, kKeyCompose, 0x0065, 0x0027, 0, // eacute,         e,           apostrophe
-    0x00ea, kKeyCompose, 0x0065, 0x0053, 0, // ecircumflex,    e,           asciicircum
+    0x00ea, kKeyCompose, 0x0065, 0x005e, 0, // ecircumflex,    e,           asciicircum
     0x00eb, kKeyCompose, 0x0065, 0x0022, 0, // ediaeresis,     e,           quotedbl
     0x00e8, kKeyCompose, 0x0065, 0x0060, 0, // egrave,         e,           grave
     0x00f0, kKeyCompose, 0x0064, 0x002d, 0, // eth,            d,           minus
@@ -299,10 +299,10 @@ static const KeyID s_decomposeTable[] = {
     0x0023, kKeyCompose, 0x002b, 0x002b, 0, // numbersign,     plus,       plus
     0x00ad, kKeyCompose, 0x002d, 0x002d, 0, // hyphen,         minus,       minus
     0x00ed, kKeyCompose, 0x0069, 0x0027, 0, // iacute,         i,           apostrophe
-    0x00ee, kKeyCompose, 0x0069, 0x0053, 0, // icircumflex,    i,           asciicircum
+    0x00ee, kKeyCompose, 0x0069, 0x005e, 0, // icircumflex,    i,           asciicircum
     0x00ef, kKeyCompose, 0x0069, 0x0022, 0, // idiaeresis,     i,           quotedbl
     0x00ec, kKeyCompose, 0x0069, 0x0060, 0, // igrave,         i,           grave
-    0x00af, kKeyCompose, 0x002d, 0x0053, 0, // macron,         minus,       asciicircum
+    0x00af, kKeyCompose, 0x002d, 0x005e, 0, // macron,         minus,       asciicircum
     0x00ba, kKeyCompose, 0x006f, 0x005f, 0, // masculine,       o,           underscore
     0x00b5, kKeyCompose, 0x0075, 0x002f, 0, // mu,             u,           slash
     0x00d7, kKeyCompose, 0x0078, 0x0078, 0, // multiply,       x,           x
@@ -310,12 +310,12 @@ static const KeyID s_decomposeTable[] = {
     0x00ac, kKeyCompose, 0x002c, 0x002d, 0, // notsign,        comma,       minus
     0x00f1, kKeyCompose, 0x006e, 0x007e, 0, // ntilde,         n,           asciitilde
     0x00f3, kKeyCompose, 0x006f, 0x0027, 0, // oacute,         o,           apostrophe
-    0x00f4, kKeyCompose, 0x006f, 0x0053, 0, // ocircumflex,    o,           asciicircum
+    0x00f4, kKeyCompose, 0x006f, 0x005e, 0, // ocircumflex,    o,           asciicircum
     0x00f6, kKeyCompose, 0x006f, 0x0022, 0, // odiaeresis,     o,           quotedbl
     0x00f2, kKeyCompose, 0x006f, 0x0060, 0, // ograve,         o,           grave
     0x00bd, kKeyCompose, 0x0031, 0x0032, 0, // onehalf,        1,           2
     0x00bc, kKeyCompose, 0x0031, 0x0034, 0, // onequarter,     1,           4
-    0x00b9, kKeyCompose, 0x0031, 0x0053, 0, // onesuperior,    1,           asciicircum
+    0x00b9, kKeyCompose, 0x0031, 0x005e, 0, // onesuperior,    1,           asciicircum
     0x00aa, kKeyCompose, 0x0061, 0x005f, 0, // ordfeminine,    a,           underscore
     0x00f8, kKeyCompose, 0x006f, 0x002f, 0, // oslash,         o,           slash
     0x00f5, kKeyCompose, 0x006f, 0x007e, 0, // otilde,         o,           asciitilde
@@ -329,10 +329,10 @@ static const KeyID s_decomposeTable[] = {
     0x00a3, kKeyCompose, 0x004c, 0x002d, 0, // sterling,       L,           minus
     0x00fe, kKeyCompose, 0x0074, 0x0068, 0, // thorn,           t,           h
     0x00be, kKeyCompose, 0x0033, 0x0034, 0, // threequarters,  3,           4
-    0x00b3, kKeyCompose, 0x0033, 0x0053, 0, // threesuperior,  3,           asciicircum
-    0x00b2, kKeyCompose, 0x0032, 0x0053, 0, // twosuperior,    2,           asciicircum
+    0x00b3, kKeyCompose, 0x0033, 0x005e, 0, // threesuperior,  3,           asciicircum
+    0x00b2, kKeyCompose, 0x0032, 0x005e, 0, // twosuperior,    2,           asciicircum
     0x00fa, kKeyCompose, 0x0075, 0x0027, 0, // uacute,         u,           apostrophe
-    0x00fb, kKeyCompose, 0x0075, 0x0053, 0, // ucircumflex,    u,           asciicircum
+    0x00fb, kKeyCompose, 0x0075, 0x005e, 0, // ucircumflex,    u,           asciicircum
     0x00fc, kKeyCompose, 0x0075, 0x0022, 0, // udiaeresis,     u,           quotedbl
     0x00f9, kKeyCompose, 0x0075, 0x0060, 0, // ugrave,         u,           grave
     0x00fd, kKeyCompose, 0x0079, 0x0027, 0, // yacute,         y,           apostrophe
