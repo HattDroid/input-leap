@@ -95,13 +95,13 @@ int ClipboardChunk::assemble(inputleap::IStream* stream, std::string& dataCached
         // a large image many times and left up to twice the memory in use.
         // (bounded, since the size comes from the other computer.)
         static const std::size_t kMaxReserve = 256 * 1024 * 1024;
-        dataCached.reserve(std::min(expectedSize, kMaxReserve));
+        dataCached.reserve((std::min)(expectedSize, kMaxReserve));
         return kStart;
     }
     else if (mark == kDataChunk) {
         // more than announced grew the buffer without limit, and only
         // failed at the end
-        if (data.size() > expectedSize - std::min(expectedSize, dataCached.size())) {
+        if (data.size() > expectedSize - (std::min)(expectedSize, dataCached.size())) {
             LOG_ERR("clipboard data exceeds the expected size=%zu", expectedSize);
             return kError;
         }

@@ -83,7 +83,7 @@ int FileChunk::assemble(inputleap::IStream* stream, std::string& dataReceived, s
     case kDataChunk:
         // the peer said how much it sends: more than that grew the buffer
         // without limit, and only failed at the end
-        if (content.size() > expectedSize - std::min(expectedSize, dataReceived.size())) {
+        if (content.size() > expectedSize - (std::min)(expectedSize, dataReceived.size())) {
             LOG_ERR("file transfer data exceeds the expected size=%zu", expectedSize);
             return kError;
         }
