@@ -1210,17 +1210,26 @@ void Server::clipboardCapabilitiesChanged()
 void
 Server::processOptions()
 {
-	const Config::ScreenOptions* options = m_config->getOptions("");
-	if (options == nullptr) {
-		return;
-	}
-
+	// back to the defaults first: an option removed from a reloaded
+	// configuration (e.g. clipboard sharing off, a switch delay) stayed in
+	// effect, and with no global options at all nothing was reset
 	m_clipboardImageFormat = kClipboardImageAuto;
-	m_switchNeedsShift = false;		// it seems if I don't add these
-	m_switchNeedsControl = false;	// lines, the 'reload config' option
-	m_switchNeedsAlt = false;		// doesn't work correct.
+	m_switchNeedsShift = false;
+	m_switchNeedsControl = false;
+	m_switchNeedsAlt = false;
+	m_switchWaitDelay = 0.0;
+	stopSwitchWait();
+	m_switchTwoTapDelay = 0.0;
+	stopSwitchTwoTap();
+	m_enableClipboard = true;
+	m_maximumClipboardSize = INT_MAX;
 
-	bool newRelativeMoves = m_relativeMoves;
+	bool newRelativeMoves = false;
+	const Config::ScreenOptions* options = m_config->getOptions("");
+	const Config::ScreenOptions noOptions;
+	if (options == nullptr) {
+		options = &noOptions;
+	}
     for (auto index = options->begin(); index != options->end(); ++index) {
 		const OptionID id       = index->first;
 		const OptionValue value = index->second;
@@ -1634,8 +1643,15 @@ void Server::onClipboardChanged(BaseClientProxy* sender, ClipboardID id, std::ui
 		return;
 	}
 
-	// should be the expected client
-	assert(sender == m_clients.find(clipboard.m_clipboardOwner)->second);
+	// should be the owner: data from a screen that grabbed the clipboard
+	// before another one did (same sequence number) was taken as the new
+	// owner's (only asserted, and the assert read past the client list
+	// when the owner had gone)
+	if (clipboard.m_clipboardOwner != getName(sender)) {
+		LOG_DEBUG("ignored screen \"%s\" update of clipboard %d (owned by \"%s\")",
+				getName(sender).c_str(), id, clipboard.m_clipboardOwner.c_str());
+		return;
+	}
 
 	// get data: a client proxy hands over what it received as is
 	std::string data = sender->takeClipboardData(id);
