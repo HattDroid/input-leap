@@ -546,8 +546,9 @@ bool
 XWindowsScreenSaver::isDPMSEnabled() const
 {
     if (m_dpms) {
-        CARD16 level;
-        BOOL state;
+        // (the values are only set if the query succeeds)
+        CARD16 level = DPMSModeOn;
+        BOOL state = False;
         m_impl->DPMSInfo(m_display, &level, &state);
         return (state != False);
     }
@@ -560,8 +561,8 @@ bool
 XWindowsScreenSaver::isDPMSActivated() const
 {
     if (m_dpms) {
-        CARD16 level;
-        BOOL state;
+        CARD16 level = DPMSModeOn;
+        BOOL state = False;
         m_impl->DPMSInfo(m_display, &level, &state);
         return (level != DPMSModeOn);
     }
