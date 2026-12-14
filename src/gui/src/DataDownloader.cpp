@@ -32,11 +32,20 @@ DataDownloader::~DataDownloader()
 void DataDownloader::complete(QNetworkReply* reply)
 {
     m_Data = reply->readAll();
+    const auto error = reply->error();
+    const QString reason = reply->errorString();
     reply->deleteLater();
+    if (reply == m_pReply) {
+        m_pReply = nullptr;
+    }
 
-    if (!m_Data.isEmpty()) {
+    if (!m_Data.isEmpty() && error == QNetworkReply::NoError) {
         m_IsFinished = true;
         Q_EMIT isComplete();
+    }
+    else if (error != QNetworkReply::OperationCanceledError) {
+        // nothing was said, so whoever waited for it waited for good
+        Q_EMIT failed(reason.isEmpty() ? tr("no data received") : reason);
     }
 }
 
@@ -47,7 +56,10 @@ QByteArray DataDownloader::data() const
 
 void DataDownloader::cancel()
 {
-    m_pReply->abort();
+    // (none once finished)
+    if (m_pReply != nullptr) {
+        m_pReply->abort();
+    }
 }
 
 void DataDownloader::download(QUrl url)

@@ -1476,6 +1476,14 @@ void MainWindow::downloadBonjour()
     if (m_pDataDownloader == nullptr) {
         m_pDataDownloader = new DataDownloader(this);
         connect(m_pDataDownloader, &DataDownloader::isComplete, this, &MainWindow::installBonjour);
+        connect(m_pDataDownloader, &DataDownloader::failed, this, [this](const QString& reason) {
+            // the "please wait" box stayed up for good
+            if (m_DownloadMessageBox != nullptr) {
+                m_DownloadMessageBox->hide();
+            }
+            QMessageBox::warning(this, "InputLeap",
+                                 tr("Failed to download Bonjour: %1").arg(reason));
+        });
     }
 
     m_pDataDownloader->download(url);

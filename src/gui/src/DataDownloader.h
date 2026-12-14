@@ -38,6 +38,8 @@ public:
 
 Q_SIGNALS:
     void isComplete();
+    //! The download failed (not when cancelled)
+    void failed(const QString& reason);
 
 private slots:
     void complete(QNetworkReply* reply);
