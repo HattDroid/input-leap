@@ -433,7 +433,7 @@ void XWindowsScreen::setClipboardPngOnly(bool pngOnly)
 void
 XWindowsScreen::setOptions(const OptionsList& options)
 {
-    for (std::uint32_t i = 0, n = options.size(); i < n; i += 2) {
+    for (std::uint32_t i = 0, n = options.size(); i + 1 < n; i += 2) {
 		if (options[i] == kOptionXTestXineramaUnaware) {
 			m_xtestIsXineramaUnaware = (options[i + 1] != 0);
 			LOG_DEBUG1("XTest is Xinerama unaware %s", m_xtestIsXineramaUnaware ? "true" : "false");
