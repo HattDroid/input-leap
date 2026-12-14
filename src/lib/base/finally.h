@@ -36,10 +36,13 @@ public:
         }
     }
 
+    // the moved-from action must not run: swapping the flags left both
+    // false, so the callable would have run twice
     final_action(final_action&& other) noexcept :
+        invoked_{other.invoked_},
         callable_{std::move(other.callable_)}
     {
-        std::swap(invoked_, other.invoked_);
+        other.invoked_ = true;
     }
 
     final_action(const final_action&) = delete;
