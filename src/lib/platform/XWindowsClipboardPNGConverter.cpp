@@ -62,7 +62,8 @@ std::string XWindowsClipboardPNGConverter::fromIClipboard(const std::string& png
 
 std::string XWindowsClipboardPNGConverter::toIClipboard(const std::string& pngdata) const
 {
-    if (pngdata.empty()) {
+    // shorter than the header that is checked: it was read past the end
+    if (pngdata.size() < 8) {
         return {};
     }
 
