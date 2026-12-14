@@ -1992,11 +1992,12 @@ XWindowsScreen::refreshKeyboard(XEvent* event)
 		}
 	}
 
-	// keyboard mapping changed
+	// keyboard mapping changed: refresh Xlib's XKB copy first, then rebuild
+	// our key map in both cases (the old dangling 'else' skipped the rebuild
+	// on XkbMapNotify).  Only reached when the server reports a change.
 	if (m_xkb && event->type == m_xkbEventBase) {
         m_impl->XkbRefreshKeyboardMapping(reinterpret_cast<XkbMapNotifyEvent*>(event));
 	}
-	else
 	m_keyState->updateKeyMap();
 	m_keyState->updateKeyState();
 }
