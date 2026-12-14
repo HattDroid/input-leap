@@ -2602,7 +2602,10 @@ Server::sendFileToClient(const char* filename)
 		StreamChunker::interruptFile();
 	}
 
-    m_sendFileThread = new Thread([this, filename]() { send_file_thread(filename); });
+    // the thread gets its own copy: the caller's string is the screen's
+    // dragging filename, which is cleared right after this
+    std::string name(filename);
+    m_sendFileThread = new Thread([this, name]() { send_file_thread(name.c_str()); });
 }
 
 void Server::send_file_thread(const char* filename)
