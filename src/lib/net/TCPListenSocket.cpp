@@ -17,6 +17,7 @@
  */
 
 #include "net/TCPListenSocket.h"
+#include "base/Log.h"
 
 #include "net/NetworkAddress.h"
 #include "net/SocketMultiplexer.h"
@@ -145,7 +146,11 @@ MultiplexerJobStatus TCPListenSocket::serviceListening(ISocketMultiplexerJob* jo
     (void) job;
 
     if (error) {
-        close();
+        // just stop listening: this runs on the multiplexer's thread, which
+        // holds its job list, and close() removed the job from that list
+        // (waiting for the thread to let go of it: a deadlock that stopped
+        // all network i/o).  the socket is closed by close() or on deletion.
+        LOG_WARN("error on listening socket, no longer accepting connections");
         return {false, {}};
     }
     if (read) {
