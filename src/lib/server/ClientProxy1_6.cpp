@@ -464,7 +464,7 @@ void ClientProxy1_6::setOptions(const OptionsList& options)
     get_conn().send_set_options_1_6(options);
 
     // check options
-    for (std::uint32_t i = 0, n = static_cast<std::uint32_t>(options.size()); i < n; i += 2) {
+    for (std::uint32_t i = 0, n = static_cast<std::uint32_t>(options.size()); i + 1 < n; i += 2) {
         if (options[i] == kOptionHeartbeat) {
             double rate = 1.0e-3 * static_cast<double>(options[i + 1]);
             if (rate <= 0.0) {

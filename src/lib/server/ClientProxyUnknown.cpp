@@ -82,11 +82,12 @@ ClientProxyUnknown::sendSuccess()
 void
 ClientProxyUnknown::sendFailure()
 {
+    // handlers first: the proxy's were left behind once it was gone
+    remove_handlers();
+    removeTimer();
     delete m_proxy;
     m_proxy = nullptr;
     m_ready = false;
-    remove_handlers();
-    removeTimer();
     m_events->add_event(EventType::CLIENT_PROXY_UNKNOWN_FAILURE, this);
 }
 
@@ -206,14 +207,19 @@ void ClientProxyUnknown::handle_data()
     }
     catch (XIncompatibleClient& e) {
         // client is incompatible
-        LOG_WARN("client \"%s\" has incompatible version %d.%d)", name.c_str(), e.getMajor(), e.getMinor());
-        ProtocolUtil::writef(stream_.get(), kMsgEIncompatible,
-                             kProtocolMajorVersion, kProtocolMinorVersion);
+        LOG_WARN("client \"%s\" has incompatible version %d.%d", name.c_str(), e.getMajor(), e.getMinor());
+        // (no stream once handed to the proxy)
+        if (stream_) {
+            ProtocolUtil::writef(stream_.get(), kMsgEIncompatible,
+                                 kProtocolMajorVersion, kProtocolMinorVersion);
+        }
     }
     catch (XBadClient&) {
         // client not behaving
         LOG_WARN("protocol error from client \"%s\"", name.c_str());
-        ProtocolUtil::writef(stream_.get(), kMsgEBad);
+        if (stream_) {
+            ProtocolUtil::writef(stream_.get(), kMsgEBad);
+        }
     }
     catch (XBase& e) {
         // misc error
