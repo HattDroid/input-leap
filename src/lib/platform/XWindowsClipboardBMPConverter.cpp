@@ -126,9 +126,30 @@ std::string XWindowsClipboardBMPConverter::toIClipboard(const std::string& bmp) 
     if (offset == 14 + 40) {
         return bmp.substr(14);
     }
-    else {
-        return bmp.substr(14, 40) + bmp.substr(offset, bmp.size() - offset);
+
+    // a DIB is its header, then the color masks and palette if any, then
+    // the pixels.  keep all of those: only the first 40 bytes were kept,
+    // which broke images with a palette (8 bits or less), masks or a larger
+    // header (the header still gave its full size, so the pixels were read
+    // from the wrong place).  whatever is between them and the pixels in
+    // the file is dropped.
+    const std::uint8_t* info = rawBMPHeader + 14;
+    std::uint64_t infoSize = load_little_endian_u32(info);
+    std::uint64_t colors = load_little_endian_u32(info + 32);
+    std::uint16_t bits = load_little_endian_u16(info + 14);
+    if (colors == 0 && bits != 0 && bits <= 8) {
+        colors = 1u << bits;
     }
+    std::uint64_t dibHeaderSize = infoSize + 4 * colors;
+    if (infoSize == 40 && load_little_endian_u32(info + 16) == 3) {
+        dibHeaderSize += 12;   // BI_BITFIELDS masks after a 40 byte header
+    }
+    if (infoSize >= 40 && 14 + dibHeaderSize <= offset) {
+        return bmp.substr(14, static_cast<std::size_t>(dibHeaderSize)) + bmp.substr(offset);
+    }
+
+    // (the old way, for headers that don't add up)
+    return bmp.substr(14, 40) + bmp.substr(offset, bmp.size() - offset);
 }
 
 } // namespace inputleap
