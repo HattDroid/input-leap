@@ -164,8 +164,9 @@ XWindowsScreen::XWindowsScreen(
 
 XWindowsScreen::~XWindowsScreen()
 {
+    // (no assert on the display: it is dropped on an X I/O error, see
+    // onError(), and the screen is destroyed after that)
     assert(s_screen != nullptr);
-    assert(m_display != nullptr);
 
     m_events->set_buffer(nullptr);
     m_events->remove_handler(EventType::SYSTEM, m_events->getSystemTarget());
@@ -1191,9 +1192,13 @@ XWindowsScreen::handle_system_event(const Event& event)
 	if (m_xi2detected) {
 		// Process RawMotion
         XGenericEventCookie *cookie = static_cast<XGenericEventCookie*>(&xevent->xcookie);
-            if (m_impl->XGetEventData(m_display, cookie) &&
-				cookie->type == GenericEvent &&
-				cookie->extension == xi_opcode) {
+        // the data is freed whatever the event: one of another extension
+        // was left allocated
+        const bool haveData = m_impl->XGetEventData(m_display, cookie);
+        if (haveData && (cookie->type != GenericEvent || cookie->extension != xi_opcode)) {
+            m_impl->XFreeEventData(m_display, cookie);
+        }
+        else if (haveData) {
 			if (cookie->evtype == XI_RawMotion) {
 				// Get current pointer's position
 				XMotionEvent xmotion;
