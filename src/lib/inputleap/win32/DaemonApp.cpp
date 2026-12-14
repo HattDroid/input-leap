@@ -337,7 +337,9 @@ void DaemonApp::handle_ipc_message(const Event& e)
 
                 delete[] argv;
 
-                std::string logLevel(argBase->m_logFilter);
+                // (a command without --debug has no level: a null pointer, which made
+                // the string constructor crash)
+                std::string logLevel(argBase->m_logFilter != nullptr ? argBase->m_logFilter : "");
                 if (!logLevel.empty()) {
                     try {
                         // change log level based on that in the command string

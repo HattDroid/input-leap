@@ -140,7 +140,7 @@ bool DragInformation::isFileValid(std::string filename)
 size_t DragInformation::stringToNum(std::string& str)
 {
     std::istringstream iss(str.c_str());
-    size_t size;
+    size_t size = 0;   // (stays 0 if it isn't a number: was uninitialized)
     iss >> size;
     return size;
 }
