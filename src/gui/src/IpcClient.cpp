@@ -43,6 +43,8 @@ m_Enabled(false)
 
 IpcClient::~IpcClient()
 {
+    // the reader has no parent; it goes before m_Socket, which it reads from
+    delete m_Reader;
 }
 
 void IpcClient::connected()

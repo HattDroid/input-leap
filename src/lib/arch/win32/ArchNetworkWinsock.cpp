@@ -444,7 +444,11 @@ ArchNetworkWinsock::pollSocket(PollEntry pe[], int num, double timeout)
     ARCH->closeThread(thread);
     if (unblockEvent == nullptr) {
         unblockEvent  = new WSAEVENT;
-        m_unblockEvents.push_back(unblockEvent);
+        {
+            // several threads can poll for the first time at once
+            std::lock_guard<std::mutex> lock(mutex_);
+            m_unblockEvents.push_back(unblockEvent);
+        }
         *unblockEvent = WSACreateEvent_winsock();
         mt->setNetworkDataForCurrentThread(unblockEvent);
     }

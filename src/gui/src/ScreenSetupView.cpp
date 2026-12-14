@@ -132,8 +132,12 @@ void ScreenSetupView::keyPressEvent(QKeyEvent* event)
             else if (event->key() == Qt::Key_Down)
                 toIndex = fromIndex.sibling(fromIndex.row() + 1, fromIndex.column());
 
-            if (toIndex.isValid() && fromIndex != toIndex)
+            if (toIndex.isValid() && fromIndex != toIndex) {
                 std::swap(model()->screen(fromIndex), model()->screen(toIndex));
+                // the model was changed behind its back, so redraw both cells
+                dataChanged(fromIndex, fromIndex);
+                dataChanged(toIndex, toIndex);
+            }
         }
         // In this case let base also handle the event, because it will proceed moving
         // the selection to target, update the view according to model changes etc.

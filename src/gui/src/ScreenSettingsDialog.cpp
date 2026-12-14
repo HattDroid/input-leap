@@ -39,7 +39,12 @@ static QString check_name_param(QString name)
     // with dashes and just give up if that doesn't pass the regexp
     name.replace(' ', '-');
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    if (ValidScreenName.match(name).isValid())
+    // isValid() only reports whether the pattern compiles, so the whole name
+    // has to match the anchored pattern, like QRegExp::exactMatch did
+    static const QRegularExpression exact_name(
+        QRegularExpression::anchoredPattern(ValidScreenName.pattern()),
+        ValidScreenName.patternOptions());
+    if (exact_name.match(name).hasMatch())
 #else
     if (ValidScreenName.exactMatch(name))
 #endif
