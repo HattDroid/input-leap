@@ -79,7 +79,7 @@ void SslCertificate::generate_fingerprint(const inputleap::fs::path& cert_path)
 
         Q_EMIT info(tr("SSL fingerprint generated."));
     } catch (const std::exception& e) {
-        Q_EMIT error(tr("Failed to find SSL fingerprint.") + e.what());
+        Q_EMIT error(tr("Failed to find SSL fingerprint.") + " " + e.what());
     }
 }
 
