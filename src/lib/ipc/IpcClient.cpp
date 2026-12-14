@@ -67,6 +67,10 @@ void
 IpcClient::disconnect()
 {
     m_events->remove_handler(EventType::DATA_SOCKET_CONNECTED, m_socket.get_event_target());
+    // (no proxy if connecting failed)
+    if (!server_) {
+        return;
+    }
     m_events->remove_handler(EventType::IPC_SERVER_PROXY_MESSAGE_RECEIVED, server_.get());
 
     server_->disconnect();
