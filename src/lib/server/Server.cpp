@@ -175,6 +175,10 @@ Server::Server(
 	m_primaryClient->enable();
     input_filter_.setPrimaryClient(m_primaryClient);
 
+	// where the cursor is: a hotkey switch before the first mouse move
+	// saved an uninitialized position as the primary's jump position
+	m_primaryClient->getCursorPos(m_x, m_y);
+
 	// Determine if scroll lock is already set. If so, lock the cursor to the primary screen
 	if (m_primaryClient->getToggleMask() & KeyModifierScrollLock) {
 		LOG_NOTE("Scroll Lock is on, locking cursor to screen");
@@ -214,8 +218,9 @@ Server::~Server()
 	disconnect();
     for (auto index = m_oldClients.begin(); index != m_oldClients.end(); ++index) {
 		BaseClientProxy* client = index->first;
+		// the close timeout's handler is installed on its timer
+        m_events->remove_handler(EventType::TIMER, index->second);
 		m_events->deleteTimer(index->second);
-        m_events->remove_handler(EventType::TIMER, client);
         m_events->remove_handler(EventType::CLIENT_PROXY_DISCONNECTED, client);
 		delete client;
 	}

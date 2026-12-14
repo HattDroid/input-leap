@@ -415,6 +415,10 @@ ClientApp::stopClient()
 {
     closeClient(m_client);
     m_client = nullptr;
+    // the handler added by open_client_screen(): it was left behind
+    if (m_clientScreen) {
+        m_events->remove_handler(EventType::SCREEN_ERROR, m_clientScreen->get_event_target());
+    }
     m_clientScreen.reset();
 }
 
