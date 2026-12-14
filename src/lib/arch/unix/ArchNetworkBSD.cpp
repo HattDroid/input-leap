@@ -308,13 +308,11 @@ ArchNetworkBSD::pollSocket(PollEntry pe[], int num, double timeout)
     // reset the unblock pipe
     if (n > 0 && unblockPipe != nullptr && (pfd[num].revents & POLLIN) != 0) {
         // the unblock event was signalled.  flush the pipe.
+        // (until it is empty: the loop tested errno, which a successful
+        // read leaves as it was)
         char dummy[100];
-        int ignore;
-
-        do {
-            ignore = read(unblockPipe[0], dummy, sizeof(dummy));
-        } while (errno != EAGAIN);
-        (void) ignore;
+        while (read(unblockPipe[0], dummy, sizeof(dummy)) > 0) {
+        }
 
         // don't count this unblock pipe in return value
         --n;
@@ -728,16 +726,12 @@ ArchNetworkBSD::getUnblockPipe()
 {
     ArchMultithreadPosix* mt = ArchMultithreadPosix::getInstance();
     ArchThread thread        = mt->newCurrentThread();
-    const int* p              = getUnblockPipeForThread(thread);
-    ARCH->closeThread(thread);
-    return p;
-}
-
-const int*
-ArchNetworkBSD::getUnblockPipeForThread(ArchThread thread)
-{
-    ArchMultithreadPosix* mt = ArchMultithreadPosix::getInstance();
     int* unblockPipe = reinterpret_cast<int*>(mt->getNetworkDataForThread(thread));
+    ARCH->closeThread(thread);
+
+    // created by the thread itself: when another thread asked for it first,
+    // the pipe was made the asking thread's own, replacing (and leaking) its
+    // pipe, and the target thread could not be woken with it anyway
     if (unblockPipe == nullptr) {
         unblockPipe = new int[2];
         if (pipe(unblockPipe) != -1) {
@@ -746,6 +740,8 @@ ArchNetworkBSD::getUnblockPipeForThread(ArchThread thread)
                 mt->setNetworkDataForCurrentThread(unblockPipe);
             }
             catch (...) {
+                close(unblockPipe[0]);
+                close(unblockPipe[1]);
                 delete[] unblockPipe;
                 unblockPipe = nullptr;
             }
@@ -756,6 +752,13 @@ ArchNetworkBSD::getUnblockPipeForThread(ArchThread thread)
         }
     }
     return unblockPipe;
+}
+
+const int*
+ArchNetworkBSD::getUnblockPipeForThread(ArchThread thread)
+{
+    ArchMultithreadPosix* mt = ArchMultithreadPosix::getInstance();
+    return reinterpret_cast<const int*>(mt->getNetworkDataForThread(thread));
 }
 
 void
