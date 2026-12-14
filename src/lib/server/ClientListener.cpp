@@ -196,9 +196,6 @@ void ClientListener::handle_unknown_client(ClientProxyUnknown* unknownClient)
         m_events->add_handler(EventType::CLIENT_PROXY_DISCONNECTED, client,
                               [this, client](const auto& e) { handle_client_disconnected(client); });
 
-        // now finished with unknown client
-        m_events->remove_handler(EventType::CLIENT_PROXY_UNKNOWN_SUCCESS, client);
-        m_events->remove_handler(EventType::CLIENT_PROXY_UNKNOWN_FAILURE, client);
     } else {
         auto* stream = unknownClient->getStream();
         if (stream) {
@@ -206,6 +203,10 @@ void ClientListener::handle_unknown_client(ClientProxyUnknown* unknownClient)
         }
     }
 
+    // now finished with unknown client (its handlers were removed from the
+    // new client proxy instead, which doesn't have them)
+    m_events->remove_handler(EventType::CLIENT_PROXY_UNKNOWN_SUCCESS, unknownClient);
+    m_events->remove_handler(EventType::CLIENT_PROXY_UNKNOWN_FAILURE, unknownClient);
     m_newClients.erase(unknownClient);
 
     delete unknownClient;
@@ -229,7 +230,10 @@ void ClientListener::handle_client_disconnected(ClientProxy* client)
 void
 ClientListener::cleanupListenSocket()
 {
-    m_events->remove_handler(EventType::LISTEN_SOCKET_CONNECTING, listen_->get_event_target());
+    // (none if creating it failed)
+    if (listen_) {
+        m_events->remove_handler(EventType::LISTEN_SOCKET_CONNECTING, listen_->get_event_target());
+    }
     listen_.reset();
 }
 
