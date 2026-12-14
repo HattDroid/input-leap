@@ -125,7 +125,7 @@ void Config::removeScreen(const std::string& name)
 			m_nameToCanonicalName.erase(iter++);
 		}
 		else {
-			++index;
+			++iter;
 		}
 	}
 }
@@ -757,7 +757,7 @@ Config::readSectionOptions(ConfigReadContext& s)
 		if (handled) {
 			// make sure handled options aren't followed by more values
 			if (i < line.size() && (line[i] == ',' || line[i] == ';')) {
-				throw XConfigRead(s, "to many arguments to %s", name.c_str());
+				throw XConfigRead(s, "too many arguments to %{1}", name);
 			}
 		}
 		else {
