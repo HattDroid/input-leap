@@ -33,6 +33,11 @@ ClientProxy::~ClientProxy() = default;
 void
 ClientProxy::close(const char* msg)
 {
+    // send the reason (unknown or duplicate name, or the server stopping):
+    // it was lost in a refactoring, so clients only learned of it when the
+    // server dropped them some seconds later, without knowing why
+    get_conn().send_close_1_6(msg);
+
     // force the close to be sent before we return
     get_conn().flush();
 }
