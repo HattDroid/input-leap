@@ -235,7 +235,7 @@ XWindowsClipboard::processRequest(Window requestor,
         // unknown requestor window
         return false;
     }
-    LOG_DEBUG1("received property %s delete from 0x08%lx", XWindowsUtil::atomToString(m_display, property).c_str(), requestor);
+    LOG_DEBUG1("received property %s delete from 0x%08lx", XWindowsUtil::atomToString(m_display, property).c_str(), requestor);
 
     // find the property in the known requests.  it should be the
     // first property but we'll check 'em all if we have to.
@@ -620,9 +620,11 @@ XWindowsClipboard::icccmFillCache()
              continue;
         }
 
-        if (!converter->toIClipboard(targetData).empty()) {
+        // converted once: it was converted twice, a whole image each time
+        std::string converted = converter->toIClipboard(targetData);
+        if (!converted.empty()) {
             // add to clipboard and note we've done it
-            m_data[format]  = converter->toIClipboard(targetData);
+            m_data[format]  = std::move(converted);
             m_added[format] = true;
             LOG_DEBUG("  added format %d for target %s (%zu %s)", format, XWindowsUtil::atomToString(m_display, target).c_str(), targetData.size(), targetData.size() == 1 ? "byte" : "bytes");
         } else {
@@ -804,6 +806,12 @@ XWindowsClipboard::motifFillCache()
 
     // format list is after static item structure elements
     const std::int32_t numFormats = item.m_numFormats - item.m_numDeletedFormats;
+    // the property comes from any client: a list past its end was read anyway
+    if (item.m_size < 0 || static_cast<std::size_t>(item.m_size) > data.size() ||
+        (data.size() - item.m_size) / sizeof(std::int32_t) < static_cast<std::size_t>(numFormats)) {
+        LOG_DEBUG1("motif clipboard item is truncated");
+        return;
+    }
     const std::int32_t* formats = reinterpret_cast<const std::int32_t*>(item.m_size +
                                                             static_cast<const char*>(data.data()));
 
@@ -886,9 +894,11 @@ XWindowsClipboard::motifFillCache()
             continue;
         }
 
-        if (!converter->toIClipboard(targetData).empty()) {
+        // converted once: it was converted twice, a whole image each time
+        std::string converted = converter->toIClipboard(targetData);
+        if (!converted.empty()) {
             // add to clipboard and note we've done it
-            m_data[format]  = converter->toIClipboard(targetData);
+            m_data[format]  = std::move(converted);
             m_added[format] = true;
             LOG_DEBUG("  added format %d for target %s (%zu %s)", format, XWindowsUtil::atomToString(m_display, target).c_str(), targetData.size(), targetData.size() == 1 ? "byte" : "bytes");
         } else {
