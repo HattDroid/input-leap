@@ -44,6 +44,7 @@ namespace inputleap {
 
 EiScreen::EiScreen(bool is_primary, IEventQueue* events, bool use_portal) :
     is_primary_(is_primary),
+    use_portal_(use_portal),
     events_(events),
     w_(1),
     h_(1),
@@ -70,7 +71,6 @@ EiScreen::EiScreen(bool is_primary, IEventQueue* events, bool use_portal) :
             portal_remote_desktop_ = new PortalRemoteDesktop(this, events_);
         }
     } else {
-        // Note: socket backend does not support reconnections
         auto rc = ei_setup_backend_socket(ei_, nullptr);
         if (rc != 0) {
             LOG_DEBUG("ei init error: %s", strerror(-rc));
@@ -427,20 +427,34 @@ bool EiScreen::isPrimary() const
 
 void EiScreen::update_shape()
 {
-    w_ = 1;
-    h_ = 1;
-    x_ = std::numeric_limits<uint32_t>::max();
-    y_ = std::numeric_limits<uint32_t>::max();
+    // the bounding box of all regions: track its right and bottom edges, the
+    // size is the distance from the left and top edges (the edges were used
+    // as the size, too large whenever the regions don't start at 0)
+    std::uint32_t left = std::numeric_limits<std::uint32_t>::max();
+    std::uint32_t top = std::numeric_limits<std::uint32_t>::max();
+    std::uint32_t right = 0;
+    std::uint32_t bottom = 0;
     for (auto it = ei_devices_.begin(); it != ei_devices_.end(); it++) {
         auto idx = 0;
         struct ei_region *r;
         while ((r = ei_device_get_region(*it, idx++)) != nullptr) {
-            x_ = std::min(ei_region_get_x(r), x_);
-            y_ = std::min(ei_region_get_y(r), y_);
-            w_ = std::max(ei_region_get_x(r) + ei_region_get_width(r), w_);
-            h_ = std::max(ei_region_get_y(r) + ei_region_get_height(r), h_);
+            left = std::min(ei_region_get_x(r), left);
+            top = std::min(ei_region_get_y(r), top);
+            right = std::max(ei_region_get_x(r) + ei_region_get_width(r), right);
+            bottom = std::max(ei_region_get_y(r) + ei_region_get_height(r), bottom);
         }
     }
+    if (right <= left || bottom <= top) {
+        // no regions (yet)
+        left = 0;
+        top = 0;
+        right = 1;
+        bottom = 1;
+    }
+    x_ = left;
+    y_ = top;
+    w_ = right - left;
+    h_ = bottom - top;
 
     LOG_NOTE("Logical output size: %dx%d@%d.%d", w_, h_, x_, y_);
     cursor_x_ = x_ + w_ / 2;
@@ -871,6 +885,14 @@ void EiScreen::handle_system_event(const Event& sysevent)
     if (reconnect) {
         cleanup_ei();
         init_ei();
+        if (!use_portal_) {
+            // the portal hands over a new fd once it reconnects; the socket
+            // backend has to be set up again or the new context stays idle
+            auto rc = ei_setup_backend_socket(ei_, nullptr);
+            if (rc != 0) {
+                LOG_ERR("failed to reconnect to eis: %s", strerror(-rc));
+            }
+        }
     }
 }
 
