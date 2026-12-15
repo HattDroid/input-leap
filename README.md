@@ -1,10 +1,10 @@
 # Quantum vKVM
 
-Quantum vKVM is an AI-maintained version of [InputLeap](https://github.com/input-leap/input-leap).
+Quantum vKVM is an AI-coded and human-maintained version of [InputLeap](https://github.com/input-leap/input-leap).
 It aims to fix all of InputLeap's bugs and optimise everything it can, while
-keeping it simple: one keyboard and mouse, several computers.
+keeping it simple: one keyboard and mouse, several computers, zero bug.
 
-It works like a software KVM switch. Move the mouse off the edge of one screen
+It works like a software KVM switch. Move the mouse off the edge of one screen, or press a shortcut
 and it continues on the next computer, with the keyboard and clipboard
 following it.
 
@@ -15,7 +15,7 @@ following it.
 - Its own names: the programs are `qvkvm` (GUI), `qvkvms` (server), `qvkvmc`
   (client) and `qvkvmd` (Windows service); settings and data live under
   `QuantumvKVM`. On first start it offers to import an InputLeap or Barrier
-  setup (settings, certificate and trusted computers), and you can do it later
+  setup (settings, certificate and trusted computers), and you can also do it later
   from the menu. See [doc/importing-old-settings.md](doc/importing-old-settings.md).
 - The Windows installer replaces the InputLeap service.
 
@@ -24,13 +24,14 @@ following it.
 Over 240 changes so far. The ones you are most likely to notice:
 
 **Clipboard**
-- Images are shared between Windows and Linux (as PNG), and the two sides agree
+- Copy and paste no longer breaks or hangs when another program holds the clipboard on
+  Windows, or when an X11 program doesn't answer, or for the countless other reasons
+  why it broke before.
+- Images are shared between Windows and Linux (as PNG or BMP), and the two sides agree
   on which image formats they can both use.
-- Copy and paste no longer hangs when another program holds the clipboard on
-  Windows, or when an X11 program doesn't answer.
-- Non-ASCII text (accents, other alphabets) is no longer lost on Linux.
+- Non-ASCII text (accents, non-latin alphabets) is no longer lost on Linux.
 - Large clipboards and images arrive whole on X11 (INCR transfers, chunking,
-  64-bit properties, BMP headers and palettes were all broken).
+  64-bit properties, BMP headers and palettes were all broken before).
 - Windows uses the modern clipboard listener instead of the fragile viewer
   chain, and no longer doubles line ends or chokes on odd HTML and bitmaps.
 
