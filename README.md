@@ -91,6 +91,15 @@ Windows installer and Linux packages are on the
 | Linux, Wayland (via `libei` / portal) | Supported; clipboard sharing not available |
 | macOS | Code kept from InputLeap, not tested here |
 
+### Help wanted: macOS and Wayland
+
+Quantum vKVM is tested on Windows and on Linux with X11 only. **Contributors and
+maintainers are needed for macOS and for Wayland**: people who can build,
+test and fix it there. On macOS the code is InputLeap's, unchanged and
+untested. On Wayland, input sharing works but clipboard sharing still has to be
+written (through the desktop's clipboard portal or the data-control protocol).
+If you can help, please open an issue or a pull request.
+
 ## Usage
 
 1. Install and run Quantum vKVM on every computer that will share the keyboard
