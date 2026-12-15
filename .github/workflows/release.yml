@@ -339,7 +339,7 @@ jobs:
     name: macOS
     needs: prepare
     if: github.event_name == 'push' || inputs.macos
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     continue-on-error: true
     defaults:
       run:
@@ -355,7 +355,7 @@ jobs:
         with:
           version: '6.8.*'
           cache: true
-          cache-key-prefix: macos-latest-Qt6.8
+          cache-key-prefix: macos-15-intel-Qt6.8
 
       - run: brew install ninja
 
@@ -364,7 +364,7 @@ jobs:
         uses: actions/cache@v4.2.4
         with:
           path: ${{ env.OPENSSL_DIR }}
-          key: macos-latest-openssl-universal-${{ env.OPENSSL_VERSION }}-${{ env.MIN_MACOS }}
+          key: macos-15-intel-openssl-universal-${{ env.OPENSSL_VERSION }}-${{ env.MIN_MACOS }}
 
       # one OpenSSL for both Intel and Apple Silicon
       - name: Build OpenSSL

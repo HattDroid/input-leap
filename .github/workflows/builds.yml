@@ -226,7 +226,7 @@ jobs:
   # untested platforms: their failure does not fail the run
   macos:
     name: macOS
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     continue-on-error: true
     defaults:
       run:
@@ -239,7 +239,7 @@ jobs:
         with:
           version: '6.8.*'
           cache: true
-          cache-key-prefix: macos-latest-Qt6.8
+          cache-key-prefix: macos-15-intel-Qt6.8
 
       - run: brew install ninja openssl@3
 
