@@ -30,7 +30,6 @@
 #include <QSaveFile>
 #include <QSettings>
 #include <QStringList>
-#include <QTemporaryFile>
 
 #include <array>
 #include <cstdint>
@@ -210,39 +209,63 @@ private:
     std::vector<Entry> entries_;
 };
 
+// What backup_old_config managed to do.
+struct BackupResult {
+    QString path;         // the zip, empty if no backup could be written
+    QString error;        // why not, when path is empty
+    QStringList skipped;  // files that could not be read and are not in the backup
+};
+
 // Packs the old settings and folders into
-// <profile>/Backups/<name>-backup-<date>-<time>.zip; returns its path, or an
-// empty string if the backup could not be written. Log files are left out to
-// keep it small.
-QString backup_old_config(const OldConfigSource& source)
+// <profile>/Backups/<name>-backup-<date>-<time>.zip. Log files are left out to
+// keep it small. A file that can not be read (locked, no access) is left out
+// and listed, rather than failing the whole backup.
+BackupResult backup_old_config(const OldConfigSource& source)
 {
+    BackupResult result;
     ZipWriter zip;
     QStringList locations;
+
+    const QString backup_dir =
+        QString::fromStdString((DataDirectories::profile() / "Backups").u8string());
+    if (!QDir().mkpath(backup_dir)) {
+        result.error = tr("The folder %1 could not be created.")
+                           .arg(QDir::toNativeSeparators(backup_dir));
+        return result;
+    }
+    const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
 
     auto old_settings = old_settings_of(source.app);
     const auto keys = old_settings->allKeys();
     if (!keys.isEmpty()) {
-        // an INI copy works the same for the registry, .conf and .plist
-        QTemporaryFile ini_file;
-        if (!ini_file.open()) {
-            return {};
-        }
-        ini_file.close();
+        // an INI copy works the same for the registry, .conf and .plist; it is
+        // written next to the backup (not in the temp folder) and removed again
+        const QString ini_path = backup_dir + QStringLiteral("/") + source.name +
+                                 QStringLiteral("-settings-") + stamp + QStringLiteral(".ini");
+        QFile::remove(ini_path);
         {
-            QSettings ini(ini_file.fileName(), QSettings::IniFormat);
+            QSettings ini(ini_path, QSettings::IniFormat);
             for (const auto& key : keys) {
                 ini.setValue(key, old_settings->value(key));
             }
             ini.sync();
             if (ini.status() != QSettings::NoError) {
-                return {};
+                QFile::remove(ini_path);
+                result.error = tr("The settings could not be written to %1.")
+                                   .arg(QDir::toNativeSeparators(ini_path));
+                return result;
             }
         }
-        QFile ini_read(ini_file.fileName());
+        QFile ini_read(ini_path);
         if (!ini_read.open(QIODevice::ReadOnly)) {
-            return {};
+            result.error = tr("%1 could not be read back: %2")
+                               .arg(QDir::toNativeSeparators(ini_path), ini_read.errorString());
+            QFile::remove(ini_path);
+            return result;
         }
         zip.add(QStringLiteral("settings.ini"), ini_read.readAll(), QDateTime::currentDateTime());
+        ini_read.close();
+        QFile::remove(ini_path);
         locations << QStringLiteral("settings.ini = ") +
                      QDir::toNativeSeparators(old_settings->fileName());
     }
@@ -262,11 +285,17 @@ QString backup_old_config(const OldConfigSource& source)
             }
             QFile file(file_path);
             if (!file.open(QIODevice::ReadOnly)) {
-                return {};
+                result.skipped << QDir::toNativeSeparators(file_path) + QStringLiteral(" (") +
+                                  file.errorString() + QStringLiteral(")");
+                continue;
             }
             zip.add(prefix + QDir(dir).relativeFilePath(file_path), file.readAll(),
                     QFileInfo(file_path).lastModified());
         }
+    }
+    if (!result.skipped.isEmpty()) {
+        locations << QString() << QStringLiteral("Files that could not be read and are not included:")
+                  << result.skipped;
     }
 
     zip.add(QStringLiteral("locations.txt"),
@@ -275,25 +304,23 @@ QString backup_old_config(const OldConfigSource& source)
              locations.join(QStringLiteral("\n")) + QStringLiteral("\n")).toUtf8(),
             QDateTime::currentDateTime());
 
-    const QString backup_dir =
-        QString::fromStdString((DataDirectories::profile() / "Backups").u8string());
-    if (!QDir().mkpath(backup_dir)) {
-        return {};
-    }
     const QString backup_path = backup_dir + QStringLiteral("/") + source.name +
-        QStringLiteral("-backup-") +
-        QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss")) +
-        QStringLiteral(".zip");
+        QStringLiteral("-backup-") + stamp + QStringLiteral(".zip");
 
     QSaveFile out(backup_path);
     if (!out.open(QIODevice::WriteOnly)) {
-        return {};
+        result.error = tr("%1 could not be created: %2")
+                           .arg(QDir::toNativeSeparators(backup_path), out.errorString());
+        return result;
     }
     const QByteArray data = zip.finish();
     if (out.write(data) != data.size() || !out.commit()) {
-        return {};
+        result.error = tr("%1 could not be written: %2")
+                           .arg(QDir::toNativeSeparators(backup_path), out.errorString());
+        return result;
     }
-    return QDir::toNativeSeparators(backup_path);
+    result.path = QDir::toNativeSeparators(backup_path);
+    return result;
 }
 
 bool confirm_delete(QWidget* parent, const OldConfigSource& source)
@@ -376,13 +403,15 @@ void import_old_config(const QString& name, bool delete_old, QSettings& settings
         }
 
         // nothing is changed unless the old install was backed up first
-        const QString backup_path = backup_old_config(source);
-        if (backup_path.isEmpty()) {
+        const BackupResult backup = backup_old_config(source);
+        if (backup.path.isEmpty()) {
             QMessageBox::warning(nullptr, tr("Import settings"),
                                  tr("The %1 files and settings could not be backed up, so "
-                                    "nothing was imported or deleted.").arg(name));
+                                    "nothing was imported or deleted.").arg(name) +
+                                 QStringLiteral("\n\n") + backup.error);
             return;
         }
+        const QString& backup_path = backup.path;
 
         auto old_settings = old_settings_of(source.app);
         const auto keys = old_settings->allKeys();
@@ -401,6 +430,11 @@ void import_old_config(const QString& name, bool delete_old, QSettings& settings
         QStringList lines;
         lines << tr("A backup of the %1 files and settings was saved to:\n%2\n")
                      .arg(name, backup_path);
+        if (!backup.skipped.isEmpty()) {
+            lines << tr("These files could not be read, so they are not in the backup:") +
+                     QStringLiteral("\n") + backup.skipped.join(QStringLiteral("\n")) +
+                     QStringLiteral("\n");
+        }
         if (keys.isEmpty()) {
             lines << tr("No %1 settings were found.").arg(name);
         } else if (settings_ok) {
@@ -419,6 +453,8 @@ void import_old_config(const QString& name, bool delete_old, QSettings& settings
         if (delete_old) {
             if (!settings_ok || (has_ssl && !ssl_imported)) {
                 lines << tr("Nothing was deleted because the import was not complete.");
+            } else if (!backup.skipped.isEmpty()) {
+                lines << tr("Nothing was deleted because some files are not in the backup.");
             } else {
                 old_settings->clear();
                 old_settings->sync();
