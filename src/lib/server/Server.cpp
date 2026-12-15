@@ -1087,26 +1087,22 @@ Server::sendOptions(BaseClientProxy* client) const
 {
 	OptionsList optionsList;
 
-	// look up options for client
-	const Config::ScreenOptions* options =
-						m_config->getOptions(getName(client));
-	if (options != nullptr) {
-		// convert options to a more convenient form for sending
-		optionsList.reserve(2 * options->size());
-        for (auto index = options->begin(); index != options->end(); ++index) {
-			optionsList.push_back(index->first);
-            optionsList.push_back(static_cast<std::uint32_t>(index->second));
+	// global options first, then the screen's own: the screen applies them
+	// in order, so the screen's own options win.  the screen's came first,
+	// so a global option overrode the same option set for one screen.
+	const Config::ScreenOptions* lists[] = {
+		m_config->getOptions(""),
+		m_config->getOptions(getName(client))
+	};
+	for (const Config::ScreenOptions* options : lists) {
+		if (options == nullptr) {
+			continue;
 		}
-	}
-
-	// look up global options
-	options = m_config->getOptions("");
-	if (options != nullptr) {
 		// convert options to a more convenient form for sending
 		optionsList.reserve(optionsList.size() + 2 * options->size());
-        for (auto index = options->begin(); index != options->end(); ++index) {
+		for (auto index = options->begin(); index != options->end(); ++index) {
 			optionsList.push_back(index->first);
-            optionsList.push_back(static_cast<std::uint32_t>(index->second));
+			optionsList.push_back(static_cast<std::uint32_t>(index->second));
 		}
 	}
 
