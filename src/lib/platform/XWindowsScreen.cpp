@@ -102,8 +102,11 @@ XWindowsScreen::XWindowsScreen(
 	s_screen = this;
 
     // initializes Xlib support for concurrent threads.
-    if (m_impl->XInitThreads() == 0)
+    if (m_impl->XInitThreads() == 0) {
+        s_screen = nullptr;
+        delete m_impl;
         throw std::runtime_error("XInitThreads() returned zero");
+    }
 
 	// set the X I/O error handler so we catch the display disconnecting
     m_impl->XSetIOErrorHandler(&XWindowsScreen::ioErrorHandler);
@@ -123,9 +126,19 @@ XWindowsScreen::XWindowsScreen(
             LOG_WARN("Running against Xwayland. InputLeap will not work as expected");
 	}
 	catch (...) {
+        // the destructor won't run: undo everything done so far, so that
+        // a retry (the display isn't up yet, say) starts from scratch
+        delete m_keyState;
+        delete m_screensaver;
         if (m_display != nullptr) {
+            if (m_window != None) {
+                m_impl->XDestroyWindow(m_display, m_window);
+            }
             m_impl->XCloseDisplay(m_display);
 		}
+        m_impl->XSetIOErrorHandler(nullptr);
+        s_screen = nullptr;
+        delete m_impl;
 		throw;
     }
 
