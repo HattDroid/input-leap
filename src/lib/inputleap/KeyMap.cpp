@@ -267,6 +267,15 @@ const KeyMap::KeyItem* KeyMap::mapKey(Keystrokes& keys, KeyID id, std::int32_t g
         return nullptr;
     }
 
+    // nothing can be mapped without a keyboard map (e.g. before libei has
+    // sent one), and the active group comes from the system, which may
+    // know more groups than the map: both indexed past the modifier table
+    if (getNumGroups() == 0) {
+        LOG_DEBUG1("no keyboard map, cannot map key %04x", id);
+        return nullptr;
+    }
+    group = getEffectiveGroup(group, 0);
+
     const KeyItem* item;
     switch (id) {
     case kKeyShift_L:
