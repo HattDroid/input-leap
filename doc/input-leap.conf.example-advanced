@@ -28,12 +28,12 @@ end
 
 section: links
 	desktop1:
-		top = desktop2 (0, 50)
+		up = desktop2 (0, 50)
 		right = desktop2 (50, 100)
 		left = laptop
 
 	desktop2:
-		bottom (0, 50) = desktop1
+		down (0, 50) = desktop1
 		left (50, 100) = desktop1
 
 	laptop:
@@ -44,6 +44,6 @@ end
 # One way to find the actual name of a computer is to run hostname from a command window
 section: aliases
 	# Laptop is actually known as John-Smiths-MacBook-3.local
-	John-Smiths-MacBook-3.local:
-		laptop
+	laptop:
+		John-Smiths-MacBook-3.local
 end
