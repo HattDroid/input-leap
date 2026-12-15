@@ -24,6 +24,7 @@
 #include "AppConfig.h"
 #include "SetupWizard.h"
 #include "OldConfigImport.h"
+#include "common/DataDirectories.h"
 
 #include <QtCore>
 #include <QtGui>
@@ -113,7 +114,12 @@ int main(int argc, char* argv[])
     int result = 0;
     bool restart = false;
     {
-	QSettings settings;
+    // one settings file in the profile folder, next to the certificate and
+    // fingerprints, on every platform (not the Windows registry)
+    const QString profile_dir =
+        QString::fromStdString(qvkvm::DataDirectories::profile().u8string());
+    QDir().mkpath(profile_dir);
+	QSettings settings(profile_dir + QStringLiteral("/QuantumvKVM.conf"), QSettings::IniFormat);
     // importing replaces the settings, so it runs before anything reads them
     const QString pending_import = settings.value(kPendingImportKey).toString();
     if (!pending_import.isEmpty()) {

@@ -40,8 +40,8 @@ struct OldConfigChoice {
 };
 
 // settings keys holding an import to run at the next start
-extern const char kPendingImportKey[];
-extern const char kPendingImportDeleteKey[];
+inline constexpr char kPendingImportKey[] = "pendingImportFrom";
+inline constexpr char kPendingImportDeleteKey[] = "pendingImportDelete";
 
 // InputLeap and Barrier installs found on this computer
 QList<OldConfigSource> find_old_configs();

@@ -39,9 +39,6 @@
 
 using qvkvm::DataDirectories;
 
-const char kPendingImportKey[] = "pendingImportFrom";
-const char kPendingImportDeleteKey[] = "pendingImportDelete";
-
 namespace {
 
 QString tr(const char* text)

@@ -83,11 +83,19 @@ deleted on Linux and macOS.
 
 ## Where Quantum vKVM keeps its own
 
-| System | Settings | Folder |
-| --- | --- | --- |
-| Linux | `~/.config/QuantumvKVM/QuantumvKVM.conf` | `~/.config/QuantumvKVM/` |
-| Windows | Registry `HKEY_CURRENT_USER\Software\QuantumvKVM\QuantumvKVM` | `%LOCALAPPDATA%\QuantumvKVM\` |
-| macOS | `~/Library/Preferences/com.QuantumvKVM.QuantumvKVM.plist` | `~/Library/Application Support/QuantumvKVM/` |
+Everything is in one folder:
 
-The certificate is `SSL/QuantumvKVM.pem`; the fingerprints use the same file
-names as above.
+| System | Folder |
+| --- | --- |
+| Linux | `~/.config/QuantumvKVM/` |
+| Windows | `%LOCALAPPDATA%\QuantumvKVM\` |
+| macOS | `~/Library/Application Support/QuantumvKVM/` |
+
+It contains:
+
+- `QuantumvKVM.conf`: all GUI settings, including the server layout. It's a
+  plain text file, and on Windows it replaces the registry.
+- `SSL/QuantumvKVM.pem`: the certificate.
+- `SSL/Fingerprints/`: `Local.txt`, `TrustedServers.txt`, `TrustedClients.txt`.
+- `qvkvm.log`: the default log file, when logging to a file is on.
+- `Backups/`: zip backups made by imports.

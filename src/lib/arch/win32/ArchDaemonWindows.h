@@ -146,12 +146,5 @@ private:
 #define DEFAULT_DAEMON_NAME _T("QuantumvKVM")
 #define DEFAULT_DAEMON_INFO _T("Manages the Quantum vKVM foreground processes.")
 
-static const TCHAR* const g_daemonKeyPath[] = {
-    _T("SOFTWARE"),
-    _T("The QuantumvKVM Project"),
-    _T("QuantumvKVM"),
-    _T("Service"),
-    nullptr
-};
 
 } // namespace qvkvm

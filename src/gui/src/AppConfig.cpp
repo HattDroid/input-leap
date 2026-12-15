@@ -18,6 +18,7 @@
 
 #include "AppConfig.h"
 #include "QUtility.h"
+#include "common/DataDirectories.h"
 
 #include <QtCore>
 #include <QtNetwork>
@@ -25,12 +26,10 @@
 #if defined(Q_OS_WIN)
 const char AppConfig::server_name_[] = "qvkvms.exe";
 const char AppConfig::client_name_[] = "qvkvmc.exe";
-const char AppConfig::log_dir_[] = "log/";
 #define DEFAULT_PROCESS_MODE Service
 #else
 const char AppConfig::server_name_[] = "qvkvms";
 const char AppConfig::client_name_[] = "qvkvmc";
-const char AppConfig::log_dir_[] = "/var/log/";
 #define DEFAULT_PROCESS_MODE Desktop
 #endif
 
@@ -87,13 +86,9 @@ const QString &AppConfig::logFilename() const { return m_LogFilename; }
 
 QString AppConfig::log_dir() const
 {
-#if defined(Q_OS_WIN)
-    // on windows, we want to log to program files
-    return program_dir() + "log/";
-#else
-    // on unix, we'll log to the standard log dir
-    return "/var/log/";
-#endif
+    // the profile folder, with the settings: the program folder and /var/log
+    // are not writable by a normal user
+    return QString::fromStdString(qvkvm::DataDirectories::profile().u8string()) + "/";
 }
 
 QString AppConfig::program_dir() const

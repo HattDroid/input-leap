@@ -143,5 +143,4 @@ protected:
 
         static const char server_name_[];
         static const char client_name_[];
-        static const char log_dir_[];
 };
