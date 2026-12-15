@@ -623,8 +623,14 @@ MultiplexerJobStatus TCPSocket::serviceConnected(ISocketMultiplexerJob* job,
             readResult = kNew;
         }
         catch (XArchNetwork& e) {
-            // ignore other read error
+            // any other read error (a timed out or unreachable peer) is
+            // fatal too: it was only logged, so the socket stayed readable
+            // and was serviced again and again, and the dead connection
+            // was never noticed
             LOG_WARN("error reading socket: %s", e.what());
+            sendEvent(EventType::SOCKET_DISCONNECTED);
+            onDisconnected();
+            readResult = kNew;
         }
     }
 
