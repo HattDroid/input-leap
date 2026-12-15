@@ -99,3 +99,9 @@ It contains:
 - `SSL/Fingerprints/`: `Local.txt`, `TrustedServers.txt`, `TrustedClients.txt`.
 - `qvkvm.log`: the default log file, when logging to a file is on.
 - `Backups/`: zip backups made by imports.
+
+On Windows the background service also keeps its own settings (the command it
+runs, whether it runs elevated, its log level and log file) in
+`%PROGRAMDATA%\QuantumvKVM\service.conf`, next to its log `qvkvmd.log`. That
+folder can only be changed by administrators, because the service starts
+whatever command is written there. Quantum vKVM stores nothing in the registry.
