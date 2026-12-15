@@ -13,6 +13,9 @@ name: Release
 # The Windows installer and the Ubuntu 22.04/24.04 and Debian 12 packages are required:
 # if one of them fails, nothing is published. The others are published when they build.
 #
+# Files that have not been tried on a real machine end in _UNTESTED. Only the Windows
+# installer and the Ubuntu 24.04 package (used on Linux Mint 22) are tested.
+#
 # When a build fails, its last error lines are shown as an annotation on the run.
 on:
   push:
@@ -131,7 +134,7 @@ jobs:
           New-Item -ItemType Directory -Path out | Out-Null
           Copy-Item build\installer-inno\bin\*.exe out\
           # the same programs as the installer, to run without installing
-          Compress-Archive -Path build\qvkvm-install\* -DestinationPath "out\QuantumvKVM-$env:VERSION-windows-x64.zip"
+          Compress-Archive -Path build\qvkvm-install\* -DestinationPath "out\QuantumvKVM-$env:VERSION-windows-x64_UNTESTED.zip"
           Get-ChildItem out
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -167,22 +170,27 @@ jobs:
       matrix:
         include:
           - name: ubuntu-22-04
+            tested: false
             image: "ubuntu:22.04"
             wayland: false
             optional: false
           - name: ubuntu-24-04
+            tested: true
             image: "ubuntu:24.04"
             wayland: false
             optional: false
           - name: ubuntu-26-04
+            tested: false
             image: "ubuntu:26.04"
             wayland: true
             optional: true
           - name: debian-12
+            tested: false
             image: "debian:bookworm"
             wayland: false
             optional: false
           - name: debian-13
+            tested: false
             image: "debian:trixie"
             wayland: true
             optional: true
@@ -225,8 +233,10 @@ jobs:
 
           mkdir -p "$GITHUB_WORKSPACE/out"
           # one package per distribution, so their names must differ
+          suffix=
+          [ "${{ matrix.tested }}" = true ] || suffix=_UNTESTED
           for f in ../qvkvm_*_amd64.deb; do
-            mv "$f" "$GITHUB_WORKSPACE/out/qvkvm_${VERSION}_${{ matrix.name }}_amd64.deb"
+            mv "$f" "$GITHUB_WORKSPACE/out/qvkvm_${VERSION}_${{ matrix.name }}_amd64${suffix}.deb"
           done
           ls -l "$GITHUB_WORKSPACE/out"
         env:
@@ -301,7 +311,7 @@ jobs:
           fi
           mkdir out
           find rpms -name 'qvkvm-*.rpm' ! -name '*debuginfo*' ! -name '*debugsource*' \
-            -exec cp {} "out/qvkvm-$VERSION-$distro.x86_64.rpm" \;
+            -exec cp {} "out/qvkvm-$VERSION-$distro.x86_64_UNTESTED.rpm" \;
           ls -l out
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -389,7 +399,7 @@ jobs:
                 -DQVKVM_VERSION_DESC=release 2>&1 | tee -a build.log
           cmake --build build --parallel 2>&1 | tee -a build.log
           mkdir out
-          cp build/bundle/QuantumvKVM-*.dmg "out/QuantumvKVM-$VERSION-macos-universal.dmg"
+          cp build/bundle/QuantumvKVM-*.dmg "out/QuantumvKVM-$VERSION-macos-universal_UNTESTED.dmg"
           ls -l out
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -435,7 +445,7 @@ jobs:
             need "QuantumvKVMSetup-$VERSION-*.exe"
           fi
           if [ "$DEB" != skipped ]; then
-            for d in ubuntu-22-04 ubuntu-24-04 debian-12; do need "qvkvm_${VERSION}_${d}_amd64.deb"; done
+            for d in ubuntu-22-04 ubuntu-24-04 debian-12; do need "qvkvm_${VERSION}_${d}_amd64*.deb"; done
           fi
           if [ -n "$missing" ]; then
             echo "::error::Nothing published, these required packages did not build:$missing"
@@ -464,7 +474,7 @@ jobs:
               f=${f#release/}
               case "$f" in
                 *.exe)            what='Windows 10/11 installer (replaces an InputLeap install)' ;;
-                *windows-x64.zip) what='Windows 10/11, without installer' ;;
+                *windows-x64*.zip) what='Windows 10/11, without installer' ;;
                 *ubuntu-22-04*)   what='Ubuntu 22.04' ;;
                 *ubuntu-24-04*)   what='Ubuntu 24.04, Linux Mint 22' ;;
                 *ubuntu-26-04*)   what='Ubuntu 26.04 (with Wayland support)' ;;
@@ -477,6 +487,9 @@ jobs:
               esac
               echo "| $what | \`$f\` |"
             done
+            echo
+            echo 'Files ending in `_UNTESTED` are built the same way but have not been tried on a real machine'
+            echo 'yet. Reports of whether they work are welcome.'
             echo
             echo 'Install a Linux package with your package manager, e.g.'
             echo "\`sudo apt install ./qvkvm_${VERSION}_ubuntu-24-04_amd64.deb\`."
