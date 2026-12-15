@@ -269,23 +269,15 @@ XWindowsKeyState::fakeKey(const Keystroke& keystroke)
         else {
             LOG_DEBUG1("  group %+d", keystroke.m_data.m_group.m_group);
             if (m_xkb != nullptr) {
-                // the current group plus the offset, wrapped over the
-                // keyboard's groups.  (this passed the current group as a
-                // keycode to getEffectiveGroup(): keycodes below 8 have no
-                // groups, so it divided by zero)
-                int numGroups = 0;
-                for (int i = m_xkb->min_key_code; i <= m_xkb->max_key_code; ++i) {
-                    numGroups = std::max(numGroups,
-                            m_impl->do_XkbKeyNumGroups(m_xkb, static_cast<KeyCode>(i)));
-                }
-                if (numGroups > 0) {
-                    int group = (pollActiveGroup() + keystroke.m_data.m_group.m_group) % numGroups;
-                    if (group < 0) {
-                        group += numGroups;
-                    }
-                    if (m_impl->XkbLockGroup(m_display, XkbUseCoreKbd, group) == False) {
-                        LOG_DEBUG1("XkbLockGroup request not sent");
-                    }
+                // the current group plus the offset, wrapped over the key
+                // map's groups.  (this called this class's
+                // getEffectiveGroup(KeyCode, group), which hides the base
+                // one: the current group became a keycode, and keycodes
+                // below 8 have no groups, so it divided by zero)
+                std::int32_t group = KeyState::getEffectiveGroup(pollActiveGroup(),
+                                                keystroke.m_data.m_group.m_group);
+                if (m_impl->XkbLockGroup(m_display, XkbUseCoreKbd, group) == False) {
+                    LOG_DEBUG1("XkbLockGroup request not sent");
                 }
             }
             else
