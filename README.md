@@ -17,13 +17,61 @@ following it.
   `QuantumvKVM`. On first start it offers to import an InputLeap or Barrier
   setup (settings, certificate and trusted computers), and you can do it later
   from the menu. See [doc/importing-old-settings.md](doc/importing-old-settings.md).
-  The Windows installer replaces the InputLeap service.
-- What's different is the code: reliability fixes (clipboard, stuck modifier
-  keys, drag and drop, disconnects, leaks, threading), lower memory and CPU use,
-  and dead code removed.
+- The Windows installer replaces the InputLeap service.
 
-The code is reviewed and changed with an AI assistant, and every build is tested
-on real machines before it's marked good.
+## What's fixed compared to InputLeap
+
+Over 240 changes so far. The ones you are most likely to notice:
+
+**Clipboard**
+- Images are shared between Windows and Linux (as PNG), and the two sides agree
+  on which image formats they can both use.
+- Copy and paste no longer hangs when another program holds the clipboard on
+  Windows, or when an X11 program doesn't answer.
+- Non-ASCII text (accents, other alphabets) is no longer lost on Linux.
+- Large clipboards and images arrive whole on X11 (INCR transfers, chunking,
+  64-bit properties, BMP headers and palettes were all broken).
+- Windows uses the modern clipboard listener instead of the fragile viewer
+  chain, and no longer doubles line ends or chokes on odd HTML and bitmaps.
+
+**Keyboard and mouse**
+- Modifier keys (Shift, Ctrl, Alt, Win) no longer get stuck on Windows.
+- AltGr, the compose table, Unicode keys and keyboard-layout changes work
+  correctly on X11.
+- Diagonal scrolling isn't dropped, switching at the bottom edge works, and the
+  cursor starts in the right place.
+- Hotkeys survive a configuration reload.
+
+**Connection and reliability**
+- The server keeps trying to listen after a failed bind and after waking from
+  sleep, instead of giving up.
+- Disconnects, half-finished TLS handshakes and broken messages are handled
+  cleanly instead of hanging or crashing.
+- Dozens of crashes, deadlocks, race conditions and memory leaks fixed across
+  the server, client, sockets, threads and event queue.
+
+**Windows service**
+- Start, Stop and Quit really start and stop the service and its programs.
+- The Elevate settings ("Never", "As needed", "Always") behave as described.
+- The keyboard hooks come back after the lock screen or a desktop switch.
+- The firewall rule follows the server program, so a changed port works.
+
+**Settings**
+- No settings on command lines and nothing in the registry: everything is in
+  one `QuantumvKVM.conf` in your profile folder, next to the server layout,
+  certificate and trusted computers. The Windows service keeps its few
+  settings in an administrator-only file in `%ProgramData%\QuantumvKVM`.
+- Import from InputLeap or Barrier, with a backup made first.
+
+**Performance**
+- Less CPU when idle (no more waking every 25 ms on X11) and less copying of
+  clipboard data, logs and network buffers.
+
+**GUI**
+- Fixes to the server layout grid, hotkey and action editing, the log window,
+  cancelling dialogs, and Stop while connecting.
+
+The full list is in the [commit history](https://github.com/HattDroid/input-leap/commits/quantum-vkvm).
 
 ## Platforms
 
