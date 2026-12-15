@@ -48,7 +48,6 @@ class QComboBox;
 class QTabWidget;
 class QCheckBox;
 class QRadioButton;
-class QTemporaryFile;
 class QMessageBox;
 
 class LogDialog;
@@ -89,7 +88,6 @@ class MainWindow : public QMainWindow
         AppConnectionState connection_state() const { return connection_state_; }
         QString hostname() const;
         QString configFilename();
-        QString address();
         QString appPath(const QString& name);
         void open();
         QString getScreenName();
@@ -185,7 +183,6 @@ public slots:
         QByteArray stderr_partial_line_;
         AppConnectionState connection_state_ = AppConnectionState::DISCONNECTED;
         ServerConfig m_ServerConfig;
-        QTemporaryFile* m_pTempConfigFile;
         QString m_ServerConfigFilename;     // passed to the last server started
         QSystemTrayIcon* m_pTrayIcon;
         QMenu* m_pTrayIconMenu;

@@ -93,15 +93,21 @@ Everything is in one folder:
 
 It contains:
 
-- `QuantumvKVM.conf`: all GUI settings, including the server layout. It's a
-  plain text file, and on Windows it replaces the registry.
+- `QuantumvKVM.conf`: all settings. It's a plain text file, and on Windows it
+  replaces the registry. The server (`qvkvms`) and client (`qvkvmc`) read
+  their settings from it too: the GUI starts them with `--settings`, not with
+  the settings on the command line.
+- `server.conf`: the server layout, in the server's own format, written by
+  the GUI each time it starts the server (unless you chose your own
+  configuration file).
 - `SSL/QuantumvKVM.pem`: the certificate.
 - `SSL/Fingerprints/`: `Local.txt`, `TrustedServers.txt`, `TrustedClients.txt`.
 - `qvkvm.log`: the default log file, when logging to a file is on.
 - `Backups/`: zip backups made by imports.
 
-On Windows the background service also keeps its own settings (the command it
-runs, whether it runs elevated, its log level and log file) in
+On Windows the background service also keeps its own settings (which program
+it starts and for which profile folder, whether it runs elevated, its log level
+and log file) in
 `%PROGRAMDATA%\QuantumvKVM\service.conf`, next to its log `qvkvmd.log`. That
 folder can only be changed by administrators, because the service starts
 whatever command is written there. Quantum vKVM stores nothing in the registry.

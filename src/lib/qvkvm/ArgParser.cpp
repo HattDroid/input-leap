@@ -22,9 +22,12 @@
 #include "qvkvm/ServerArgs.h"
 #include "qvkvm/ClientArgs.h"
 #include "qvkvm/ArgsBase.h"
+#include "qvkvm/SettingsFile.h"
+#include "common/DataDirectories.h"
 #include "base/Log.h"
 #include "base/String.h"
 #include "io/filesystem.h"
+#include <algorithm>
 #include <iterator>
 
 #ifdef WINAPI_MSWINDOWS
@@ -96,6 +99,17 @@ Argv::contains(const char *name)
     return false;
 }
 
+const char*
+Argv::value_of(const char *name)
+{
+    for (auto it = m_argv.begin(); it != m_argv.end(); it++) {
+        if (strcmp(*it, name) == 0) {
+            auto next = std::next(it);
+            return next == m_argv.end() ? nullptr : *next;
+        }
+    }
+    return nullptr;
+}
 
 ArgsBase* ArgParser::m_argsBase = nullptr;
 
@@ -120,6 +134,8 @@ ArgParser::parseServerArgs(ServerArgs& args, int argc, const char* const* argv)
         args.use_x11 = use_x11(a);
         args.use_ei = !args.use_x11;
 #endif
+
+        apply_settings_file(a, &args, nullptr);
 
         while (!a.empty()) {
             const char *optarg = nullptr;
@@ -178,6 +194,8 @@ ArgParser::parseClientArgs(ClientArgs& args, int argc, const char* const* argv)
         args.use_x11 = use_x11(a);
         args.use_ei = !args.use_x11;
 #endif
+
+        apply_settings_file(a, nullptr, &args);
 
         while (!a.empty()) {
             const char *optarg = nullptr;
@@ -449,7 +467,13 @@ ArgParser::parseGenericArgs(Argv& argv)
         argsBase().m_enableCrypto = false;
     }
     else if (argv.shift("--profile-dir", nullptr, &optarg)) {
-        argsBase().m_profileDirectory = qvkvm::fs::u8path(optarg);
+        // (a Windows path is passed in quotes, which may have been kept)
+        std::string dir(optarg);
+        removeDoubleQuotes(dir);
+        argsBase().m_profileDirectory = qvkvm::fs::u8path(dir);
+    }
+    else if (argv.shift("--settings")) {
+        // read before the other arguments, in apply_settings_file()
     }
     else if (argv.shift("--plugin-dir", nullptr, &optarg)) {
         argsBase().m_pluginDirectory = qvkvm::fs::u8path(optarg);
@@ -590,6 +614,110 @@ std::string ArgParser::assembleCommand(std::vector<std::string>& argsArray,
     }
 
     return result;
+}
+
+void
+ArgParser::apply_settings_file(Argv& argv, ServerArgs* server, ClientArgs* client)
+{
+    if (!argv.contains("--settings")) {
+        return;
+    }
+
+    ArgsBase& args = argsBase();
+    args.use_settings_file = true;
+
+    fs::path profile;
+    if (const char* dir = argv.value_of("--profile-dir")) {
+        std::string path(dir);
+        removeDoubleQuotes(path);
+        profile = fs::u8path(path);
+    } else {
+        profile = DataDirectories::profile();
+    }
+
+    const fs::path path = profile / fs::u8path(SettingsFile::kFileName);
+    SettingsFile settings;
+    if (!settings.load(path)) {
+        throw XArgvParserError("could not read the settings file %s", path.u8string().c_str());
+    }
+
+    // the keys and defaults are those of the GUI (AppConfig, MainWindow,
+    // ServerConfig)
+    const std::string name = settings.get("screenName");
+    if (!name.empty()) {
+        args.m_name = name;
+    }
+
+    static const char* const levels[] = {
+        "ERROR", "WARNING", "NOTE", "INFO", "DEBUG", "DEBUG1", "DEBUG2"
+    };
+    const int level_count = static_cast<int>(sizeof(levels) / sizeof(levels[0]));
+    const int level = std::min(std::max(settings.get_int("logLevel", 3), 0), level_count - 1);
+    args.settings_log_filter = levels[level];
+    args.m_logFilter = args.settings_log_filter.c_str();
+
+    // a server or client started by the service (--ipc) doesn't write its
+    // log file: the service writes it
+    if (settings.get_bool("logToFile", false) &&
+        (log_file_with_ipc_ || !argv.contains("--ipc"))) {
+        std::string file = settings.get("logFilename");
+        if (file.empty()) {
+            file = (profile / "qvkvm.log").u8string();
+        }
+        args.settings_log_file = file;
+        args.m_logFile = args.settings_log_file.c_str();
+    }
+
+    if (!settings.get_bool("cryptoEnabled", true)) {
+        args.m_enableCrypto = false;
+    }
+
+#if !defined(WINAPI_XWINDOWS) && !defined(__linux__)
+    if (settings.get_bool("internalConfig/enableDragAndDrop", true)) {
+        args.m_enableDragDrop = true;
+    }
+#endif
+
+#if SYSAPI_WIN32
+    // started by the service and allowed to elevate "as needed": stop on a
+    // desk switch, so that it's started again, elevated or not
+    if (argv.contains("--ipc") &&
+        settings.get_int("elevateModeEnum", settings.get_int("elevateMode", 0)) == 0) {
+        args.m_stopOnDeskSwitch = true;
+    }
+#endif
+
+    const int port = settings.get_int("port", 24800);
+    const bool mirror_selection = settings.get_bool("mirrorSelection", true);
+
+    if (server != nullptr) {
+        server->check_client_certificates = settings.get_bool("requireClientCertificate", false);
+        server->m_mirrorSelection = mirror_selection;
+
+        if (settings.get_bool("useExternalConfig", false)) {
+            server->m_configFile = settings.get("configFile");
+        } else {
+            server->m_configFile = (profile / fs::u8path(SettingsFile::kServerLayoutName)).u8string();
+        }
+
+        const std::string interface_address = settings.get("interface");
+        server->network_address = (interface_address.empty() ? std::string()
+                                                             : "[" + interface_address + "]") +
+                                  ":" + std::to_string(port);
+    }
+
+    if (client != nullptr) {
+        client->m_mirrorSelection = mirror_selection;
+
+        // the server the GUI chose last (found on the network, or typed)
+        std::string host = settings.get("connectTo");
+        if (host.empty()) {
+            host = settings.get("serverHostname");
+        }
+        if (!host.empty()) {
+            client->network_address = "[" + host + "]:" + std::to_string(port);
+        }
+    }
 }
 
 void

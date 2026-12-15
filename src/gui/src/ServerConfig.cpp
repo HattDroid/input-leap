@@ -79,7 +79,7 @@ bool ServerConfig::save(const QString& fileName) const
     return true;
 }
 
-void ServerConfig::save(QFile& file) const
+void ServerConfig::save(QIODevice& file) const
 {
     QTextStream outStream(&file);
     outStream << *this;

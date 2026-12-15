@@ -327,6 +327,8 @@ void DaemonApp::handle_ipc_message(const Event& e)
                 std::vector<std::string> argsArray;
                 ArgParser::splitCommandString(command, argsArray);
                 ArgParser argParser(nullptr);
+                // (the log file of a --settings command is in the settings file)
+                argParser.set_log_file_with_ipc(true);
                 const char** argv = argParser.getArgv(argsArray);
                 ServerArgs serverArgs;
                 ClientArgs clientArgs;

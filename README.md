@@ -50,6 +50,9 @@ The status line on each machine shows when it's running and connected.
 - Scroll Lock on the server keeps the mouse on the current screen.
 - To start with a saved configuration from the command line, use
   `qvkvms --config <path>`.
+- To start the server or client from the command line with the GUI's
+  settings, use `qvkvms --settings` or `qvkvmc --settings`. Options given as
+  well override the settings.
 - Example configurations are in [`doc/`](doc/).
 
 ## Building

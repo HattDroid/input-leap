@@ -108,16 +108,6 @@ void AppConfig::persistLogDir()
     }
 }
 
-const QString AppConfig::logFilenameCmd() const
-{
-    QString filename = m_LogFilename;
-#if defined(Q_OS_WIN)
-    // wrap in quotes in case username contains spaces.
-    filename = QString("\"%1\"").arg(filename);
-#endif
-    return filename;
-}
-
 QString AppConfig::logLevelText() const
 {
     // the level comes from the settings, which may hold anything: indexing

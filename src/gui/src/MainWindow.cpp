@@ -42,6 +42,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QFileDialog>
+#include <QSaveFile>
 #include <QDesktopServices>
 #include <QRegularExpression>
 
@@ -68,6 +69,10 @@ static const char bonjourDownloadUrl[] = "https://support.apple.com/kb/DL999";
 static const char APP_CONFIG_NAME[] = "qvkvm.conf";
 static const QString APP_CONFIG_FILTER(QObject::tr("Quantum vKVM Configurations (*.conf)"));
 #endif
+
+// the server layout written for the server, in the profile folder; the server
+// reads it by this name (qvkvm::SettingsFile::kServerLayoutName)
+static const char kServerLayoutFileName[] = "server.conf";
 static const QString APP_CONFIG_OPEN_FILTER(APP_CONFIG_FILTER + ";;" + allFilesFilter);
 static const QString APP_CONFIG_SAVE_FILTER(APP_CONFIG_FILTER);
 
@@ -113,7 +118,6 @@ MainWindow::MainWindow(QSettings& settings, AppConfig& appConfig) :
     m_AppConfig(&appConfig),
     cmd_app_process_(nullptr),
     m_ServerConfig(&m_Settings, 5, 3, m_AppConfig->screenName(), this),
-    m_pTempConfigFile(nullptr),
     m_pTrayIcon(nullptr),
     m_pTrayIconMenu(nullptr),
     m_AlreadyHidden(false),
@@ -326,7 +330,7 @@ void MainWindow::loadSettings()
 
     ui_->m_pGroupServer->setChecked(settings().value("groupServerChecked", false).toBool());
     ui_->m_pLineEditConfigFile->setText(settings().value("configFile",
-                                                    QDir::homePath() + "/" + APP_CONFIG_NAME).toString());
+        QString::fromStdString(qvkvm::DataDirectories::profile().u8string()) + "/" + APP_CONFIG_NAME).toString());
     ui_->m_pGroupClient->setChecked(settings().value("groupClientChecked", true).toBool());
     ui_->m_pLineEditHostname->setText(settings().value("serverHostname").toString());
 }
@@ -601,10 +605,9 @@ void MainWindow::start_cmd_app()
     QString app;
     QStringList args;
 
-    args << "-f" << "--no-tray" << "--debug" << appConfig().logLevelText();
-
-
-    args << "--name" << getScreenName();
+    // no settings on the command line: the server and client read them from
+    // the settings file (--settings), which is saved first
+    args << "-f" << "--no-tray";
 
     if (desktopMode)
     {
@@ -614,47 +617,33 @@ void MainWindow::start_cmd_app()
     {
         // tell client/server to talk to daemon through ipc.
         args << "--ipc";
-
-#if defined(Q_OS_WIN)
-        // tell the client/server to shut down when a ms windows desk
-        // is switched; this is because we may need to elevate or not
-        // based on which desk the user is in (login always needs
-        // elevation, where as default desk does not).
-        // Note that this is only enabled when Quantum vKVM is set to elevate
-        // 'as needed' (e.g. on a UAC dialog popup) in order to prevent
-        // unnecessary restarts when Quantum vKVM was started elevated or
-        // when it is not allowed to elevate. In these cases restarting
-        // the server is fruitless.
-        if (appConfig().elevateMode() == ElevateAsNeeded) {
-                args << "--stop-on-desk-switch";
-        }
-#endif
     }
 
-#ifndef Q_OS_LINUX
-
-    if (m_ServerConfig.enableDragAndDrop()) {
-        args << "--enable-drag-drop";
-    }
-
-#endif
-
-    if (!m_AppConfig->getCryptoEnabled()) {
-        args << "--disable-crypto";
-    }
+    args << "--settings";
 
 #if defined(Q_OS_WIN)
     // on windows, the profile directory changes depending on the user that
     // launched the process (e.g. when launched with elevation). setting the
     // profile dir on launch ensures it uses the same profile dir is used
     // no matter how its relaunched.
-    args << "--profile-dir" << QString::fromStdString("\"" + qvkvm::DataDirectories::profile().u8string() + "\"");
+    args << "--profile-dir" << QString::fromStdString(qvkvm::DataDirectories::profile().u8string());
 #endif
 
     if ((app_role() == AppRole::Client && !clientArgs(args, app))
         || (app_role() == AppRole::Server && !serverArgs(args, app)))
     {
         stop_cmd_app();
+        return;
+    }
+
+    // what the server or client will read
+    appConfig().saveSettings();
+    saveSettings();
+    if (settings().status() != QSettings::NoError) {
+        stop_cmd_app();
+        show();
+        QMessageBox::critical(this, tr("Cannot save the settings"),
+                              tr("The settings file %1 can not be written.").arg(settings().fileName()));
         return;
     }
 
@@ -673,9 +662,7 @@ void MainWindow::start_cmd_app()
 
     appendLogDebug(QString("command: %1 %2").arg(app, args.join(" ")));
 
-    // the file passed to the server: asking configFilename() again wrote
-    // another temporary file, so the one logged was not the one used, and
-    // the first one was leaked
+    appendLogInfo("settings file: " + settings().fileName());
     if (app_role() == AppRole::Server) {
         appendLogInfo("config file: " + m_ServerConfigFilename);
     }
@@ -707,7 +694,12 @@ void MainWindow::start_cmd_app()
             return;
         }
 #endif
-        QString command(app + " " + args.join(" "));
+        // the service splits the command at spaces outside quotes
+        QStringList quoted;
+        for (const QString& arg : args) {
+            quoted << (arg.contains(' ') ? QString("\"%1\"").arg(arg) : arg);
+        }
+        QString command(app + " " + quoted.join(" "));
         m_IpcClient.sendCommand(command, appConfig().elevateMode());
     }
 }
@@ -738,19 +730,14 @@ bool MainWindow::clientArgs(QStringList& args, QString& app)
     if (appConfig().logToFile())
     {
         appConfig().persistLogDir();
-        args << "--log" << appConfig().logFilenameCmd();
-    }
-
-    if (!appConfig().getMirrorSelection()) {
-        args << "--no-selection-mirror";
     }
 
     // check auto config first, if it is disabled or no server detected,
     // use line edit host name if it is not empty
     if (ui_->m_pCheckBoxAutoConfig->isChecked()) {
         if (ui_->m_pComboServerList->count() != 0) {
-            QString serverIp = ui_->m_pComboServerList->currentText();
-            args << "[" + serverIp + "]:" + QString::number(appConfig().port());
+            // the client reads the server to connect to from the settings
+            settings().setValue("connectTo", ui_->m_pComboServerList->currentText());
             return true;
         }
     } else if (ui_->m_pLineEditHostname->text().isEmpty()) {
@@ -762,7 +749,7 @@ bool MainWindow::clientArgs(QStringList& args, QString& app)
         return false;
     }
 
-    args << "[" + ui_->m_pLineEditHostname->text() + "]:" + QString::number(appConfig().port());
+    settings().setValue("connectTo", ui_->m_pLineEditHostname->text());
 
     return true;
 }
@@ -772,26 +759,23 @@ QString MainWindow::configFilename()
     QString filename;
     if (ui_->m_pRadioInternalConfig->isChecked())
     {
-        // TODO: no need to use a temporary file, since we need it to
-        // be permanent (since it'll be used for Windows services, etc).
-#if !defined(Q_OS_WIN)
-        // the previous one, if not deleted on stopping (e.g. on an automatic
-        // restart), would be left behind.  (kept on Windows, where the
-        // service may still use it, as when stopping.)
-        delete m_pTempConfigFile;
-#endif
-        m_pTempConfigFile = new QTemporaryFile();
-        if (!m_pTempConfigFile->open())
+        // the layout, in the server's own format, next to the settings
+        const QString profile_dir = QString::fromStdString(qvkvm::DataDirectories::profile().u8string());
+        QDir().mkpath(profile_dir);
+        filename = profile_dir + "/" + QString::fromLatin1(kServerLayoutFileName);
+
+        QSaveFile file(filename);
+        bool written = file.open(QIODevice::WriteOnly | QIODevice::Text);
+        if (written) {
+            serverConfig().save(file);
+            written = file.commit();
+        }
+        if (!written)
         {
             QMessageBox::critical(this, tr("Cannot write configuration file"),
-                                  tr("The temporary configuration file required to start Quantum vKVM can not be written."));
+                                  tr("The configuration file %1 required to start Quantum vKVM can not be written.").arg(filename));
             return "";
         }
-
-        serverConfig().save(*m_pTempConfigFile);
-        filename = m_pTempConfigFile->fileName();
-
-        m_pTempConfigFile->close();
     }
     else
     {
@@ -819,14 +803,6 @@ QString MainWindow::hostname() const
     return ui_->m_pLineEditHostname->text();
 }
 
-QString MainWindow::address()
-{
-    QString address = appConfig().networkInterface();
-    if (!address.isEmpty())
-        address = "[" + address + "]";
-    return address + ":" + QString::number(appConfig().port());
-}
-
 QString MainWindow::appPath(const QString& name)
 {
     return appConfig().program_dir() + name;
@@ -852,18 +828,9 @@ bool MainWindow::serverArgs(QStringList& args, QString& app)
     if (appConfig().logToFile())
     {
         appConfig().persistLogDir();
-
-        args << "--log" << appConfig().logFilenameCmd();
     }
 
-    if (!appConfig().getRequireClientCertificate()) {
-        args << "--disable-client-cert-checking";
-    }
-
-    if (!appConfig().getMirrorSelection()) {
-        args << "--no-selection-mirror";
-    }
-
+    // the server reads the layout file's name from the settings
     QString configFilename = this->configFilename();
     if (configFilename.isEmpty()) {
         // no configuration (couldn't be written, or none chosen): the
@@ -871,11 +838,6 @@ bool MainWindow::serverArgs(QStringList& args, QString& app)
         return false;
     }
     m_ServerConfigFilename = configFilename;
-#if defined(Q_OS_WIN)
-    // wrap in quotes in case username contains spaces.
-    configFilename = QString("\"%1\"").arg(configFilename);
-#endif
-    args << "-c" << configFilename << "--address" << address();
 
     return true;
 }
@@ -896,13 +858,6 @@ void MainWindow::stop_cmd_app()
     }
 
     set_connection_state(AppConnectionState::DISCONNECTED);
-
-    // HACK: deleting the object deletes the physical file, which is
-    // bad, since it could be in use by the Windows service!
-#if !defined(Q_OS_WIN)
-    delete m_pTempConfigFile;
-#endif
-    m_pTempConfigFile = nullptr;
 
     // reset so that new connects cause auto-hide.
     m_AlreadyHidden = false;

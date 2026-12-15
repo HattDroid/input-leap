@@ -165,6 +165,9 @@ private:
     "      --enable-crypto      enable the crypto (ssl) plugin (default, deprecated).\n" \
     "      --disable-crypto     disable the crypto (ssl) plugin.\n" \
     "      --profile-dir <path> use named profile directory instead.\n" \
+    "      --settings           read the settings from the GUI's settings file,\n" \
+    "                             QuantumvKVM.conf in the profile directory;\n" \
+    "                             options given as well override it.\n" \
     "      --drop-dir <path>    use named drop target directory instead.\n"
 
 #define HELP_COMMON_INFO_2 \

@@ -52,6 +52,10 @@ public:
     // Return true if the given name is in the argument list
     bool contains(const char *name);
 
+    // Return the argument after the given name, or null if the name isn't in
+    // the list or is the last argument
+    const char* value_of(const char *name);
+
     // True if no more arguments are available
     bool empty() { return m_argv.empty(); }
 
@@ -76,6 +80,11 @@ public:
     bool parseGenericArgs(Argv& argv);
     void setArgsBase(ArgsBase& argsBase) { m_argsBase = &argsBase; }
 
+    //! the service reads the log file from the settings file too: it writes
+    //! the log of a server or client that it started (with --ipc), which
+    //! doesn't write that log itself
+    void set_log_file_with_ipc(bool b) { log_file_with_ipc_ = b; }
+
     static void splitCommandString(std::string& command, std::vector<std::string>& argv);
     static bool searchDoubleQuotes(std::string& command, size_t& left,
                             size_t& right, size_t startPos = 0);
@@ -88,6 +97,9 @@ public:
 
 private:
     void updateCommonArgs(Argv &argv);
+    // with --settings, fills the arguments from the GUI's settings file; the
+    // other arguments given are applied after it, so they win
+    void apply_settings_file(Argv& argv, ServerArgs* server, ClientArgs* client);
 
     static ArgsBase& argsBase() { return *m_argsBase; }
 
@@ -99,6 +111,7 @@ private:
 
 private:
     App* m_app;
+    bool log_file_with_ipc_ = false;
 
     static ArgsBase* m_argsBase;
 };

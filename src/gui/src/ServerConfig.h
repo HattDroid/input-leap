@@ -27,7 +27,7 @@
 class QTextStream;
 class QSettings;
 class QString;
-class QFile;
+class QIODevice;
 class ServerConfigDialog;
 class MainWindow;
 
@@ -70,7 +70,7 @@ class ServerConfig : public BaseConfig
         void saveSettings();
         void loadSettings();
         bool save(const QString& fileName) const;
-        void save(QFile& file) const;
+        void save(QIODevice& file) const;
         int numScreens() const;
         int autoAddScreen(const QString name);
 

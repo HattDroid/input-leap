@@ -67,7 +67,6 @@ class AppConfig: public QObject
         int logLevel() const;
         bool logToFile() const;
         const QString& logFilename() const;
-        const QString logFilenameCmd() const;
         QString logLevelText() const;
         ProcessMode processMode() const;
         bool wizardShouldRun() const;

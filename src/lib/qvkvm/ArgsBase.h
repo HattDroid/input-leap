@@ -20,6 +20,8 @@
 
 #include "io/filesystem.h"
 
+#include <string>
+
 namespace qvkvm {
 
 class ArgsBase {
@@ -54,6 +56,12 @@ public:
     bool use_x11 = false;
     bool use_ei = false;
     bool use_portal = true; // use the XDG portals for ei
+    //! read the settings from the GUI's settings file (--settings)
+    bool use_settings_file = false;
+    //! hold the log level and log file read from the settings file, for
+    //! m_logFilter and m_logFile to point at
+    std::string settings_log_filter;
+    std::string settings_log_file;
 };
 
 } // namespace qvkvm
