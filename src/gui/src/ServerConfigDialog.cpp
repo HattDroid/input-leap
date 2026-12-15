@@ -113,6 +113,7 @@ void ServerConfigDialog::accept()
     // now that the dialog has been accepted, copy the new server config to the original one,
     // which is a reference to the one in MainWindow.
     setOrigServerConfig(serverConfig());
+    m_OrigServerConfig.saveSettings();
 
     QDialog::accept();
 }

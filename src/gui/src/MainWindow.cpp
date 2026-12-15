@@ -348,6 +348,8 @@ void MainWindow::saveSettings()
     settings().setValue("groupClientChecked", ui_->m_pGroupClient->isChecked());
     settings().setValue("serverHostname", ui_->m_pLineEditHostname->text());
 
+    m_ServerConfig.saveSettings();
+
     settings().sync();
 }
 

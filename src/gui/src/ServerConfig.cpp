@@ -62,10 +62,10 @@ ServerConfig::ServerConfig(QSettings* settings, int numColumns, int numRows ,
     loadSettings();
 }
 
-ServerConfig::~ServerConfig()
-{
-    saveSettings();
-}
+// no saving here: the server config dialog works on a copy, and saving
+// when that copy went away wrote edits the user had cancelled. the main
+// window's config is saved by MainWindow::saveSettings() and on accept.
+ServerConfig::~ServerConfig() = default;
 
 bool ServerConfig::save(const QString& fileName) const
 {
