@@ -4,8 +4,8 @@ Priority: optional
 Build-Depends:
  debhelper-compat (=12)
 Standards-Version: 4.4.0
-Homepage: https://github.com/HattDroid/input-leap
-Maintainer: Povilas Kanapickas <povilas@radix.lt>
+Homepage: https://github.com/HattDroid/quantum-vkvm
+Maintainer: Hatt.Droid <33228236+HattDroid@users.noreply.github.com>
 
 Package: qvkvm
 Architecture: amd64
@@ -16,4 +16,4 @@ Depends: ${shlibs:Depends},
 Description: Keyboard and mouse sharing solution
  Quantum vKVM allows you to share one mouse and keyboard between multiple computers.
  Work seamlessly across Windows, macOS and Linux.
-Homepage: https://github.com/HattDroid/input-leap
+Homepage: https://github.com/HattDroid/quantum-vkvm

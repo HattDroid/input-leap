@@ -2,7 +2,7 @@
 #define MyAppVersion "@QVKVM_VERSION_MAJOR@.@QVKVM_VERSION_MINOR@.@QVKVM_VERSION_PATCH@"
 #define MyAppTextVersion "@QVKVM_VERSION@"
 #define MyAppPublisher "Quantum vKVM contributors"
-#define MyAppURL "https://github.com/HattDroid/input-leap"
+#define MyAppURL "https://github.com/HattDroid/quantum-vkvm"
 #define MyAppCopyright "Copyright (C) Quantum vKVM contributors, InputLeap contributors"
 #define MyAppExeName "qvkvm.exe"
 #define MyAppServiceName "QuantumvKVM"

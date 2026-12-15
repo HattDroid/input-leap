@@ -13,7 +13,7 @@ Release: %{timestamp}.git%{?dist}
 # FIXME: %%{qvkvm_version_desc}%%{?dist}
 License: GPLv2
 Group: System Environment/Daemons
-URL: https://github.com/HattDroid/input-leap
+URL: https://github.com/HattDroid/quantum-vkvm
 # Run cmake package_source to get this tarball
 Source0: %{tarname}.tar.xz
 

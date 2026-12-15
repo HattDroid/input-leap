@@ -1,67 +1,498 @@
 name: Release
 
-# Publishes a GitHub release with the Windows installer and the Linux packages.
-# Started by pushing a version tag that matches cmake/Version.cmake, e.g.:
-#   git tag v3.0.3 && git push fork v3.0.3
+# Builds the Windows, Linux and macOS packages and publishes them as a GitHub release.
+#
+# - Pushing a version tag (vX.Y.Z, matching cmake/Version.cmake) builds everything and
+#   publishes the release.
+# - Actions -> Release -> Run workflow with the tag empty: builds the selected branch and
+#   keeps the packages as downloads on the run's page. Nothing is published.
+# - Run workflow with a tag (e.g. v4.0.0): builds that tag and adds the packages to its
+#   release (creating it if needed), replacing files with the same name. Use it to add a
+#   platform to a release or retry one that failed, without pushing the tag again.
+#
+# The Windows installer and the Ubuntu 22.04/24.04 and Debian 12 packages are required:
+# if one of them fails, nothing is published. The others are published when they build.
+#
+# When a build fails, its last error lines are shown as an annotation on the run.
 on:
   push:
     tags: [ 'v*.*.*' ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and publish (e.g. v4.0.0). Empty: test build only, nothing published.'
+        required: false
+        type: string
+      windows:
+        description: 'Windows installer and zip'
+        type: boolean
+        default: true
+      linux:
+        description: 'Debian and Ubuntu packages'
+        type: boolean
+        default: true
+      rpm:
+        description: 'Fedora and openSUSE packages'
+        type: boolean
+        default: true
+      macos:
+        description: 'macOS disk image (untested)'
+        type: boolean
+        default: true
+
+env:
+  DEBIAN_FRONTEND: noninteractive
 
 jobs:
-  check-version:
-    name: Check the tag matches the version
+  prepare:
+    name: Check the version
     runs-on: ubuntu-latest
     outputs:
+      ref: ${{ steps.ref.outputs.ref }}
+      tag: ${{ steps.ref.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
     steps:
+      - id: ref
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="$INPUT_TAG"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "ref=${tag:-$GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+
       - id: version
         run: |
           VERSION=$(sed -n 's/^set(QVKVM_VERSION_\(MAJOR\|MINOR\|PATCH\) \([0-9]*\))$/\2/p' cmake/Version.cmake | paste -sd.)
-          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match version $VERSION in cmake/Version.cmake"
+          if [ -n "$TAG" ] && [ "v$VERSION" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match version $VERSION in cmake/Version.cmake"
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+        env:
+          TAG: ${{ steps.ref.outputs.tag }}
 
   windows:
-    needs: check-version
-    uses: ./.github/workflows/windows.yml
+    name: Windows
+    needs: prepare
+    if: github.event_name == 'push' || inputs.windows
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+          path: qvkvm
+          submodules: recursive
 
-  linux:
-    needs: check-version
-    uses: ./.github/workflows/linux.yml
+      - name: Download Bonjour SDK-like
+        id: bonjour
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -Force -ItemType Directory -Path .\deps | Out-Null
+          Invoke-WebRequest 'https://github.com/nelsonjchen/mDNSResponder/releases/download/v2019.05.08.1/x64_RelWithDebInfo.zip' -OutFile 'deps\BonjourSDKLike.zip'
+          Expand-Archive .\deps\BonjourSDKLike.zip -DestinationPath .\deps\BonjourSDKLike
+          Remove-Item deps\BonjourSDKLike.zip
+          "path=$env:GITHUB_WORKSPACE\deps\BonjourSDKLike" >> $env:GITHUB_OUTPUT
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.6'
+          cache: true
+          cache-key-prefix: windows-2022-Qt6.6
+
+      - name: Build
+        run: |
+          $ErrorActionPreference = "Continue"
+          $log = "$env:GITHUB_WORKSPACE\build.log"
+          New-Item -Force -ItemType Directory -Path build | Out-Null
+          cd build
+          cmake -S ..\qvkvm -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release `
+            -DQT_DEFAULT_MAJOR_VERSION=6 -DQVKVM_VERSION_DESC=release `
+            -DDNSSD_LIB="$env:BONJOUR_SDK_HOME\Lib\x64\dnssd.lib" -DCMAKE_INSTALL_PREFIX=qvkvm-install 2>&1 | Tee-Object -FilePath $log -Append
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cd ..
+          cmake --build build --config Release --target install 2>&1 | Tee-Object -FilePath $log -Append
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp build\installer-inno\qvkvm.iss 2>&1 | Tee-Object -FilePath $log -Append
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        env:
+          BONJOUR_SDK_HOME: ${{ steps.bonjour.outputs.path }}
+
+      - name: Collect the files
+        run: |
+          New-Item -ItemType Directory -Path out | Out-Null
+          Copy-Item build\installer-inno\bin\*.exe out\
+          # the same programs as the installer, to run without installing
+          Compress-Archive -Path build\qvkvm-install\* -DestinationPath "out\QuantumvKVM-$env:VERSION-windows-x64.zip"
+          Get-ChildItem out
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: out/*
+          if-no-files-found: error
+
+      - name: Show the error
+        if: failure()
+        shell: bash
+        run: |
+          [ -f build.log ] || exit 0
+          msg=$( (grep -iE 'error|failed|fatal' build.log | grep -v 'Werror' | tail -n 25; echo '--- last lines:'; tail -n 10 build.log) | tr -d '\r')
+          msg=${msg//'%'/'%25'}; msg=${msg//$'\n'/'%0A'}
+          echo "::error title=Windows build error::$msg"
+
+  deb:
+    name: ${{ matrix.name }}
+    needs: prepare
+    if: github.event_name == 'push' || inputs.linux
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    # optional packages: their failure does not stop the release
+    continue-on-error: ${{ matrix.optional }}
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ubuntu-22-04
+            image: "ubuntu:22.04"
+            wayland: false
+            optional: false
+          - name: ubuntu-24-04
+            image: "ubuntu:24.04"
+            wayland: false
+            optional: false
+          - name: ubuntu-26-04
+            image: "ubuntu:26.04"
+            wayland: true
+            optional: true
+          - name: debian-12
+            image: "debian:bookworm"
+            wayland: false
+            optional: false
+          - name: debian-13
+            image: "debian:trixie"
+            wayland: true
+            optional: true
+    steps:
+      - name: Install the build tools
+        run: |
+          apt-get update -y
+          apt-get dist-upgrade -y
+          apt-get install -y \
+                  cmake g++ git ninja-build \
+                  debhelper devscripts xvfb xauth \
+                  libavahi-compat-libdnssd-dev \
+                  libgtest-dev libgmock-dev \
+                  libgl-dev libice-dev libsm-dev libssl-dev \
+                  libxinerama-dev libxrandr-dev libxtst-dev libxkbcommon-dev \
+                  libglib2.0-dev \
+                  qt6-base-dev qt6-l10n-tools qt6-tools-dev-tools qt6-tools-dev
+          if [ "${{ matrix.wayland }}" = true ]; then
+            apt-get install -y libei-dev libportal-dev
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+          path: qvkvm
+          submodules: recursive
+          set-safe-directory: ${{ github.workspace }}
+
+      - name: Build the package
+        run: |
+          cd qvkvm
+          cp -r dist/debian debian
+          # the package version is the one in cmake/Version.cmake
+          sed -i "1s/([^)]*)/($VERSION)/" debian/changelog
+          sed -i -e 's/QVKVM_VERSION_DESC=git/QVKVM_VERSION_DESC=release/' debian/rules
+          if [ "${{ matrix.wayland }}" = true ]; then
+            sed -i -e 's/-DQVKVM_BUILD_LIBEI=0/-DQVKVM_BUILD_LIBEI=1/' debian/rules
+          fi
+          debuild -us -uc 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
+
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          # one package per distribution, so their names must differ
+          for f in ../qvkvm_*_amd64.deb; do
+            mv "$f" "$GITHUB_WORKSPACE/out/qvkvm_${VERSION}_${{ matrix.name }}_amd64.deb"
+          done
+          ls -l "$GITHUB_WORKSPACE/out"
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-deb-${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+
+      - name: Show the error
+        if: failure()
+        run: |
+          [ -f build.log ] || exit 0
+          msg=$( (grep -iE 'error|failed|fatal' build.log | grep -v 'Werror' | tail -n 25; echo '--- last lines:'; tail -n 10 build.log) | tr -d '\r')
+          msg=${msg//'%'/'%25'}; msg=${msg//$'\n'/'%0A'}
+          echo "::error title=${{ matrix.name }} build error::$msg"
+
+  rpm:
+    name: ${{ matrix.name }}
+    needs: prepare
+    if: github.event_name == 'push' || inputs.rpm
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    continue-on-error: true
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: fedora
+            image: "fedora:latest"
+            install: dnf install -y
+            tools: git rpm-build ninja-build
+          - name: opensuse-tumbleweed
+            image: "opensuse/tumbleweed"
+            install: zypper install -y
+            tools: git rpm-build ninja
+    steps:
+      - name: Install the build tools
+        run: ${{ matrix.install }} ${{ matrix.tools }} tar gzip findutils
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+          path: qvkvm
+          submodules: recursive
+          set-safe-directory: ${{ github.workspace }}
+
+      - name: Install the build dependencies
+        run: |
+          # turn "foo >= x" into one argument, keep only the BuildRequires lines
+          sed -n 's/\(\S\+ [<>=]\+ [0-9]\+.\?[0-9]\?\)/"\1"/;{s/^BuildRequires: //p}' qvkvm/dist/rpm/qvkvm.spec.in \
+            | xargs ${{ matrix.install }}
+
+      - name: Build the package
+        run: |
+          log="$GITHUB_WORKSPACE/build.log"
+          cmake -S qvkvm -B build -GNinja -DCMAKE_UNITY_BUILD=1 -DQVKVM_USE_EXTERNAL_GTEST=True \
+                -DQVKVM_VERSION_DESC=release 2>&1 | tee -a "$log"
+          ninja -C build package_source 2>&1 | tee -a "$log"
+          mkdir rpms
+          rpmbuild -D "_sourcedir $PWD/build" -D "_rpmdir $PWD/rpms" -bb build/rpm/qvkvm.spec 2>&1 | tee -a "$log"
+
+          distro=${{ matrix.name }}
+          # Fedora is built on its latest release: put its number in the name
+          if [ "$distro" = fedora ]; then
+            distro="fedora$(. /etc/os-release && echo "$VERSION_ID")"
+          fi
+          mkdir out
+          find rpms -name 'qvkvm-*.rpm' ! -name '*debuginfo*' ! -name '*debugsource*' \
+            -exec cp {} "out/qvkvm-$VERSION-$distro.x86_64.rpm" \;
+          ls -l out
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-rpm-${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+
+      - name: Show the error
+        if: failure()
+        run: |
+          [ -f build.log ] || exit 0
+          msg=$( (grep -iE 'error|failed|fatal' build.log | grep -v 'Werror' | tail -n 25; echo '--- last lines:'; tail -n 10 build.log) | tr -d '\r')
+          msg=${msg//'%'/'%25'}; msg=${msg//$'\n'/'%0A'}
+          echo "::error title=${{ matrix.name }} build error::$msg"
+
+  macos:
+    name: macOS
+    needs: prepare
+    if: github.event_name == 'push' || inputs.macos
+    runs-on: macos-latest
+    continue-on-error: true
+    defaults:
+      run:
+        shell: bash
+    env:
+      TERM: xterm-256color
+      OPENSSL_DIR: /Users/runner/openssl
+      OPENSSL_VERSION: 3.2.0
+      MIN_MACOS: '12'
+    steps:
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          cache: true
+          cache-key-prefix: macos-latest-Qt6.8
+
+      - run: brew install ninja
+
+      - name: Cache OpenSSL
+        id: cache-openssl
+        uses: actions/cache@v4.2.4
+        with:
+          path: ${{ env.OPENSSL_DIR }}
+          key: macos-latest-openssl-universal-${{ env.OPENSSL_VERSION }}-${{ env.MIN_MACOS }}
+
+      # one OpenSSL for both Intel and Apple Silicon
+      - name: Build OpenSSL
+        if: steps.cache-openssl.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSLO "https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL_VERSION/openssl-$OPENSSL_VERSION.tar.gz"
+          tar -xf "openssl-$OPENSSL_VERSION.tar.gz"
+          cat > "$HOME/cc_universal" <<'EOF'
+          #!/bin/bash
+          if [[ $* == *-arch\ x86_64* ]] && ! [[ $* == *-arch\ arm64* ]]; then
+            cc -arch arm64 "$@"
+          else
+            cc "$@"
+          fi
+          EOF
+          chmod +x "$HOME/cc_universal"
+          cd "openssl-$OPENSSL_VERSION"
+          MACOSX_DEPLOYMENT_TARGET=$MIN_MACOS CC="$HOME/cc_universal" \
+            ./configure no-asm darwin64-x86_64-cc --prefix="$OPENSSL_DIR"
+          make -j"$(sysctl -n hw.ncpu)"
+          make install_sw
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+          path: qvkvm
+          submodules: recursive
+
+      - name: Build
+        run: |
+          cmake -S qvkvm -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_UNITY_BUILD=1 \
+                -DOpenSSL_ROOT="$OPENSSL_DIR" \
+                -DCMAKE_OSX_DEPLOYMENT_TARGET=$MIN_MACOS \
+                -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+                -DQT_DEFAULT_MAJOR_VERSION=6 \
+                -DQVKVM_VERSION_DESC=release 2>&1 | tee -a build.log
+          cmake --build build --parallel 2>&1 | tee -a build.log
+          mkdir out
+          cp build/bundle/QuantumvKVM-*.dmg "out/QuantumvKVM-$VERSION-macos-universal.dmg"
+          ls -l out
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: out/*
+          if-no-files-found: error
+
+      - name: Show the error
+        if: failure()
+        run: |
+          [ -f build.log ] || exit 0
+          msg=$( (grep -iE 'error|failed|fatal' build.log | grep -v 'Werror' | tail -n 25; echo '--- last lines:'; tail -n 10 build.log) | tr -d '\r')
+          msg=${msg//'%'/'%25'}; msg=${msg//$'\n'/'%0A'}
+          echo "::error title=macOS build error::$msg"
 
   publish:
     name: Publish the release
-    needs: [ check-version, windows, linux ]
+    needs: [ prepare, windows, deb, rpm, macos ]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.tag != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/download-artifact@v4
         with:
-          path: artifacts
+          pattern: release-*
+          path: release
+          merge-multiple: true
 
-      - name: Collect the release files
+      - name: Check the files
         run: |
-          mkdir release
-          cp artifacts/windows-installer-*/*.exe release/
-          # the clang build is the same package as the gcc one
-          find artifacts/qvkvm-deb-* -name 'qvkvm_*.deb' ! -name '*-clang_*' -exec cp {} release/ \;
           ls -l release
+          missing=
+          need() { ls release/$1 > /dev/null 2>&1 || missing="$missing $1"; }
+          if [ "$WINDOWS" != skipped ]; then
+            need "QuantumvKVMSetup-$VERSION-*.exe"
+          fi
+          if [ "$DEB" != skipped ]; then
+            for d in ubuntu-22-04 ubuntu-24-04 debian-12; do need "qvkvm_${VERSION}_${d}_amd64.deb"; done
+          fi
+          if [ -n "$missing" ]; then
+            echo "::error::Nothing published, these required packages did not build:$missing"
+            exit 1
+          fi
+        env:
+          WINDOWS: ${{ needs.windows.result }}
+          DEB: ${{ needs.deb.result }}
+
+      # a release that already exists keeps its notes
+      - name: Write the release notes
+        id: notes
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "new=true" >> "$GITHUB_OUTPUT"
+          {
+            echo '### Downloads'
+            echo
+            echo '| System | File |'
+            echo '| --- | --- |'
+            for f in release/*.exe release/*.zip release/*ubuntu* release/*debian* release/*.rpm release/*.dmg; do
+              [ -f "$f" ] || continue
+              f=${f#release/}
+              case "$f" in
+                *.exe)            what='Windows 10/11 installer (replaces an InputLeap install)' ;;
+                *windows-x64.zip) what='Windows 10/11, without installer' ;;
+                *ubuntu-22-04*)   what='Ubuntu 22.04' ;;
+                *ubuntu-24-04*)   what='Ubuntu 24.04, Linux Mint 22' ;;
+                *ubuntu-26-04*)   what='Ubuntu 26.04 (with Wayland support)' ;;
+                *debian-12*)      what='Debian 12' ;;
+                *debian-13*)      what='Debian 13 (with Wayland support)' ;;
+                *fedora*)         what="Fedora ${f#*-fedora}"; what=${what%%.*} ;;
+                *tumbleweed*)     what='openSUSE Tumbleweed' ;;
+                *.dmg)            what='macOS 12 or later, Intel and Apple Silicon (untested, unsigned)' ;;
+                *)                what='' ;;
+              esac
+              echo "| $what | \`$f\` |"
+            done
+            echo
+            echo 'Install a Linux package with your package manager, e.g.'
+            echo "\`sudo apt install ./qvkvm_${VERSION}_ubuntu-24-04_amd64.deb\`."
+            echo
+            echo 'Only Windows and Linux on X11 are tested. On Wayland, keyboard and mouse sharing works but'
+            echo 'clipboard sharing is not written yet, and the macOS build is untested: help is welcome.'
+            echo
+            echo 'Coming from InputLeap or Barrier? Quantum vKVM offers to import your settings on first start.'
+            echo "See [what's fixed compared to InputLeap](https://github.com/$GITHUB_REPOSITORY#whats-fixed-compared-to-inputleap)."
+          } > notes.md
+          cat notes.md
 
       - uses: softprops/action-gh-release@v2
         with:
-          name: Quantum vKVM ${{ needs.check-version.outputs.version }}
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: Quantum vKVM ${{ needs.prepare.outputs.version }}
           files: release/*
-          generate_release_notes: true
-          body: |
-            **Windows:** run the `QuantumvKVMSetup` installer. It replaces an InputLeap install.
-
-            **Linux:** install the package for your distribution, e.g.
-            `sudo apt install ./qvkvm_${{ needs.check-version.outputs.version }}_ubuntu-24-04_amd64.deb`
-            (use the `ubuntu-24-04` package on Linux Mint 22).
-
-            Coming from InputLeap or Barrier? Quantum vKVM offers to import your settings on first start.
-            See [what's fixed compared to InputLeap](https://github.com/${{ github.repository }}#whats-fixed-compared-to-inputleap).
+          body_path: ${{ steps.notes.outputs.new == 'true' && 'notes.md' || '' }}
+          generate_release_notes: ${{ steps.notes.outputs.new == 'true' }}

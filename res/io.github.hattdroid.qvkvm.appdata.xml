@@ -22,8 +22,8 @@
 
   <launchable type="desktop-id">io.github.hattdroid.qvkvm.desktop</launchable>
 
-  <url type="homepage">https://github.com/HattDroid/input-leap</url>
-  <url type="bugtracker">https://github.com/HattDroid/input-leap/issues</url>
+  <url type="homepage">https://github.com/HattDroid/quantum-vkvm</url>
+  <url type="bugtracker">https://github.com/HattDroid/quantum-vkvm/issues</url>
 
   <screenshots>
     <screenshot type="default">

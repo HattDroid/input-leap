@@ -72,15 +72,17 @@ Over 240 changes so far. The ones you are most likely to notice:
 - Fixes to the server layout grid, hotkey and action editing, the log window,
   cancelling dialogs, and Stop while connecting.
 
-The full list is in the [commit history](https://github.com/HattDroid/input-leap/commits/quantum-vkvm).
+The full list is in the [commit history](https://github.com/HattDroid/quantum-vkvm/commits/master).
 
 ## Versions
 
 Quantum vKVM releases start at **4.0.0**. Versions 3.0.3 and earlier are
 InputLeap (and Barrier before it); see
-[doc/release_notes/index.md](doc/release_notes/index.md). Releases with their
-Windows installer and Linux packages are on the
-[releases page](https://github.com/HattDroid/input-leap/releases).
+[doc/release_notes/index.md](doc/release_notes/index.md).
+
+Downloads are on the [releases page](https://github.com/HattDroid/quantum-vkvm/releases):
+a Windows installer and zip, packages for Ubuntu, Debian, Fedora and openSUSE,
+and an untested macOS disk image.
 
 ## Platforms
 
@@ -144,7 +146,7 @@ behind once you've imported their settings.
 
 ## Reporting bugs
 
-Please open an issue on [the issue tracker](https://github.com/HattDroid/input-leap/issues)
+Please open an issue on [the issue tracker](https://github.com/HattDroid/quantum-vkvm/issues)
 and fill in the template. A log at DEBUG level or higher from both sides makes
 problems much easier to fix.
 

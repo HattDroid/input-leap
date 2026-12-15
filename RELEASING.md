@@ -34,17 +34,38 @@ release stops before building anything.
 Step 3: Check the release
 -------------------------
 
-The `Release` workflow (Actions tab) runs the Windows and Linux builds, with
-their tests, and then publishes a release named `Quantum vKVM X.Y.Z` with:
+The `Release` workflow (Actions tab) builds these and publishes them as the
+release `Quantum vKVM X.Y.Z`:
 
- - `QuantumvKVMSetup-X.Y.Z-release.exe`, the Windows installer
- - `qvkvm_X.Y.Z_<distribution>_amd64.deb`, one per Debian/Ubuntu version
+| File | Required |
+| --- | --- |
+| `QuantumvKVMSetup-X.Y.Z-release.exe`, the Windows installer | yes |
+| `QuantumvKVM-X.Y.Z-windows-x64.zip`, the same without installer | yes |
+| `qvkvm_X.Y.Z_ubuntu-22-04_amd64.deb`, `..._ubuntu-24-04_...`, `..._debian-12_...` | yes |
+| `qvkvm_X.Y.Z_ubuntu-26-04_amd64.deb`, `..._debian-13_...` (with Wayland support) | no |
+| `qvkvm-X.Y.Z-fedoraNN.x86_64.rpm`, built on the latest Fedora | no |
+| `qvkvm-X.Y.Z-opensuse-tumbleweed.x86_64.rpm` | no |
+| `QuantumvKVM-X.Y.Z-macos-universal.dmg`, untested and unsigned | no |
 
-The release notes list the changes since the previous tag. Edit the release
-on GitHub afterwards to add anything else.
+If a required file fails to build, nothing is published. The others are
+published when they build; a failed one shows as a failed job on the run. A
+failed build puts its last error lines in an annotation at the top of the run.
 
-If a build fails, nothing is published. Fix it, then move the tag to the fixed
-commit and push it again:
+The release notes list the files and the changes since the previous tag. Edit
+the release on GitHub afterwards to add anything else.
 
-    git tag -f vX.Y.Z
-    git push -f fork vX.Y.Z
+Rebuilding without a new tag
+----------------------------
+
+Actions -> Release -> Run workflow builds without pushing a tag:
+
+ - **Tag empty:** builds the chosen branch, keeps the files as downloads on the
+   run's page and publishes nothing. Use it for test builds; untick the
+   platforms you don't need.
+ - **Tag filled in** (e.g. `v4.0.0`): builds that tag and adds the files to its
+   release, creating the release if it doesn't exist yet and replacing files
+   with the same name. Use it to add a platform that failed, after fixing the
+   workflow on `master`.
+
+If the fix is in the code rather than the workflow, the tag has to point to
+the fixed commit: release it as the next version (X.Y.Z+1).
