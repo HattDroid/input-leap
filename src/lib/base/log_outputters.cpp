@@ -274,7 +274,9 @@ FileLogOutputter::write(ELevel level, const char *message)
     // line, which is slow (more so on Windows) with many lines a second
     std::lock_guard<std::mutex> lock(mutex_);
     if (!stream_.is_open()) {
-        inputleap::open_utf8_path(stream_, m_fileName, std::fstream::app);
+        // the name is UTF-8: a plain conversion to a path reads it in the
+        // ANSI code page on Windows
+        inputleap::open_utf8_path(stream_, inputleap::fs::u8path(m_fileName), std::fstream::app);
         if (!stream_.is_open() || stream_.fail()) {
             stream_.close();
             stream_.clear();
@@ -300,9 +302,11 @@ FileLogOutputter::write(ELevel level, const char *message)
 
     if (moveFile) {
         stream_.close();
-        std::string oldLogFilename = inputleap::string::sprintf("%s.1", m_fileName.c_str());
-        remove(oldLogFilename.c_str());
-        rename(m_fileName.c_str(), oldLogFilename.c_str());
+        auto path = inputleap::fs::u8path(m_fileName);
+        auto old_path = inputleap::fs::u8path(m_fileName + ".1");
+        std::error_code ec;
+        inputleap::fs::remove(old_path, ec);
+        inputleap::fs::rename(path, old_path, ec);
     }
 
     return true;

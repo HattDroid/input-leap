@@ -16,6 +16,7 @@
 */
 
 #include "ImmuneKeysReader.h"
+#include "io/filesystem.h"
 
 #include <fstream>
 #include <string>
@@ -39,7 +40,9 @@ static void add_key(const std::string& line, std::vector<DWORD> &keys)
     // default values for return params
     keys.clear();
     badline.clear();
-    std::ifstream stream(path, std::ios::in);
+    // the path is UTF-8
+    std::ifstream stream;
+    open_utf8_path(stream, fs::u8path(path), std::ios::in);
     if (stream.is_open()) {
         // (a fixed size line buffer silently stopped at a longer line)
         std::string line;
