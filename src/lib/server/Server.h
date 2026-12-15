@@ -499,7 +499,7 @@ private:
     IEventQueue* m_events;
 
     // file transfer
-    size_t m_expectedFileSize;
+    size_t m_expectedFileSize = 0;
     std::string m_receivedFileData;
     DragFileList m_dragFileList;
     DragFileList m_fakeDragFileList;
@@ -542,7 +542,7 @@ private:
     Thread* m_sendDragInfoThread;
     bool m_waitDragInfoThread;
 
-    ClientListener* m_clientListener;
+    ClientListener* m_clientListener = nullptr;
     ServerArgs m_args;
 };
 
