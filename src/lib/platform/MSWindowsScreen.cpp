@@ -1222,8 +1222,11 @@ MSWindowsScreen::onKey(WPARAM wParam, LPARAM lParam)
         }
     }
 
-    // stop sending modifier keys over and over again
-    if (isModifierRepeat(oldState, state, wParam)) {
+    // stop sending modifier keys over and over again.  only the autorepeat
+    // of a held modifier: a press of the other shift (say) while one is
+    // held, or the release of either, leaves the state unchanged too, and
+    // dropping those left the first shift stuck down on the client.
+    if (down && wasDown && isModifierRepeat(oldState, state, wParam)) {
         return true;
     }
 
