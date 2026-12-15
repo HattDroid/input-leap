@@ -134,17 +134,6 @@ __Q: Is it possible to use Input Leap on Mac OS X / OS X versions prior to 10.12
 > A: Start the binary with the argument `--config <path_to_saved_configuration>`
 
 
-**Q: After loading my configuration on the client the field 'Server IP' is still empty!**
-
-> A: Edit your configuration to include the server's ip address manually with
->
->```
->(...)
->
->section: options
->    serverhostname=<AAA.BBB.CCC.DDD>
->```
-
 **Q: Are there any other significant limitations with the current version of Input Leap?**
 
 > A: Currently:
