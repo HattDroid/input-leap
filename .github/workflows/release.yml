@@ -455,15 +455,27 @@ jobs:
           WINDOWS: ${{ needs.windows.result }}
           DEB: ${{ needs.deb.result }}
 
-      # a release that already exists keeps its notes
+      # Pushing the tag publishes the release as a whole: if the tag was moved and
+      # its release exists, the old files and notes are replaced. Run by hand with
+      # a tag, it only adds files and an existing release keeps its notes.
       - name: Write the release notes
         id: notes
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "new=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            if [ "$GITHUB_EVENT_NAME" != push ]; then
+              echo "notes=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' |
+            while read -r asset; do
+              echo "removing the old $asset"
+              gh release delete-asset "$TAG" "$asset" --repo "$GITHUB_REPOSITORY" --yes
+            done
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
           fi
-          echo "new=true" >> "$GITHUB_OUTPUT"
+          echo "notes=notes.md" >> "$GITHUB_OUTPUT"
           {
             echo '### Downloads'
             echo
@@ -507,5 +519,5 @@ jobs:
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: Quantum vKVM ${{ needs.prepare.outputs.version }}
           files: release/*
-          body_path: ${{ steps.notes.outputs.new == 'true' && 'notes.md' || '' }}
+          body_path: ${{ steps.notes.outputs.notes }}
           generate_release_notes: ${{ steps.notes.outputs.new == 'true' }}
