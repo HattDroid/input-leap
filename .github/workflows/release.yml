@@ -72,7 +72,7 @@ jobs:
         env:
           INPUT_TAG: ${{ inputs.tag }}
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ steps.ref.outputs.ref }}
 
@@ -93,7 +93,7 @@ jobs:
     if: github.event_name == 'push' || inputs.windows
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.prepare.outputs.ref }}
           path: qvkvm
@@ -217,7 +217,7 @@ jobs:
             apt-get install -y libei-dev libportal-dev
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.prepare.outputs.ref }}
           path: qvkvm
@@ -287,7 +287,7 @@ jobs:
       - name: Install the build tools
         run: ${{ matrix.install }} ${{ matrix.tools }} tar gzip findutils
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.prepare.outputs.ref }}
           path: qvkvm
@@ -387,7 +387,7 @@ jobs:
           make -j"$(sysctl -n hw.ncpu)"
           make install_sw
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.prepare.outputs.ref }}
           path: qvkvm

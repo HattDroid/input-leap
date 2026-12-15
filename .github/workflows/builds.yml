@@ -86,7 +86,7 @@ jobs:
             apt-get install -y libei-dev libportal-dev
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           path: qvkvm
           submodules: recursive
@@ -141,7 +141,7 @@ jobs:
       - name: Install the build tools
         run: ${{ matrix.install }} ${{ matrix.tools }} tar gzip findutils
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           path: qvkvm
           submodules: recursive
@@ -172,7 +172,7 @@ jobs:
     name: Windows
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           path: qvkvm
           submodules: recursive
@@ -243,7 +243,7 @@ jobs:
 
       - run: brew install ninja openssl@3
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           path: qvkvm
           submodules: recursive
@@ -268,7 +268,7 @@ jobs:
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build on FreeBSD
         uses: vmactions/freebsd-vm@v1
         with:
