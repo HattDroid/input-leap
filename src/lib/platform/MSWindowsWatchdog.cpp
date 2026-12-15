@@ -81,11 +81,43 @@ MSWindowsWatchdog::stop()
 {
     m_monitoring = false;
 
-    m_thread->wait(5);
-    delete m_thread;
+    // both threads use this object: they were deleted (and this object
+    // with them, by the caller) after waiting 5 s, while the main loop can
+    // take longer (a backoff of up to 10 s, a 20 s process shutdown) and
+    // the output loop blocks in ReadFile for as long as the pipe is open,
+    // which it always is as we hold its write end.  wait for them to end.
+    if (m_thread != nullptr) {
+        m_thread->wait(-1);
+        delete m_thread;
+        m_thread = nullptr;
+    }
 
-    m_outputThread->wait(5);
-    delete m_outputThread;
+    if (m_outputThread != nullptr) {
+        // the child is gone: with our write end closed the read ends
+        // (unless a leftover process still holds the pipe, so cancel the
+        // read until the thread notices it should stop)
+        if (m_stdOutWrite != nullptr) {
+            CloseHandle(m_stdOutWrite);
+            m_stdOutWrite = nullptr;
+        }
+        while (!m_outputThread->wait(1)) {
+            HANDLE handle = output_thread_handle_.load();
+            if (handle != nullptr) {
+                CancelSynchronousIo(handle);
+            }
+        }
+        delete m_outputThread;
+        m_outputThread = nullptr;
+    }
+
+    HANDLE handle = output_thread_handle_.exchange(nullptr);
+    if (handle != nullptr) {
+        CloseHandle(handle);
+    }
+    if (m_stdOutRead != nullptr) {
+        CloseHandle(m_stdOutRead);
+        m_stdOutRead = nullptr;
+    }
 }
 
 HANDLE
@@ -430,6 +462,13 @@ void MSWindowsWatchdog::output_loop()
 {
     // +1 char for \0
     CHAR buffer[kOutputBufferSize + 1];
+
+    // a real handle (GetCurrentThread() is a pseudo handle), for stop()
+    HANDLE self = nullptr;
+    if (DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(),
+                        &self, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
+        output_thread_handle_ = self;
+    }
 
     while (m_monitoring) {
 

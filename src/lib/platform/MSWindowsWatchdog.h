@@ -25,6 +25,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
+#include <atomic>
 #include <string>
 #include <list>
 
@@ -65,11 +66,13 @@ private:
     Thread* m_thread;
     bool m_autoDetectCommand;
     std::string m_command;
-    bool m_monitoring;
+    std::atomic<bool> m_monitoring;
     bool m_commandChanged;
     HANDLE m_stdOutWrite;
     HANDLE m_stdOutRead;
-    Thread* m_outputThread;
+    Thread* m_outputThread = nullptr;
+    // the output thread's own handle, to cancel its blocking pipe read
+    std::atomic<HANDLE> output_thread_handle_{nullptr};
     IpcServer& m_ipcServer;
     IpcLogOutputter& m_ipcLogOutputter;
     bool m_elevateProcess;
