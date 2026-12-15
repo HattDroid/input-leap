@@ -17,6 +17,7 @@
 
 #include "inputleap/DragInformation.h"
 #include "base/Log.h"
+#include "io/filesystem.h"
 
 #include <fstream>
 #include <sstream>
@@ -126,7 +127,10 @@ DragInformation::setupDragInfo(DragFileList& fileList, std::string& output)
 bool DragInformation::isFileValid(std::string filename)
 {
     bool result = false;
-    std::fstream file(filename.c_str(), std::ios::in|std::ios::binary);
+    // names are UTF-8 (opening them as narrow strings used the ANSI code
+    // page on Windows)
+    std::fstream file;
+    open_utf8_path(file, fs::u8path(filename), std::ios::in | std::ios::binary);
 
     if (file.is_open()) {
         result = true;
@@ -147,7 +151,10 @@ size_t DragInformation::stringToNum(std::string& str)
 
 std::string DragInformation::getFileSize(std::string& filename)
 {
-    std::fstream file(filename.c_str(), std::ios::in|std::ios::binary);
+    // names are UTF-8 (opening them as narrow strings used the ANSI code
+    // page on Windows)
+    std::fstream file;
+    open_utf8_path(file, fs::u8path(filename), std::ios::in | std::ios::binary);
 
     if (!file.is_open()) {
       throw std::runtime_error("failed to get file size");

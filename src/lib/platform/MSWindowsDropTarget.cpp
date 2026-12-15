@@ -19,8 +19,11 @@
 
 #include "base/Log.h"
 #include "common/common.h"
+#include "common/win32/encoding_utilities.h"
 
 #include <stdio.h>
+#include <string>
+#include <vector>
 #include <Shlobj.h>
 
 namespace inputleap {
@@ -131,19 +134,23 @@ getDropData(IDataObject* dataObject)
                 const wchar_t* wcData = reinterpret_cast<const wchar_t*>(
                     reinterpret_cast<const BYTE*>(dropFiles) + dropFiles->pFiles);
 
-                // convert wchar to char
-                char* filename = new char[wcslen(wcData) + 1];
-                filename[wcslen(wcData)] = '\0';
-                wcstombs(filename, wcData, wcslen(wcData));
-
-                MSWindowsDropTarget::instance().setDraggingFilename(filename);
-
-                delete[] filename;
+                // file names travel as UTF-8 (and are opened as UTF-8,
+                // see open_utf8_path()).  wcstombs() used the C locale and
+                // a buffer of one byte per character: a name with
+                // characters outside it came out cut short or garbled.
+                std::string filename = win_wchar_to_utf8(wcData);
+                MSWindowsDropTarget::instance().setDraggingFilename(&filename[0]);
             }
             else if (dropFiles != nullptr) {
-                // ANSI names (these were read as wide characters)
-                MSWindowsDropTarget::instance().setDraggingFilename(
-                    const_cast<char*>(reinterpret_cast<const char*>(dropFiles) + dropFiles->pFiles));
+                // ANSI names, in the system code page: to UTF-8 as well
+                const char* name = reinterpret_cast<const char*>(dropFiles) + dropFiles->pFiles;
+                int length = MultiByteToWideChar(CP_ACP, 0, name, -1, nullptr, 0);
+                if (length > 0) {
+                    std::vector<WCHAR> wide(length);
+                    MultiByteToWideChar(CP_ACP, 0, name, -1, wide.data(), length);
+                    std::string filename = win_wchar_to_utf8(wide.data());
+                    MSWindowsDropTarget::instance().setDraggingFilename(&filename[0]);
+                }
             }
 
             if (dropFiles != nullptr) {

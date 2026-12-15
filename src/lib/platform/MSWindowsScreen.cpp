@@ -40,11 +40,13 @@
 #include "base/IEventQueue.h"
 #include "base/EventQueueTimer.h"
 #include "base/Time.h"
+#include "common/win32/encoding_utilities.h"
 
 #include <string.h>
 #include <Shlobj.h>
 #include <comutil.h>
 #include <algorithm>
+#include <vector>
 
 //
 // add backwards compatible multihead support (and suppress bogus warning).
@@ -1942,9 +1944,11 @@ MSWindowsScreen::getDropTarget() const
 {
     if (m_dropTargetPath.empty()) {
         // SHGetFolderPath is deprecated in vista, but use it for xp support.
-        char desktopPath[MAX_PATH];
-        if (SUCCEEDED(SHGetFolderPath(nullptr, CSIDL_DESKTOP, nullptr, 0, desktopPath))) {
-            m_dropTargetPath = std::string(desktopPath);
+        // the wide one: paths are UTF-8 here (see DropHelper::writeToDir()),
+        // the ANSI one lost a user name outside the system code page.
+        WCHAR desktopPath[MAX_PATH];
+        if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_DESKTOP, nullptr, 0, desktopPath))) {
+            m_dropTargetPath = win_wchar_to_utf8(desktopPath);
             LOG_INFO("using desktop for drop target: %s", m_dropTargetPath.c_str());
         }
         else {
@@ -1957,7 +1961,15 @@ MSWindowsScreen::getDropTarget() const
 void
 MSWindowsScreen::setDropTarget(const std::string& target)
 {
-    m_dropTargetPath = target;
+    // from the command line, so in the system code page: to UTF-8, which
+    // is what the drop directory is used as
+    m_dropTargetPath.clear();
+    int length = MultiByteToWideChar(CP_ACP, 0, target.c_str(), -1, nullptr, 0);
+    if (length > 0) {
+        std::vector<WCHAR> wide(length);
+        MultiByteToWideChar(CP_ACP, 0, target.c_str(), -1, wide.data(), length);
+        m_dropTargetPath = win_wchar_to_utf8(wide.data());
+    }
 }
 
 bool

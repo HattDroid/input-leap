@@ -53,7 +53,9 @@ DropHelper::writeToDir(const std::string& destination, DragFileList& fileList, s
         dropTarget.append("/");
 #endif
         dropTarget.append(name);
-        open_utf8_path(file, dropTarget, std::ios::out | std::ios::binary);
+        // from a std::string a path takes the ANSI code page on Windows,
+        // and the name (and the drop directory) are UTF-8
+        open_utf8_path(file, fs::u8path(dropTarget), std::ios::out | std::ios::binary);
         if (!file.is_open()) {
             LOG_ERR("drop file failed: can not open %s", dropTarget.c_str());
             fileList.clear();

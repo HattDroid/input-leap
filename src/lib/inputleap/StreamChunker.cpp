@@ -26,6 +26,7 @@
 #include "base/EventTypes.h"
 #include "base/Log.h"
 #include "base/String.h"
+#include "io/filesystem.h"
 
 #include <fstream>
 #include <stdexcept>
@@ -43,7 +44,9 @@ void StreamChunker::sendFile(const char* filename, IEventQueue* events,
 {
     s_isChunkingFile = true;
 
-    std::fstream file(filename, std::ios::in | std::ios::binary);
+    // a UTF-8 name, see DragInformation::isFileValid()
+    std::fstream file;
+    open_utf8_path(file, fs::u8path(filename), std::ios::in | std::ios::binary);
 
     if (!file.is_open()) {
         throw std::runtime_error("failed to open file");
