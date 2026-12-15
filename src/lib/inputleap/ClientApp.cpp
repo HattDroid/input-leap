@@ -369,6 +369,17 @@ ClientApp::startClient()
 {
     double retryTime;
     std::unique_ptr<Screen> client_screen;
+    // on failure: the client goes with its screen (it kept a pointer to
+    // the screen, which was destroyed under it, and the client leaked),
+    // and so do the screen's handlers
+    auto cleanup = [&]() {
+        if (client_screen) {
+            m_events->remove_handler(EventType::SCREEN_ERROR,
+                                     client_screen->get_event_target());
+            client_screen.reset();
+        }
+        stopClient();
+    };
     try {
         if (!m_clientScreen) {
             client_screen = open_client_screen();
@@ -385,17 +396,17 @@ ClientApp::startClient()
     catch (XScreenUnavailable& e) {
         LOG_WARN("secondary screen unavailable: %s", e.what());
         updateStatus(std::string("secondary screen unavailable: ") + e.what());
-        m_clientScreen.reset();
+        cleanup();
         retryTime = e.getRetryTime();
     }
     catch (XScreenOpenFailure& e) {
         LOG_CRIT("failed to start client: %s", e.what());
-        m_clientScreen.reset();
+        cleanup();
         return false;
     }
     catch (XBase& e) {
         LOG_CRIT("failed to start client: %s", e.what());
-        m_clientScreen.reset();
+        cleanup();
         return false;
     }
 
