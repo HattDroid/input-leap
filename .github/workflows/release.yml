@@ -14,8 +14,8 @@ name: Release
 # The Windows installer and the Ubuntu 22.04/24.04 and Debian 12 packages are required:
 # if one of them fails, nothing is published. The others are published when they build.
 #
-# Files that have not been tried on a real machine end in _UNTESTED. Only the Windows
-# installer and the Ubuntu 24.04 package (used on Linux Mint 22) are tested.
+# Files that have not been tried on a real machine end in _UNTESTED and are listed last.
+# Tested: the Windows installer and zip, and the Ubuntu 22.04, 24.04 and 26.04 packages.
 #
 # When a build fails, its last error lines are shown as an annotation on the run.
 on:
@@ -139,7 +139,7 @@ jobs:
           New-Item -ItemType Directory -Path out | Out-Null
           Copy-Item build\installer-inno\bin\*.exe out\
           # the same programs as the installer, to run without installing
-          Compress-Archive -Path build\qvkvm-install\* -DestinationPath "out\QuantumvKVM-$env:VERSION-windows-x64_UNTESTED.zip"
+          Compress-Archive -Path build\qvkvm-install\* -DestinationPath "out\QuantumvKVM-$env:VERSION-windows-x64.zip"
           Get-ChildItem out
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -175,7 +175,7 @@ jobs:
       matrix:
         include:
           - name: ubuntu-22-04
-            tested: false
+            tested: true
             image: "ubuntu:22.04"
             wayland: false
             optional: false
@@ -185,7 +185,7 @@ jobs:
             wayland: false
             optional: false
           - name: ubuntu-26-04
-            tested: false
+            tested: true
             image: "ubuntu:26.04"
             wayland: true
             optional: true
@@ -463,6 +463,15 @@ jobs:
       # Pushing the tag (or running by hand with "replace") publishes the release as
       # a whole: if it exists, its old files and notes are replaced. Run by hand
       # without "replace", it only adds files and an existing release keeps its notes.
+      # tested files first, then the _UNTESTED ones
+      - name: Order the files
+        run: |
+          for f in release/*.exe release/*.zip release/*ubuntu* release/*debian* release/*.rpm release/*.dmg; do
+            if [ -f "$f" ]; then echo "$f"; fi
+          done > all.txt
+          { grep -v _UNTESTED all.txt || true; grep _UNTESTED all.txt || true; } > order.txt
+          cat order.txt
+
       - name: Write the release notes
         id: notes
         run: |
@@ -486,8 +495,7 @@ jobs:
             echo
             echo '| System | File |'
             echo '| --- | --- |'
-            for f in release/*.exe release/*.zip release/*ubuntu* release/*debian* release/*.rpm release/*.dmg; do
-              [ -f "$f" ] || continue
+            while read -r f; do
               f=${f#release/}
               case "$f" in
                 *.exe)            what='Windows 10/11 installer (replaces an InputLeap install)' ;;
@@ -503,7 +511,7 @@ jobs:
                 *)                what='' ;;
               esac
               echo "| $what | \`$f\` |"
-            done
+            done < order.txt
             echo
             echo 'Files ending in `_UNTESTED` are built the same way but have not been tried on a real machine'
             echo 'yet. Reports of whether they work are welcome.'
@@ -525,6 +533,13 @@ jobs:
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: Quantum vKVM ${{ needs.prepare.outputs.version }}
-          files: release/*
           body_path: ${{ steps.notes.outputs.notes }}
           generate_release_notes: ${{ steps.notes.outputs.new == 'true' }}
+
+      # one at a time, so the release lists them in this order
+      - name: Upload the files, tested ones first
+        run: |
+          while read -r f; do
+            echo "uploading ${f#release/}"
+            gh release upload "$TAG" "$f" --clobber --repo "$GITHUB_REPOSITORY"
+          done < order.txt
