@@ -89,7 +89,7 @@ Windows installer and Linux packages are on the
 | Windows 10 / 11 (64-bit) | Tested |
 | Linux, X11 | Tested |
 | Linux, Wayland (via `libei` / portal) | Supported; clipboard sharing not available |
-| macOS | Code kept from InputLeap, not tested here |
+| macOS | Code kept from InputLeap, not part of this rewrite yet |
 
 ### Help wanted: macOS and Wayland
 
