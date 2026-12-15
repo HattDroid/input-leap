@@ -19,7 +19,6 @@
 #define IDC_TASKBAR_LOG                 40005
 #define IDC_RELOAD_CONFIG               40006
 #define IDC_FORCE_RECONNECT             40007
-#define IDC_TASKBAR_SHOW_LOG            40008
 #define IDC_TASKBAR_LOG_LEVEL_ERROR     40009
 #define IDC_TASKBAR_LOG_LEVEL_WARNING   40010
 #define IDC_TASKBAR_LOG_LEVEL_NOTE      40011

@@ -172,9 +172,6 @@ MSWindowsClientTaskBarReceiver::runMenu(int x, int y)
         copyLog();
         break;
 
-    case IDC_TASKBAR_SHOW_LOG:
-        break;
-
     case IDC_TASKBAR_LOG_LEVEL_ERROR:
         CLOG->setFilter(kERROR);
         break;

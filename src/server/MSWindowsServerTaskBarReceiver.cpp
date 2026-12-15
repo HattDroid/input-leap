@@ -188,9 +188,6 @@ MSWindowsServerTaskBarReceiver::runMenu(int x, int y)
         copyLog();
         break;
 
-    case IDC_TASKBAR_SHOW_LOG:
-        break;
-
     case IDC_RELOAD_CONFIG:
         m_events->add_event(EventType::SERVER_APP_RELOAD_CONFIG, m_events->getSystemTarget());
         break;

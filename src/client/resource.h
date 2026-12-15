@@ -16,7 +16,6 @@
 #define IDC_TASKBAR_QUIT                40001
 #define IDC_TASKBAR_STATUS              40002
 #define IDC_TASKBAR_LOG                 40003
-#define IDC_TASKBAR_SHOW_LOG            40004
 #define IDC_TASKBAR_LOG_LEVEL_ERROR     40009
 #define IDC_TASKBAR_LOG_LEVEL_WARNING   40010
 #define IDC_TASKBAR_LOG_LEVEL_NOTE      40011
