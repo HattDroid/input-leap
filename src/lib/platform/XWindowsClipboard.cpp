@@ -1107,7 +1107,9 @@ XWindowsClipboard::sendReply(Reply* reply)
 
         // send using INCR if already sending incrementally or if reply
         // is too large, otherwise just send it.
-        const std::uint32_t maxRequestSize = 3 * XMaxRequestSize(m_display);
+        // (whole items per chunk: 3 * 65535 is odd, so each chunk of a 16
+        // bit reply lost a byte, and everything after it was shifted)
+        const std::uint32_t maxRequestSize = (3 * XMaxRequestSize(m_display)) & ~7u;
         const bool useINCR = (reply->m_data.size() > maxRequestSize);
 
         // send INCR reply if incremental and we haven't replied yet

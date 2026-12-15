@@ -296,7 +296,13 @@ bool XWindowsScreen::canLeave()
     // raise and show the window, required to grab mouse and keyboard
     m_impl->XMapRaised(m_display, m_window);
     // see if grabbing the mouse and keyboard, if primary, is possible
-    return !(m_isPrimary && !grabMouseAndKeyboard());
+    if (m_isPrimary && !grabMouseAndKeyboard()) {
+        // we stay on this screen: the full screen grab window was left
+        // mapped, taking every click and hiding the cursor
+        m_impl->XUnmapWindow(m_display, m_window);
+        return false;
+    }
+    return true;
 }
 
 void XWindowsScreen::leave()
