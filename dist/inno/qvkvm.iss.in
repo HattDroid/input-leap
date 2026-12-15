@@ -20,6 +20,8 @@ AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
 DefaultDirName={pf}\{#MyAppName}
+; the AppId is shared with InputLeap, so without this an upgrade would go into its folder
+UsePreviousAppDir=no
 DisableProgramGroupPage=yes
 LicenseFile=@CMAKE_CURRENT_SOURCE_DIR@/res/License.rtf
 OutputDir=@CMAKE_INSTALL_PREFIX@/../installer-inno/bin
@@ -59,10 +61,16 @@ Filename: {sys}\net.exe; Parameters: "stop InputLeap"; Flags: runhidden
 Filename: {sys}\sc.exe; Parameters: "delete InputLeap"; Flags: runhidden
 Filename: {sys}\taskkill.exe; Parameters: "/im input-leap.exe /f /t"; Flags: runhidden
 Filename: {sys}\netsh.exe; Parameters: "advfirewall firewall delete rule name=""InputLeap Listener"""; Flags: runhidden
-Filename: {cmd}; Parameters: "/c del /q ""{app}\input-leap.exe"" ""{app}\input-leaps.exe"" ""{app}\input-leapc.exe"" ""{app}\input-leapd.exe"""; Flags: runhidden
+; The folder of the previous install (InputLeap, or Quantum vKVM installed in InputLeap's
+; folder) is removed: it shares the AppId, so its uninstaller entry is now this one's.
+Filename: {sys}\net.exe; Parameters: "stop {#MyAppServiceName}"; Flags: runhidden; Check: HasOldAppDir
+Filename: {sys}\taskkill.exe; Parameters: "/im qvkvm.exe /f /t"; Flags: runhidden; Check: HasOldAppDir
+Filename: {cmd}; Parameters: "/c rd /s /q ""{code:OldAppDir}"""; Flags: runhidden; Check: HasOldAppDir
 Filename: {sys}\netsh.exe; Parameters: "advfirewall firewall delete rule name=""{#MyAppListenerDesc}"""; Flags: runhidden
 Filename: {sys}\netsh.exe; Parameters: "advfirewall firewall add rule name=""{#MyAppListenerDesc}"" program=""{app}\qvkvms.exe"" protocol=TCP dir=in action=allow"; Flags: runhidden
 Filename: {sys}\sc.exe; Parameters: "create {#MyAppServiceName} start= auto binPath= ""\""{app}\{#MyAppServiceExe}\"""""; Flags: runhidden
+; an existing service may point at the old folder
+Filename: {sys}\sc.exe; Parameters: "config {#MyAppServiceName} binPath= ""\""{app}\{#MyAppServiceExe}\"""""; Flags: runhidden
 Filename: {sys}\sc.exe; Parameters: "description {#MyAppServiceName} ""{#MyAppServiceDesc}"""; Flags: runhidden
 Filename: {sys}\sc.exe; Parameters: "start {#MyAppServiceName}"; Flags: runhidden
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
@@ -92,8 +100,32 @@ DependenciesDir="redist"
 #include "scripts\products\vcredist2017.iss"
 
 [Code]
+var
+  PreviousAppDir: String;
+
+function OldAppDir(Param: String): String;
+begin
+  Result := RemoveBackslashUnlessRoot(PreviousAppDir);
+end;
+
+// only a different folder that holds our programs, never a drive root
+function HasOldAppDir(): Boolean;
+var
+  Dir: String;
+begin
+  Dir := OldAppDir('');
+  Result := (Dir <> '') and (Length(Dir) > 3)
+    and (CompareText(Dir, RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) <> 0)
+    and (FileExists(Dir + '\input-leap.exe') or FileExists(Dir + '\qvkvm.exe'));
+end;
+
 function InitializeSetup(): boolean;
 begin
+  // read before this install replaces the uninstaller entry
+  if not RegQueryStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{41036EA6-3F7A-4803-8AE0-46912391EFCC}_is1',
+      'Inno Setup: App Path', PreviousAppDir) then
+    PreviousAppDir := '';
+
 	// initialize windows version
 	initwinversion();
 
