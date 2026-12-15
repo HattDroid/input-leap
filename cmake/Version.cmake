@@ -1,7 +1,8 @@
 
-set(QVKVM_VERSION_MAJOR 3)
+# Quantum vKVM releases start at 4.0.0; 3.x and earlier are InputLeap releases
+set(QVKVM_VERSION_MAJOR 4)
 set(QVKVM_VERSION_MINOR 0)
-set(QVKVM_VERSION_PATCH 3)
+set(QVKVM_VERSION_PATCH 0)
 if((NOT DEFINED QVKVM_VERSION_DESC) OR (QVKVM_VERSION_DESC STREQUAL git))
     find_program (GIT_BINARY git)
     if (GIT_BINARY STREQUAL "GIT_BINARY-NOTFOUND")

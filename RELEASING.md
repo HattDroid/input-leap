@@ -4,6 +4,9 @@ Creating a release
 This is for maintainers of Quantum vKVM. Releases are built and published by
 GitHub Actions: pushing a version tag starts the `Release` workflow.
 
+Quantum vKVM versions start at 4.0.0, so they never clash with InputLeap's
+(3.0.3 and earlier, whose tags are also in this repository's history).
+
 Step 1: Bump the version number
 -------------------------------
 

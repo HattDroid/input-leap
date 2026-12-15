@@ -3,6 +3,15 @@ Release notes
 
 [comment]: <> (towncrier release notes start)
 
+Quantum vKVM `4.0.0`
+====================
+
+First release of Quantum vKVM. Versions from 4.0.0 on are Quantum vKVM;
+3.0.3 and earlier below are InputLeap (and Barrier before it). See the
+README for what changed compared to InputLeap.
+
+=====================================================================
+
 InputLeap `3.0.3` ( `2025-06-13` )
 ================================
 
