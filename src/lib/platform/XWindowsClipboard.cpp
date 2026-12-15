@@ -107,10 +107,13 @@ XWindowsClipboard::XWindowsClipboard(IXWindowsImpl* impl, Display* display,
                                 "text/plain;charset=ISO-10646-UCS-2"));
     m_converters.push_back(new XWindowsClipboardUCS2Converter(m_display,
                                 "text/unicode"));
+    // text/plain names no charset: UTF-8, as most programs use it now
     m_converters.push_back(new XWindowsClipboardTextConverter(m_display,
-                                "text/plain"));
+                                "text/plain", false));
+    // STRING is Latin-1 (ICCCM).  it stays last: unknown targets get it
+    // (see getConverter())
     m_converters.push_back(new XWindowsClipboardTextConverter(m_display,
-                                "STRING"));
+                                "STRING", true));
 
     // we have no data
     clearCache();
