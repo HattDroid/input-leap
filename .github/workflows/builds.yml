@@ -276,7 +276,7 @@ jobs:
           prepare: |
             pkg install -y \
                 cmake-core pkgconf git avahi-libdns \
-                libsm libxinerama libxrandr libxtst libxkbcommon \
+                libSM libXinerama libXrandr libXtst libxkbcommon \
                 glib ninja qt6-base qt6-tools qt6-declarative
           run: |
             git config --global --add safe.directory '*'
