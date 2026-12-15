@@ -54,6 +54,22 @@
 
 namespace inputleap {
 
+// ends a drag and drop thread and frees it: the Thread objects were never
+// deleted, and a thread could outlive the object it uses.  cancelling stops
+// a drop directory write still waiting for the fake drag to end.
+static void finish_thread(Thread*& thread, bool cancel)
+{
+    if (thread == nullptr) {
+        return;
+    }
+    if (cancel) {
+        thread->cancel();
+    }
+    thread->wait(-1);
+    delete thread;
+    thread = nullptr;
+}
+
 Server::Server(
 		Config& config,
 		PrimaryClient* primaryClient,
@@ -192,6 +208,11 @@ Server::~Server()
 	if (m_mock) {
 		return;
 	}
+
+	StreamChunker::interruptFile();
+	finish_thread(m_sendFileThread, false);
+	finish_thread(m_writeToDropDirThread, true);
+	finish_thread(m_sendDragInfoThread, false);
 
 	// remove event handlers and timers
     m_events->remove_handler(EventType::KEY_STATE_KEY_DOWN, &input_filter_);
@@ -2125,6 +2146,10 @@ bool Server::onMouseMovePrimary(std::int32_t x, std::int32_t y)
 				&& m_screen->isDraggingStarted()
 				&& m_active != newScreen
 				&& m_waitDragInfoThread) {
+				// the thread object of a finished run was never freed
+				if (m_sendDragInfoThread != nullptr && m_sendDragInfoThread->wait(0)) {
+					finish_thread(m_sendDragInfoThread, false);
+				}
 				if (m_sendDragInfoThread == nullptr) {
                     m_sendDragInfoThread = new Thread([this, newScreen]()
                                                       { send_drag_info_thread(newScreen); });
@@ -2167,7 +2192,6 @@ void Server::send_drag_info_thread(BaseClientProxy* newScreen)
 		m_dragFileList.clear();
 	}
 	m_waitDragInfoThread = false;
-	m_sendDragInfoThread = nullptr;
 }
 
 void
@@ -2314,7 +2338,6 @@ void Server::onMouseMoveSecondary(std::int32_t dx, std::int32_t dy)
 	if (jump) {
 		if (m_sendFileThread != nullptr) {
 			StreamChunker::interruptFile();
-			m_sendFileThread = nullptr;
 		}
 
 		std::int32_t newX = m_x;
@@ -2373,6 +2396,8 @@ void
 Server::onFileReceiveCompleted()
 {
 	if (isReceivedFileSizeValid()) {
+		// a previous write still waiting has been superseded
+		finish_thread(m_writeToDropDirThread, true);
         m_writeToDropDirThread = new Thread([this]() { write_to_drop_dir_thread(); });
 	}
 }
@@ -2603,8 +2628,10 @@ Server::isReceivedFileSizeValid()
 void
 Server::sendFileToClient(const char* filename)
 {
+	// one transfer at a time: two sending threads interleaved their chunks
 	if (m_sendFileThread != nullptr) {
 		StreamChunker::interruptFile();
+		finish_thread(m_sendFileThread, false);
 	}
 
     // the thread gets its own copy: the caller's string is the screen's
@@ -2622,8 +2649,6 @@ void Server::send_file_thread(const char* filename)
 	catch (std::runtime_error &error) {
 		LOG_ERR("failed sending file chunks, error: %s", error.what());
 	}
-
-	m_sendFileThread = nullptr;
 }
 
 void Server::dragInfoReceived(std::uint32_t fileNum, std::string content)

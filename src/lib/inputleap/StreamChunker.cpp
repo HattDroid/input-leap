@@ -36,12 +36,15 @@ namespace inputleap {
 static const size_t g_chunkSize = 32 * 1024; //32kb
 static const std::size_t g_chunksPerKeepAlive = 16;
 
-bool StreamChunker::s_isChunkingFile = false;
-bool StreamChunker::s_interruptFile = false;
+std::atomic<bool> StreamChunker::s_isChunkingFile{false};
+std::atomic<bool> StreamChunker::s_interruptFile{false};
 
 void StreamChunker::sendFile(const char* filename, IEventQueue* events,
                              const EventTarget* event_target)
 {
+    // an interruption meant for an earlier transfer that had already ended
+    // would abort this one
+    s_interruptFile = false;
     s_isChunkingFile = true;
 
     // a UTF-8 name, see DragInformation::isFileValid()
@@ -49,6 +52,8 @@ void StreamChunker::sendFile(const char* filename, IEventQueue* events,
     open_utf8_path(file, fs::u8path(filename), std::ios::in | std::ios::binary);
 
     if (!file.is_open()) {
+        // (this stayed set, so a later interruption hit the next transfer)
+        s_isChunkingFile = false;
         throw std::runtime_error("failed to open file");
     }
 

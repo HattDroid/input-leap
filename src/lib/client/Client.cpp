@@ -49,6 +49,22 @@
 
 namespace inputleap {
 
+// ends a drag and drop thread and frees it: the Thread objects were never
+// deleted, and a thread could outlive the object it uses.  cancelling stops
+// a drop directory write still waiting for the fake drag to end.
+static void finish_thread(Thread*& thread, bool cancel)
+{
+    if (thread == nullptr) {
+        return;
+    }
+    if (cancel) {
+        thread->cancel();
+    }
+    thread->wait(-1);
+    delete thread;
+    thread = nullptr;
+}
+
 Client::Client(IEventQueue* events, const std::string& name, const NetworkAddress& address,
                ISocketFactory* socketFactory,
                inputleap::Screen* screen,
@@ -95,6 +111,10 @@ Client::~Client()
     if (m_mock) {
         return;
     }
+
+    StreamChunker::interruptFile();
+    finish_thread(m_sendFileThread, false);
+    finish_thread(m_writeToDropDirThread, true);
 
     m_events->remove_handler(EventType::SCREEN_SUSPEND, get_event_target());
     m_events->remove_handler(EventType::SCREEN_RESUME, get_event_target());
@@ -234,7 +254,6 @@ void Client::enter(std::int32_t xAbs, std::int32_t yAbs, std::uint32_t, KeyModif
 
     if (m_sendFileThread != nullptr) {
         StreamChunker::interruptFile();
-        m_sendFileThread = nullptr;
     }
 }
 
@@ -721,6 +740,8 @@ void
 Client::onFileReceiveCompleted()
 {
     if (isReceivedFileSizeValid()) {
+        // a previous write still waiting has been superseded
+        finish_thread(m_writeToDropDirThread, true);
         m_writeToDropDirThread = new Thread([this](){ write_to_drop_dir_thread(); });
     }
 }
@@ -764,8 +785,10 @@ Client::isReceivedFileSizeValid()
 void
 Client::sendFileToServer(const char* filename)
 {
+    // one transfer at a time: two sending threads interleaved their chunks
     if (m_sendFileThread != nullptr) {
         StreamChunker::interruptFile();
+        finish_thread(m_sendFileThread, false);
     }
 
     // the thread gets its own copy: the caller's string is the screen's
@@ -782,8 +805,6 @@ void Client::send_file_thread(const char* filename)
     catch (std::runtime_error& error) {
         LOG_ERR("failed sending file chunks: %s", error.what());
     }
-
-    m_sendFileThread = nullptr;
 }
 
 void Client::sendDragInfo(std::uint32_t fileCount, std::string& info, size_t size)
