@@ -143,11 +143,14 @@ void ClientListener::handle_client_connecting()
 
 void ClientListener::handle_client_accepted(IDataSocket* socket_ptr)
 {
-    LOG_NOTE("accepted client connection");
     auto socket = client_sockets_.erase(socket_ptr);
     if (!socket) {
-        throw std::runtime_error("Got more than one CLIENT_LISTENER_ACCEPTED event");
+        // already accepted (or dropped): throwing here, inside an event
+        // handler, took the whole server down
+        LOG_WARN("ignoring a repeated accept of a client connection");
+        return;
     }
+    LOG_NOTE("accepted client connection");
 
     // the stream and the client proxy handle disconnection from now on
     m_events->remove_handler(EventType::SOCKET_DISCONNECTED, socket_ptr->get_event_target());
