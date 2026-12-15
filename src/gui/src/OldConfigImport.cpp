@@ -18,6 +18,8 @@
 #include "OldConfigImport.h"
 
 #include <QCheckBox>
+#include <QDateTime>
+#include <QDirIterator>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -25,10 +27,15 @@
 #include <QMap>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSaveFile>
 #include <QSettings>
 #include <QStringList>
+#include <QTemporaryFile>
 
+#include <array>
+#include <cstdint>
 #include <memory>
+#include <vector>
 
 using qvkvm::DataDirectories;
 
@@ -73,6 +80,225 @@ QStringList old_locations(DataDirectories::OldApp app)
     return locations;
 }
 
+// Minimal zip writer for the backup: deflated entries, UTF-8 names, no zip64
+// (a backup is a few kilobytes). Qt has no public zip API, and qCompress
+// gives a zlib stream whose deflate data is what a zip entry holds.
+class ZipWriter {
+public:
+    void add(const QString& name, const QByteArray& data, const QDateTime& modified)
+    {
+        Entry entry;
+        entry.name = name.toUtf8();
+        entry.crc = crc32(data);
+        entry.size = static_cast<std::uint32_t>(data.size());
+        entry.offset = static_cast<std::uint32_t>(out_.size());
+        dos_time(modified, entry.time, entry.date);
+
+        QByteArray stored = data;
+        entry.method = 0;
+        if (!data.isEmpty()) {
+            // qCompress: 4-byte length, 2-byte zlib header, deflate, 4-byte adler32
+            const QByteArray zlib = qCompress(data, 9);
+            if (zlib.size() > 10 && zlib.size() - 10 < data.size()) {
+                stored = zlib.mid(6, zlib.size() - 10);
+                entry.method = 8;
+            }
+        }
+        entry.compressed_size = static_cast<std::uint32_t>(stored.size());
+
+        put32(0x04034b50);
+        put_common(entry);
+        out_.append(entry.name);
+        out_.append(stored);
+        entries_.push_back(entry);
+    }
+
+    QByteArray finish()
+    {
+        const auto directory_offset = static_cast<std::uint32_t>(out_.size());
+        for (const auto& entry : entries_) {
+            put32(0x02014b50);
+            put16(20); // made by: zip 2.0
+            put_common(entry);
+            put16(0); // comment length
+            put16(0); // disk number
+            put16(0); // internal attributes
+            put32(0); // external attributes
+            put32(entry.offset);
+            out_.append(entry.name);
+        }
+        const auto directory_size = static_cast<std::uint32_t>(out_.size()) - directory_offset;
+        put32(0x06054b50);
+        put16(0);
+        put16(0);
+        put16(static_cast<std::uint16_t>(entries_.size()));
+        put16(static_cast<std::uint16_t>(entries_.size()));
+        put32(directory_size);
+        put32(directory_offset);
+        put16(0);
+        return out_;
+    }
+
+private:
+    struct Entry {
+        QByteArray name;
+        std::uint32_t crc = 0;
+        std::uint32_t size = 0;
+        std::uint32_t compressed_size = 0;
+        std::uint32_t offset = 0;
+        std::uint16_t method = 0;
+        std::uint16_t time = 0;
+        std::uint16_t date = 0;
+    };
+
+    // the fields shared by the local header and the central directory
+    void put_common(const Entry& entry)
+    {
+        put16(20);      // version needed: 2.0
+        put16(1 << 11); // names are UTF-8
+        put16(entry.method);
+        put16(entry.time);
+        put16(entry.date);
+        put32(entry.crc);
+        put32(entry.compressed_size);
+        put32(entry.size);
+        put16(static_cast<std::uint16_t>(entry.name.size()));
+        put16(0); // extra field length
+    }
+
+    void put16(std::uint16_t value)
+    {
+        out_.append(static_cast<char>(value & 0xff));
+        out_.append(static_cast<char>(value >> 8));
+    }
+
+    void put32(std::uint32_t value)
+    {
+        put16(static_cast<std::uint16_t>(value & 0xffff));
+        put16(static_cast<std::uint16_t>(value >> 16));
+    }
+
+    static void dos_time(const QDateTime& when, std::uint16_t& time, std::uint16_t& date)
+    {
+        const QDateTime local = when.isValid() ? when.toLocalTime() : QDateTime::currentDateTime();
+        const int year = qBound(1980, local.date().year(), 2107);
+        date = static_cast<std::uint16_t>(((year - 1980) << 9) | (local.date().month() << 5) |
+                                          local.date().day());
+        time = static_cast<std::uint16_t>((local.time().hour() << 11) |
+                                          (local.time().minute() << 5) |
+                                          (local.time().second() / 2));
+    }
+
+    static std::uint32_t crc32(const QByteArray& data)
+    {
+        static const auto table = [] {
+            std::array<std::uint32_t, 256> t{};
+            for (std::uint32_t i = 0; i < 256; i++) {
+                std::uint32_t c = i;
+                for (int k = 0; k < 8; k++) {
+                    c = (c & 1) ? 0xedb88320u ^ (c >> 1) : c >> 1;
+                }
+                t[i] = c;
+            }
+            return t;
+        }();
+        std::uint32_t crc = 0xffffffffu;
+        for (char byte : data) {
+            crc = table[(crc ^ static_cast<std::uint8_t>(byte)) & 0xff] ^ (crc >> 8);
+        }
+        return crc ^ 0xffffffffu;
+    }
+
+    QByteArray out_;
+    std::vector<Entry> entries_;
+};
+
+// Packs the old settings and folders into
+// <profile>/Backups/<name>-backup-<date>-<time>.zip; returns its path, or an
+// empty string if the backup could not be written. Log files are left out to
+// keep it small.
+QString backup_old_config(const OldConfigSource& source)
+{
+    ZipWriter zip;
+    QStringList locations;
+
+    auto old_settings = old_settings_of(source.app);
+    const auto keys = old_settings->allKeys();
+    if (!keys.isEmpty()) {
+        // an INI copy works the same for the registry, .conf and .plist
+        QTemporaryFile ini_file;
+        if (!ini_file.open()) {
+            return {};
+        }
+        ini_file.close();
+        {
+            QSettings ini(ini_file.fileName(), QSettings::IniFormat);
+            for (const auto& key : keys) {
+                ini.setValue(key, old_settings->value(key));
+            }
+            ini.sync();
+            if (ini.status() != QSettings::NoError) {
+                return {};
+            }
+        }
+        QFile ini_read(ini_file.fileName());
+        if (!ini_read.open(QIODevice::ReadOnly)) {
+            return {};
+        }
+        zip.add(QStringLiteral("settings.ini"), ini_read.readAll(), QDateTime::currentDateTime());
+        locations << QStringLiteral("settings.ini = ") +
+                     QDir::toNativeSeparators(old_settings->fileName());
+    }
+
+    int folder_number = 0;
+    for (const auto& dir_path : DataDirectories::old_profile_dirs(source.app)) {
+        const QString dir = QString::fromStdString(dir_path.u8string());
+        const QString prefix = QStringLiteral("folder%1/").arg(++folder_number);
+        locations << prefix + QStringLiteral(" = ") + QDir::toNativeSeparators(dir);
+
+        QDirIterator it(dir, QDir::Files | QDir::Hidden | QDir::NoSymLinks,
+                        QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const QString file_path = it.next();
+            if (file_path.endsWith(QStringLiteral(".log"), Qt::CaseInsensitive)) {
+                continue;
+            }
+            QFile file(file_path);
+            if (!file.open(QIODevice::ReadOnly)) {
+                return {};
+            }
+            zip.add(prefix + QDir(dir).relativeFilePath(file_path), file.readAll(),
+                    QFileInfo(file_path).lastModified());
+        }
+    }
+
+    zip.add(QStringLiteral("locations.txt"),
+            (QStringLiteral("Backup of %1, made by Quantum vKVM before importing it.\n"
+                            "Where each part of this backup came from:\n\n").arg(source.name) +
+             locations.join(QStringLiteral("\n")) + QStringLiteral("\n")).toUtf8(),
+            QDateTime::currentDateTime());
+
+    const QString backup_dir =
+        QString::fromStdString((DataDirectories::profile() / "Backups").u8string());
+    if (!QDir().mkpath(backup_dir)) {
+        return {};
+    }
+    const QString backup_path = backup_dir + QStringLiteral("/") + source.name +
+        QStringLiteral("-backup-") +
+        QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss")) +
+        QStringLiteral(".zip");
+
+    QSaveFile out(backup_path);
+    if (!out.open(QIODevice::WriteOnly)) {
+        return {};
+    }
+    const QByteArray data = zip.finish();
+    if (out.write(data) != data.size() || !out.commit()) {
+        return {};
+    }
+    return QDir::toNativeSeparators(backup_path);
+}
+
 bool confirm_delete(QWidget* parent, const OldConfigSource& source)
 {
     QMessageBox box(parent);
@@ -84,7 +310,8 @@ bool confirm_delete(QWidget* parent, const OldConfigSource& source)
                            QStringLiteral("\n\n") +
                            tr("If %1 is still installed, it starts again with no settings, "
                               "a new certificate and no trusted computers. This can not be "
-                              "undone. Nothing is deleted if the import fails.")
+                              "undone, apart from restoring the backup that is made first. "
+                              "Nothing is deleted if the import fails.")
                                .arg(source.name));
     auto* delete_button = box.addButton(tr("Import and delete"), QMessageBox::DestructiveRole);
     auto* back = box.addButton(QMessageBox::Cancel);
@@ -151,6 +378,15 @@ void import_old_config(const QString& name, bool delete_old, QSettings& settings
             continue;
         }
 
+        // nothing is changed unless the old install was backed up first
+        const QString backup_path = backup_old_config(source);
+        if (backup_path.isEmpty()) {
+            QMessageBox::warning(nullptr, tr("Import settings"),
+                                 tr("The %1 files and settings could not be backed up, so "
+                                    "nothing was imported or deleted.").arg(name));
+            return;
+        }
+
         auto old_settings = old_settings_of(source.app);
         const auto keys = old_settings->allKeys();
         if (!keys.isEmpty()) {
@@ -166,6 +402,8 @@ void import_old_config(const QString& name, bool delete_old, QSettings& settings
         const bool ssl_imported = has_ssl && DataDirectories::import_old_ssl(source.app);
 
         QStringList lines;
+        lines << tr("A backup of the %1 files and settings was saved to:\n%2\n")
+                     .arg(name, backup_path);
         if (keys.isEmpty()) {
             lines << tr("No %1 settings were found.").arg(name);
         } else if (settings_ok) {

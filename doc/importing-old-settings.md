@@ -17,11 +17,29 @@ An import copies:
 It **replaces** the current Quantum vKVM settings, certificate and trusted
 fingerprints.
 
+## Backup
+
+Before an import changes anything, the old settings and folders are packed into
+a small zip file:
+
+- Linux: `~/.config/QuantumvKVM/Backups/<InputLeap|Barrier>-backup-<date>-<time>.zip`
+- Windows: `%LOCALAPPDATA%\QuantumvKVM\Backups\...`
+- macOS: `~/Library/Application Support/QuantumvKVM/Backups/...`
+
+It holds:
+
+- `settings.ini`: a copy of the settings, also from the Windows registry;
+- `folder1/`, `folder2/` and so on: the old folders, without log files;
+- `locations.txt`: where each part came from.
+
+If the backup can't be written, nothing is imported or deleted. The message
+after the import shows where the backup was saved.
+
 If you tick *Delete the old files and settings after importing them*, a warning
 lists exactly what will be deleted, and you must confirm it. The old files are
 deleted only if the whole import worked. After that, the old program, if still
 installed, starts with no settings, a new certificate and no trusted computers.
-This can't be undone, so back these up first if you might need them.
+Only the backup can bring them back.
 
 ## What it looks for
 
