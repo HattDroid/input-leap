@@ -86,8 +86,8 @@ Windows installer and Linux packages are on the
 
 | Platform | Status |
 | --- | --- |
-| Windows 10 / 11 (64-bit) | Tested |
-| Linux, X11 | Tested |
+| Windows 10 / 11 (64-bit) | Tested and improved from InputLeap |
+| Linux, X11 | Tested and improved from InputLeap |
 | Linux, Wayland (via `libei` / portal) | Supported; clipboard sharing not available |
 | macOS | Code kept from InputLeap, not part of this rewrite yet |
 
