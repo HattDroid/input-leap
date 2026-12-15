@@ -49,8 +49,10 @@ release `Quantum vKVM X.Y.Z`:
 
 Every file except the Windows installer and the Ubuntu 24.04 package ends in
 `_UNTESTED` (e.g. `qvkvm_X.Y.Z_debian-12_amd64_UNTESTED.deb`): it is built the
-same way but nobody has tried it on a real machine yet. To mark one as tested,
-set `tested: true` for it in `.github/workflows/release.yml`.
+same way but nobody has tried it on a real machine yet. To mark a Debian or
+Ubuntu package as tested, set `tested: true` for it in
+`.github/workflows/release.yml`; for the others, remove `_UNTESTED` from
+the file name there.
 
 If a required file fails to build, nothing is published. The others are
 published when they build; a failed one shows as a failed job on the run. A
