@@ -72,8 +72,10 @@ ActionDialog::ActionDialog(QWidget* parent, const ServerConfig& config, Hotkey& 
             continue;
         QListWidgetItem *pListItem = new QListWidgetItem(screen.name());
         ui_->m_pListScreens->addItem(pListItem);
+        // setCurrentItem() replaced the selection each time: only the last of
+        // several screens came back selected, and OK saved just that one
         if (action_.typeScreenNames().indexOf(screen.name()) != -1)
-            ui_->m_pListScreens->setCurrentItem(pListItem);
+            pListItem->setSelected(true);
 
         ui_->m_pComboSwitchToScreen->addItem(screen.name());
         if (screen.name() == action_.switchScreenName())

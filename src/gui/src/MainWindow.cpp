@@ -1007,7 +1007,10 @@ void MainWindow::set_connection_state(AppConnectionState state)
     }
 
     ui_->m_pActionStartCmdApp->setEnabled(!connected);
-    ui_->m_pActionStopCmdApp->setEnabled(connected);
+    // also while connecting: the Stop button triggers this action, and a
+    // disabled action ignores that, so a client that couldn't reach its
+    // server could not be stopped
+    ui_->m_pActionStopCmdApp->setEnabled(state != AppConnectionState::DISCONNECTED);
 
     switch (state)
     {
@@ -1179,6 +1182,8 @@ void MainWindow::updateSSLFingerprint()
     if (m_AppConfig->getCryptoEnabled() && m_pSslCertificate == nullptr) {
         m_pSslCertificate = new SslCertificate(this);
         connect(m_pSslCertificate, &SslCertificate::info, this, &MainWindow::appendLogInfo);
+        // failing to make the certificate or its fingerprint was not shown
+        connect(m_pSslCertificate, &SslCertificate::error, this, &MainWindow::appendLogError);
         m_pSslCertificate->generateCertificate();
     }
 
