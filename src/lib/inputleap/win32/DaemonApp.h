@@ -41,6 +41,7 @@ private:
     void daemonize();
     void foregroundError(const char* message);
     std::string logFilename();
+    std::string defaultLogFilename();
     void handle_ipc_message(const Event& event);
 
 public:
