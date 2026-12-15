@@ -19,6 +19,20 @@ following it.
   from the menu. See [doc/importing-old-settings.md](doc/importing-old-settings.md).
 - The Windows installer replaces the InputLeap service.
 
+### Why not Deskflow?
+
+[Deskflow](https://github.com/deskflow/deskflow) is the other active descendant
+of Synergy, and a good choice if you run recent systems. It follows new
+releases of Qt and other libraries closely, so it often needs a newer
+distribution, or a newer toolchain than the distribution ships, to build and
+run.
+
+Quantum vKVM goes the other way: it builds with the compilers and libraries
+that long-term-support systems already ship, with no extra repositories or
+hand-built dependencies, so it runs on the machines people already have.
+Packages for Ubuntu 22.04 and 24.04 and Debian 12 are published with every
+release.
+
 ## What's fixed compared to InputLeap
 
 Over 240 changes so far. The ones you are most likely to notice:
