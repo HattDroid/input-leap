@@ -25,6 +25,7 @@
 #include <signal.h>
 #include <sys/time.h>
 #include <time.h>
+#include <unistd.h>
 #include <cerrno>
 #include <chrono>
 #include <csignal>
@@ -78,6 +79,7 @@ bool is_under_debugger()
 class ArchThreadImpl {
 public:
     ArchThreadImpl();
+    ~ArchThreadImpl();
 
 public:
     int                    m_refCount;
@@ -99,6 +101,18 @@ ArchThreadImpl::ArchThreadImpl() :
     m_networkData(nullptr)
 {
     // do nothing
+}
+
+ArchThreadImpl::~ArchThreadImpl()
+{
+    // the unblock pipe ArchNetworkBSD made for this thread (an int[2]); it
+    // was never closed, leaking two descriptors per thread that polled
+    if (m_networkData != nullptr) {
+        int* unblock_pipe = static_cast<int*>(m_networkData);
+        close(unblock_pipe[0]);
+        close(unblock_pipe[1]);
+        delete[] unblock_pipe;
+    }
 }
 
 
@@ -165,7 +179,9 @@ void
 ArchMultithreadPosix::setNetworkDataForCurrentThread(void* data)
 {
     std::lock_guard<std::mutex> lock(m_threadMutex);
-    ArchThreadImpl* thread = find(pthread_self());
+    // without a reference: find() took one that was never released, so the
+    // thread object of every thread that polled was never freed
+    ArchThreadImpl* thread = findNoRef(pthread_self());
     thread->m_networkData = data;
 }
 
