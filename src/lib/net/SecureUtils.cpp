@@ -57,6 +57,10 @@
 #include <cstring>
 #include <stdexcept>
 
+#if !defined(_WIN32)
+#include <sys/stat.h>
+#endif
+
 namespace inputleap {
 
 namespace {
@@ -137,7 +141,7 @@ FingerprintData get_ssl_cert_fingerprint(X509* cert, FingerprintType type)
 
 FingerprintData get_pem_file_cert_fingerprint(const std::string& path, FingerprintType type)
 {
-    auto fp = fopen_utf8_path(path, "r");
+    auto fp = fopen_utf8_path(fs::u8path(path), "r");
     if (!fp) {
         throw std::runtime_error("Could not open certificate path");
     }
@@ -180,6 +184,9 @@ void generate_pem_self_signed_cert(const std::string& path)
     EVP_PKEY_assign_RSA(private_key, rsa);
 #else // OpenSSL ≥ 3
     EVP_PKEY* private_key = EVP_RSA_gen(key_bits);
+    if (!private_key) {
+        throw std::runtime_error("Failed to generate RSA key");
+    }
 #endif
     auto private_key_free = finally([private_key](){ EVP_PKEY_free(private_key); });
 
@@ -199,16 +206,27 @@ void generate_pem_self_signed_cert(const std::string& path)
                                reinterpret_cast<const unsigned char *>("InputLeap"), -1, -1, 0);
     X509_set_issuer_name(cert, name);
 
-    X509_sign(cert, private_key, EVP_sha256());
+    // (none of these was checked: a failure wrote an unusable certificate
+    // and the generation was reported as done)
+    if (X509_sign(cert, private_key, EVP_sha256()) <= 0) {
+        throw std::runtime_error("Could not sign certificate");
+    }
 
-    auto fp = fopen_utf8_path(path.c_str(), "w");
+    auto fp = fopen_utf8_path(fs::u8path(path), "w");
     if (!fp) {
         throw std::runtime_error("Could not open certificate output path");
     }
     auto file_close = finally([fp]() { std::fclose(fp); });
+#if !defined(_WIN32)
+    // the file holds the private key: it was created with the default
+    // permissions, usually readable by every local user
+    fchmod(fileno(fp), S_IRUSR | S_IWUSR);
+#endif
 
-    PEM_write_PrivateKey(fp, private_key, nullptr, nullptr, 0, nullptr, nullptr);
-    PEM_write_X509(fp, cert);
+    if (!PEM_write_PrivateKey(fp, private_key, nullptr, nullptr, 0, nullptr, nullptr) ||
+        !PEM_write_X509(fp, cert) || std::fflush(fp) != 0) {
+        throw std::runtime_error("Could not write certificate to output path");
+    }
 }
 
 /*

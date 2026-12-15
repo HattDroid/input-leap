@@ -210,7 +210,7 @@ private:
     IClipboard::Time m_timeClipboard[kClipboardEnd];
     std::string m_dataClipboard[kClipboardEnd];
     IEventQueue* m_events;
-    std::size_t m_expectedFileSize;
+    std::size_t m_expectedFileSize = 0;
     std::string m_receivedFileData;
     DragFileList m_dragFileList;
     std::string m_dragFileExt;

@@ -37,6 +37,7 @@
 #include "base/log_outputters.h"
 #include "base/IEventQueue.h"
 #include "base/Log.h"
+#include "base/finally.h"
 #include "common/Version.h"
 #include "common/DataDirectories.h"
 
@@ -188,9 +189,25 @@ ServerApp::reloadSignalHandler(Arch::ESignal, void*)
 void ServerApp::reload_config()
 {
     LOG_DEBUG("reload configuration");
+    // the configuration is replaced in place: keep it to go back to
+    Config previous = *args().m_config;
     if (loadConfig(args().m_configFile)) {
-        if (server_) {
-            server_->setConfig(*args().m_config);
+        // the listen address set up in mainLoop() was replaced by the
+        // file's, possibly none, and the server is started with it again
+        // after a suspend: an unresolved address was dereferenced then
+        if (listen_address_->isValid()) {
+            args().m_config->set_listen_address(*listen_address_);
+        }
+        else if (!args().m_config->get_listen_address().isValid()) {
+            args().m_config->set_listen_address(NetworkAddress(kDefaultPort));
+        }
+        if (server_ && !server_->setConfig(*args().m_config)) {
+            // the server keeps running with this configuration: one
+            // without this screen is refused, but it was kept anyway
+            LOG_ERR("not reloading configuration: it has no screen \"%s\"",
+                    args().m_name.c_str());
+            *args().m_config = previous;
+            return;
         }
         LOG_NOTE("reloaded configuration");
     }
@@ -328,6 +345,8 @@ ServerApp::closeServer(Server* server)
     m_events->remove_handler(EventType::TIMER, timer);
     m_events->deleteTimer(timer);
     m_events->remove_handler(EventType::SERVER_DISCONNECTED, server);
+    // (added by open_server(); was left behind for the deleted server)
+    m_events->remove_handler(EventType::SERVER_SCREEN_SWITCHED, server);
 }
 
 void
@@ -393,6 +412,12 @@ void ServerApp::cleanupServer()
     if (m_serverState == kInitialized) {
         closePrimaryClient(m_primaryClient);
         m_primaryClient = nullptr;
+        // the handlers added by open_server_screen() were left behind
+        if (server_screen_) {
+            m_events->remove_handler(EventType::SCREEN_ERROR, server_screen_->get_event_target());
+            m_events->remove_handler(EventType::SCREEN_SUSPEND, server_screen_->get_event_target());
+            m_events->remove_handler(EventType::SCREEN_RESUME, server_screen_->get_event_target());
+        }
         server_screen_.reset();
         m_serverState   = kUninitialized;
     }
@@ -707,10 +732,12 @@ void ServerApp::handle_screen_switched(const Event& e)
                 if (pid == 0) {
                     execl(args().m_screenChangeScript.c_str(),args().m_screenChangeScript.c_str(),
                           info.m_screen.c_str(),nullptr);
-                    exit(0);
+                    // the exec failed: leave without running the server's
+                    // exit handlers and destructors in this copy of it
+                    _exit(127);
                 } else if (pid < 0) {
+                    // not a reason to stop the server: it exited here
                     LOG_ERR("Script forking error");
-                    exit(1);
                 }
             } else {
                 LOG_ERR("Script not accessible \"%s\"", args().m_screenChangeScript.c_str());
@@ -798,6 +825,7 @@ ServerApp::mainLoop()
     LOG_DEBUG1("stopping server");
     m_events->remove_handler(EventType::SERVER_APP_FORCE_RECONNECT, m_events->getSystemTarget());
     m_events->remove_handler(EventType::SERVER_APP_RELOAD_CONFIG, m_events->getSystemTarget());
+    m_events->remove_handler(EventType::SERVER_APP_RESET_SERVER, m_events->getSystemTarget());
     cleanupServer();
     updateStatus();
     LOG_NOTE("stopped server");
@@ -830,18 +858,19 @@ ServerApp::runInner(int argc, char** argv, ILogOutputter* outputter, StartupFunc
         CLOG->insert(outputter);
     }
 
-    // run
-    int result = startup(argc, argv);
-
-    if (m_taskBarReceiver)
-    {
-        // done with task bar receiver
+    // done with the task bar receiver, the config and the address, also
+    // when startup throws: they were only freed on a normal return
+    auto cleanup = inputleap::finally([this]() {
         delete m_taskBarReceiver;
-    }
+        m_taskBarReceiver = nullptr;
+        delete args().m_config;
+        args().m_config = nullptr;
+        delete listen_address_;
+        listen_address_ = nullptr;
+    });
 
-    delete args().m_config;
-    delete listen_address_;
-    return result;
+    // run
+    return startup(argc, argv);
 }
 
 int daemonMainLoopStatic(int argc, const char** argv) {

@@ -151,7 +151,7 @@ MSWindowsClientTaskBarReceiver::runMenu(int x, int y)
     SetForegroundWindow(m_window);
     HMENU menu = GetSubMenu(m_menu, 0);
     SetMenuDefaultItem(menu, IDC_TASKBAR_STATUS, FALSE);
-    HMENU logLevelMenu = GetSubMenu(menu, 3);
+    HMENU logLevelMenu = GetSubMenu(menu, 2);
     CheckMenuRadioItem(logLevelMenu, 0, 6,
                             CLOG->getFilter() - kERROR, MF_BYPOSITION);
     int n = TrackPopupMenu(menu,
@@ -170,9 +170,6 @@ MSWindowsClientTaskBarReceiver::runMenu(int x, int y)
 
     case IDC_TASKBAR_LOG:
         copyLog();
-        break;
-
-    case IDC_TASKBAR_SHOW_LOG:
         break;
 
     case IDC_TASKBAR_LOG_LEVEL_ERROR:
@@ -225,11 +222,7 @@ MSWindowsClientTaskBarReceiver::copyLog() const
 {
     if (m_logBuffer != nullptr) {
         // collect log buffer
-        std::string data;
-        for (auto index = m_logBuffer->begin(); index != m_logBuffer->end(); ++index) {
-            data += *index;
-            data += "\n";
-        }
+        std::string data = m_logBuffer->getText();
 
         // copy log to clipboard
         if (!data.empty()) {
@@ -243,7 +236,7 @@ MSWindowsClientTaskBarReceiver::copyLog() const
 }
 
 void
-MSWindowsClientTaskBarReceiver::onStatusChanged()
+MSWindowsClientTaskBarReceiver::onStatusChanged(Client*)
 {
     if (IsWindowVisible(m_window)) {
         showStatus();

@@ -31,7 +31,9 @@ HotkeyDialog::HotkeyDialog (QWidget* parent, Hotkey& hotkey) :
 {
     ui_->setupUi(this);
 
-    ui_->m_pKeySequenceWidgetHotkey->setText(m_Hotkey.text());
+    // the sequence itself, not only its text: OK refused an unchanged one
+    // (editing a hotkey did nothing unless it was recorded again)
+    ui_->m_pKeySequenceWidgetHotkey->setKeySequence(m_Hotkey.keySequence());
 }
 
 void HotkeyDialog::accept()

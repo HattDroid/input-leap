@@ -444,7 +444,11 @@ ArchNetworkWinsock::pollSocket(PollEntry pe[], int num, double timeout)
     ARCH->closeThread(thread);
     if (unblockEvent == nullptr) {
         unblockEvent  = new WSAEVENT;
-        m_unblockEvents.push_back(unblockEvent);
+        {
+            // several threads can poll for the first time at once
+            std::lock_guard<std::mutex> lock(mutex_);
+            m_unblockEvents.push_back(unblockEvent);
+        }
         *unblockEvent = WSACreateEvent_winsock();
         mt->setNetworkDataForCurrentThread(unblockEvent);
     }
@@ -555,7 +559,7 @@ ArchNetworkWinsock::readSocket(ArchSocket s, void* buf, size_t len)
     if (n == SOCKET_ERROR) {
         int err = getsockerror_winsock();
         if (err == WSAEINTR || err == WSAEWOULDBLOCK) {
-            return 0;
+            return kReadWouldBlock;
         }
         throwError(err);
     }
@@ -717,7 +721,9 @@ ArchNetworkWinsock::nameToAddr(const std::string& name)
 {
     // allocate address
 
-    ArchNetAddressImpl* addr = new ArchNetAddressImpl;
+    // (allocated with alloc(), like every other address: closeAddr() frees
+    // it with free(), which didn't match the new it was allocated with)
+    ArchNetAddressImpl* addr = ArchNetAddressImpl::alloc(sizeof(struct sockaddr_in6));
 
     struct addrinfo hints;
     struct addrinfo *p;
@@ -727,7 +733,7 @@ ArchNetworkWinsock::nameToAddr(const std::string& name)
 
     std::lock_guard<std::mutex> lock(mutex_);
     if ((ret = getaddrinfo(name.c_str(), nullptr, &hints, &p)) != 0) {
-        delete addr;
+        free(addr);
         throwNameError(ret);
     }
 
@@ -869,7 +875,7 @@ ArchNetworkWinsock::isAnyAddr(ArchNetAddress addr)
 
     case kINET6: {
         auto* ipAddr = TYPED_ADDR(struct sockaddr_in6, addr);
-        return (addr->m_len == sizeof(struct sockaddr_in) &&
+        return (addr->m_len == sizeof(struct sockaddr_in6) &&
                 memcmp(&ipAddr->sin6_addr, &in6addr_any, sizeof(in6addr_any))== 0);
     }
 

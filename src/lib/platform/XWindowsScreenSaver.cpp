@@ -150,6 +150,10 @@ XWindowsScreenSaver::handleXEvent(const XEvent* xevent)
         break;
 
     case DestroyNotify:
+        // windows watched for becoming the xscreensaver (override-redirect
+        // ones: menus, tooltips, popups) were never forgotten, so the list
+        // grew for as long as we ran
+        m_watchWindows.erase(xevent->xdestroywindow.window);
         if (xevent->xdestroywindow.window == m_xscreensaver) {
             // xscreensaver is gone
             LOG_DEBUG("xscreensaver died");
@@ -159,10 +163,16 @@ XWindowsScreenSaver::handleXEvent(const XEvent* xevent)
         break;
 
     case PropertyNotify:
-        if (xevent->xproperty.state == PropertyNewValue) {
+        // only the property that marks the xscreensaver window: every other
+        // property change (of the root window too) asked the X server for
+        // the window's properties, a round trip each
+        if (xevent->xproperty.state == PropertyNewValue &&
+            xevent->xproperty.atom == m_atomScreenSaverVersion) {
             if (isXScreenSaver(xevent->xproperty.window)) {
-                // found the xscreensaver
-                setXScreenSaver(xevent->xcreatewindow.window);
+                // found the xscreensaver.  (this read the window from the
+                // CreateNotify member of the event union, which for a
+                // property event is the property's atom.)
+                setXScreenSaver(xevent->xproperty.window);
             }
         }
         break;
@@ -536,8 +546,9 @@ bool
 XWindowsScreenSaver::isDPMSEnabled() const
 {
     if (m_dpms) {
-        CARD16 level;
-        BOOL state;
+        // (the values are only set if the query succeeds)
+        CARD16 level = DPMSModeOn;
+        BOOL state = False;
         m_impl->DPMSInfo(m_display, &level, &state);
         return (state != False);
     }
@@ -550,8 +561,8 @@ bool
 XWindowsScreenSaver::isDPMSActivated() const
 {
     if (m_dpms) {
-        CARD16 level;
-        BOOL state;
+        CARD16 level = DPMSModeOn;
+        BOOL state = False;
         m_impl->DPMSInfo(m_display, &level, &state);
         return (level != DPMSModeOn);
     }

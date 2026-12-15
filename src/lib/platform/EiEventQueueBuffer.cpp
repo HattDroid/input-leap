@@ -28,6 +28,7 @@
 #include <poll.h>
 #include <unistd.h>
 
+#include <cmath>
 #include <cstdio>
 
 namespace inputleap {
@@ -68,8 +69,10 @@ void EiEventQueueBuffer::waitForEvent(double timeout_in_ms)
     pfds[PIPEFD].fd     = pipe_r_;
     pfds[PIPEFD].events = POLLIN;
 
+    // the timeout is in seconds, despite its name.  round up: a timeout
+    // under a millisecond was 0, so the event loop spun until it was due
     int timeout = (timeout_in_ms < 0.0) ? -1 :
-                    static_cast<int>(1000.0 * timeout_in_ms);
+                    static_cast<int>(std::ceil(1000.0 * timeout_in_ms));
 
     int retval = poll(pfds, POLLFD_COUNT, timeout);
     if (retval > 0) {

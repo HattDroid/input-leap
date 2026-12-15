@@ -17,6 +17,7 @@
  */
 
 #include "platform/MSWindowsWatchdog.h"
+#include "base/finally.h"
 
 #include "ipc/IpcLogOutputter.h"
 #include "ipc/IpcServer.h"
@@ -80,11 +81,43 @@ MSWindowsWatchdog::stop()
 {
     m_monitoring = false;
 
-    m_thread->wait(5);
-    delete m_thread;
+    // both threads use this object: they were deleted (and this object
+    // with them, by the caller) after waiting 5 s, while the main loop can
+    // take longer (a backoff of up to 10 s, a 20 s process shutdown) and
+    // the output loop blocks in ReadFile for as long as the pipe is open,
+    // which it always is as we hold its write end.  wait for them to end.
+    if (m_thread != nullptr) {
+        m_thread->wait(-1);
+        delete m_thread;
+        m_thread = nullptr;
+    }
 
-    m_outputThread->wait(5);
-    delete m_outputThread;
+    if (m_outputThread != nullptr) {
+        // the child is gone: with our write end closed the read ends
+        // (unless a leftover process still holds the pipe, so cancel the
+        // read until the thread notices it should stop)
+        if (m_stdOutWrite != nullptr) {
+            CloseHandle(m_stdOutWrite);
+            m_stdOutWrite = nullptr;
+        }
+        while (!m_outputThread->wait(1)) {
+            HANDLE handle = output_thread_handle_.load();
+            if (handle != nullptr) {
+                CancelSynchronousIo(handle);
+            }
+        }
+        delete m_outputThread;
+        m_outputThread = nullptr;
+    }
+
+    HANDLE handle = output_thread_handle_.exchange(nullptr);
+    if (handle != nullptr) {
+        CloseHandle(handle);
+    }
+    if (m_stdOutRead != nullptr) {
+        CloseHandle(m_stdOutRead);
+        m_stdOutRead = nullptr;
+    }
 }
 
 HANDLE
@@ -98,11 +131,11 @@ MSWindowsWatchdog::duplicateProcessToken(HANDLE process, LPSECURITY_ATTRIBUTES s
         &sourceToken);
 
     if (!tokenRet) {
-        LOG_ERR("could not open token, process handle: %d", process);
+        LOG_ERR("could not open token, process handle: %p", process);
         throw std::runtime_error(error_code_to_string_windows(GetLastError()));
     }
 
-    LOG_DEBUG("got token %i, duplicating", sourceToken);
+    LOG_DEBUG("got token %p, duplicating", sourceToken);
 
     HANDLE newToken;
     BOOL duplicateRet = DuplicateTokenEx(
@@ -110,11 +143,14 @@ MSWindowsWatchdog::duplicateProcessToken(HANDLE process, LPSECURITY_ATTRIBUTES s
         SecurityImpersonation, TokenPrimary, &newToken);
 
     if (!duplicateRet) {
-        LOG_ERR("could not duplicate token %i", sourceToken);
-        throw std::runtime_error(error_code_to_string_windows(GetLastError()));
+        DWORD error = GetLastError();
+        LOG_ERR("could not duplicate token %p", sourceToken);
+        CloseHandle(sourceToken);
+        throw std::runtime_error(error_code_to_string_windows(error));
     }
+    CloseHandle(sourceToken);
 
-    LOG_DEBUG("duplicated, new token: %i", newToken);
+    LOG_DEBUG("duplicated, new token: %p", newToken);
     return newToken;
 }
 
@@ -133,6 +169,11 @@ MSWindowsWatchdog::getUserToken(LPSECURITY_ATTRIBUTES security)
         if (!m_session.isProcessInSession("winlogon.exe", &process)) {
             throw XMSWindowsWatchdogError("cannot get user token without winlogon.exe");
         }
+        if (process == nullptr) {
+            throw std::runtime_error(error_code_to_string_windows(GetLastError()));
+        }
+        // the process handle was leaked on every start
+        auto close_process = inputleap::finally([process]() { CloseHandle(process); });
 
         return duplicateProcessToken(process, security);
     } else {
@@ -233,6 +274,7 @@ void MSWindowsWatchdog::main_loop()
         LOG_DEBUG("terminated running process on exit");
         shutdownProcess(m_processInfo.hProcess, m_processInfo.dwProcessId, 20);
     }
+    closeProcessHandles();
 
     LOG_DEBUG("watchdog main thread finished");
 }
@@ -240,7 +282,7 @@ void MSWindowsWatchdog::main_loop()
 bool
 MSWindowsWatchdog::isProcessActive()
 {
-    DWORD exitCode;
+    DWORD exitCode = 0;   // stays 0 (not active) if the call fails
     GetExitCodeProcess(m_processInfo.hProcess, &exitCode);
     return exitCode == STILL_ACTIVE;
 }
@@ -265,6 +307,8 @@ MSWindowsWatchdog::startProcess()
         shutdownProcess(m_processInfo.hProcess, m_processInfo.dwProcessId, 20);
         m_processRunning = false;
     }
+    // the handles of the previous process were leaked on every restart
+    closeProcessHandles();
 
     m_session.updateActiveSession();
 
@@ -355,8 +399,10 @@ BOOL MSWindowsWatchdog::doStartProcessAsUser(std::string& command, HANDLE userTo
     LPVOID environment;
     BOOL blockRet = CreateEnvironmentBlock(&environment, userToken, FALSE);
     if (!blockRet) {
+        DWORD error = GetLastError();
         LOG_ERR("could not create environment block");
-        throw std::runtime_error(error_code_to_string_windows(GetLastError()));
+        CloseHandle(userToken);
+        throw std::runtime_error(error_code_to_string_windows(error));
     }
 
     DWORD creationFlags =
@@ -417,6 +463,13 @@ void MSWindowsWatchdog::output_loop()
     // +1 char for \0
     CHAR buffer[kOutputBufferSize + 1];
 
+    // a real handle (GetCurrentThread() is a pseudo handle), for stop()
+    HANDLE self = nullptr;
+    if (DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(),
+                        &self, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
+        output_thread_handle_ = self;
+    }
+
     while (m_monitoring) {
 
         DWORD bytesRead;
@@ -440,7 +493,7 @@ void MSWindowsWatchdog::output_loop()
 void
 MSWindowsWatchdog::shutdownProcess(HANDLE handle, DWORD pid, int timeout)
 {
-    DWORD exitCode;
+    DWORD exitCode = 0;   // stays 0 (not active) if the call fails
     GetExitCodeProcess(handle, &exitCode);
     if (exitCode != STILL_ACTIVE) {
         return;
@@ -449,32 +502,32 @@ MSWindowsWatchdog::shutdownProcess(HANDLE handle, DWORD pid, int timeout)
     IpcShutdownMessage shutdown;
     m_ipcServer.send(shutdown, kIpcClientNode);
 
-    // wait for process to exit gracefully.
-    double start = inputleap::current_time_seconds();
-    while (true) {
-
-        GetExitCodeProcess(handle, &exitCode);
-        if (exitCode != STILL_ACTIVE) {
-            // yay, we got a graceful shutdown. there should be no hook in use errors!
-            LOG_INFO("process %d was shutdown gracefully", pid);
-            break;
-        }
-        else {
-
-            double elapsed = (inputleap::current_time_seconds() - start);
-            if (elapsed > timeout) {
-                // if timeout reached, kill forcefully.
-                // calling TerminateProcess on InputLeap is very bad!
-                // it causes the hook DLL to stay loaded in some apps,
-                // making it impossible to start InputLeap again.
-                LOG_WARN("shutdown timed out after %d secs, forcefully terminating", (int)elapsed);
-                TerminateProcess(handle, kExitSuccess);
-                break;
-            }
-
-            inputleap::this_thread_sleep(1);
-        }
+    // wait for process to exit gracefully.  waits on the process itself
+    // rather than checking once a second, which delayed every restart
+    // (e.g. on each desktop switch) by up to a second.
+    if (WaitForSingleObject(handle, static_cast<DWORD>(timeout) * 1000) != WAIT_TIMEOUT) {
+        // yay, we got a graceful shutdown. there should be no hook in use errors!
+        LOG_INFO("process %d was shutdown gracefully", pid);
     }
+    else {
+        // if timeout reached, kill forcefully.
+        // calling TerminateProcess on InputLeap is very bad!
+        // it causes the hook DLL to stay loaded in some apps,
+        // making it impossible to start InputLeap again.
+        LOG_WARN("shutdown timed out after %d secs, forcefully terminating", timeout);
+        TerminateProcess(handle, kExitSuccess);
+    }
+}
+
+void MSWindowsWatchdog::closeProcessHandles()
+{
+    if (m_processInfo.hProcess != nullptr) {
+        CloseHandle(m_processInfo.hProcess);
+    }
+    if (m_processInfo.hThread != nullptr) {
+        CloseHandle(m_processInfo.hThread);
+    }
+    ZeroMemory(&m_processInfo, sizeof(PROCESS_INFORMATION));
 }
 
 void
@@ -486,6 +539,8 @@ MSWindowsWatchdog::shutdownExistingProcesses()
         LOG_ERR("could not get process snapshot");
         throw std::runtime_error(error_code_to_string_windows(GetLastError()));
     }
+    // closed on every way out, errors included
+    auto close_snapshot = inputleap::finally([snapshot]() { CloseHandle(snapshot); });
 
     PROCESSENTRY32 entry;
     entry.dwSize = sizeof(PROCESSENTRY32);
@@ -498,8 +553,6 @@ MSWindowsWatchdog::shutdownExistingProcesses()
         throw std::runtime_error(error_code_to_string_windows(GetLastError()));
     }
 
-    // now just iterate until we can find winlogon.exe pid
-    DWORD pid = 0;
     while (gotEntry) {
 
         // make sure we're not checking the system process
@@ -533,7 +586,6 @@ MSWindowsWatchdog::shutdownExistingProcesses()
         }
     }
 
-    CloseHandle(snapshot);
     m_processRunning = false;
 }
 

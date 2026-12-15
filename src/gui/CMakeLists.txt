@@ -28,8 +28,6 @@ set(GUI_SOURCE_FILES
     src/AppConfig.cpp
     src/AppLocale.cpp
     src/BaseConfig.cpp
-    src/CommandProcess.cpp
-    src/DataDownloader.cpp
     src/FingerprintAcceptDialog.cpp
     src/HotkeyDialog.cpp
     src/IpcClient.cpp
@@ -67,8 +65,6 @@ set(GUI_HEADER_FILES
     src/AppConnectionState.h
     src/AppLocale.h
     src/BaseConfig.h
-    src/CommandProcess.h
-    src/DataDownloader.h
     src/ElevateMode.h
     src/HotkeyDialog.h
     src/IpcClient.h
@@ -78,7 +74,6 @@ set(GUI_HEADER_FILES
     src/LogWindow.h
     src/MainWindow.h
     src/NewScreenWidget.h
-    src/ProcessorArch.h
     src/QInputLeapApplication.h
     src/QUtility.h
     src/Screen.h

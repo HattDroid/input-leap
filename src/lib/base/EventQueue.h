@@ -25,12 +25,14 @@
 #include "base/PriorityQueue.h"
 #include "base/Stopwatch.h"
 
+#include <atomic>
 #include <condition_variable>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <queue>
 #include <set>
+#include <vector>
 
 namespace inputleap {
 
@@ -96,7 +98,8 @@ private:
 
     typedef std::set<EventQueueTimer*> Timers;
     typedef PriorityQueue<Timer> TimerQueue;
-    typedef std::map<std::uint32_t, Event> EventTable;
+    // indexed by event id; a free slot holds an empty (UNKNOWN) event
+    typedef std::vector<Event> EventTable;
     typedef std::vector<std::uint32_t> EventIDList;
     using TypeHandlerTable = std::map<EventType, std::shared_ptr<EventHandler>>;
     using HandlerTable = std::map<const EventTarget*, TypeHandlerTable>;
@@ -121,13 +124,9 @@ private:
     HandlerTable m_handlers;
 
 private:
-    // returns nullptr if handler is not found
-
-    std::shared_ptr<EventHandler> get_handler(EventType type, const EventTarget* target) const;
-
     mutable std::mutex          ready_mutex_;
     mutable std::condition_variable ready_cv_;
-    bool                        is_ready_ = false;
+    std::atomic<bool>           is_ready_{false};
     std::queue<Event> m_pending;
 };
 

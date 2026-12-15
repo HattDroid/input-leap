@@ -20,6 +20,7 @@
 #include "inputleap/clipboard_types.h"
 #include "base/Fwd.h"
 
+#include <atomic>
 #include <string>
 
 namespace inputleap {
@@ -33,8 +34,9 @@ public:
     static void interruptFile();
 
 private:
-    static bool            s_isChunkingFile;
-    static bool            s_interruptFile;
+    // set and read by different threads
+    static std::atomic<bool> s_isChunkingFile;
+    static std::atomic<bool> s_interruptFile;
 };
 
 } // namespace inputleap

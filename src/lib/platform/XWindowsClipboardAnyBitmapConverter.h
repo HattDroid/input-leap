@@ -22,7 +22,14 @@
 
 namespace inputleap {
 
-//! Convert to/from some text encoding
+//! Base for bitmap converters (currently unused)
+/*!
+Nothing derives from or instantiates this class: the image converters
+registered by XWindowsClipboard (PNG, WEBP, JPG, TIF, BMP) implement
+IXWindowsClipboardConverter directly. It is still compiled (the platform
+CMakeLists globs XWindows*.cpp) but is dead code at runtime; kept in case
+a raw-bitmap target needs it again.
+*/
 class XWindowsClipboardAnyBitmapConverter :
                 public IXWindowsClipboardConverter {
 public:

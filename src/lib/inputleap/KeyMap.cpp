@@ -267,6 +267,15 @@ const KeyMap::KeyItem* KeyMap::mapKey(Keystrokes& keys, KeyID id, std::int32_t g
         return nullptr;
     }
 
+    // nothing can be mapped without a keyboard map (e.g. before libei has
+    // sent one), and the active group comes from the system, which may
+    // know more groups than the map: both indexed past the modifier table
+    if (getNumGroups() == 0) {
+        LOG_DEBUG1("no keyboard map, cannot map key %04x", id);
+        return nullptr;
+    }
+    group = getEffectiveGroup(group, 0);
+
     const KeyItem* item;
     switch (id) {
     case kKeyShift_L:
@@ -329,7 +338,14 @@ std::int32_t KeyMap::getNumGroups() const
 
 std::int32_t KeyMap::getEffectiveGroup(std::int32_t group, std::int32_t offset) const
 {
-    return (group + offset + getNumGroups()) % getNumGroups();
+    // with no keys mapped (yet) there are no groups: this divided by zero.
+    // a group further than one cycle below zero came out negative.
+    const std::int32_t n = getNumGroups();
+    if (n <= 0) {
+        return 0;
+    }
+    const std::int32_t g = (group + offset) % n;
+    return g < 0 ? g + n : g;
 }
 
 const KeyMap::KeyItemList* KeyMap::findCompatibleKey(KeyID id, std::int32_t group,
@@ -339,7 +355,10 @@ const KeyMap::KeyItemList* KeyMap::findCompatibleKey(KeyID id, std::int32_t grou
     assert(group >= 0 && group < getNumGroups());
 
     auto i = m_keyIDMap.find(id);
-    if (i == m_keyIDMap.end()) {
+    // (a group out of range is only asserted: read past the table in a
+    // release build)
+    if (i == m_keyIDMap.end() || group < 0 ||
+        static_cast<std::size_t>(group) >= i->second.size()) {
         return nullptr;
     }
 
@@ -528,7 +547,7 @@ const KeyMap::KeyItem* KeyMap::mapCommandKey(Keystrokes& keys, KeyID id, std::in
             KeyModifierMask requiredIgnoreShiftMask = item.m_required & ~KeyModifierShift;
             if ((item.m_required & desiredShiftMask) == (item.m_sensitive & desiredShiftMask) &&
                 ((requiredIgnoreShiftMask & desiredMask) == requiredIgnoreShiftMask)) {
-                LOG_INFO("found key in group %d", effectiveGroup);
+                LOG_DEBUG1("found key in group %d", effectiveGroup);
                 keyItem = &item;
                 break;
             }
@@ -1155,13 +1174,15 @@ bool KeyMap::parseKey(const std::string& x, KeyID& key)
     }
     // XXX -- we're assuming ASCII encoding here
     else if (x.size() == 1) {
-        if (!isgraph(x[0])) {
+        if (!isgraph(static_cast<unsigned char>(x[0]))) {
             // unknown key
             return false;
         }
         key = static_cast<KeyID>(x[0]);
     }
-    else if (x.size() == 6 && x[0] == '\\' && x[1] == 'u') {
+    else if (x.size() >= 6 && x.size() <= 8 && x[0] == '\\' && x[1] == 'u') {
+        // (4 to 6 digits: formatKey() writes keys past 0xffff with more
+        // than 4, which couldn't be read back)
         // escaped unicode (\uXXXX where XXXX is a hex number)
         char* end;
         key = static_cast<KeyID>(strtol(x.c_str() + 2, &end, 16));

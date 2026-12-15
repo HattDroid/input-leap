@@ -18,19 +18,17 @@
 
 #pragma once
 
-#include "base/EventTypes.h"
-#include <list>
+#include <cstddef>
+#include <cstdint>
 #include <vector>
 
 //! FIFO of bytes
 /*!
-This class maintains a FIFO (first-in, last-out) buffer of bytes.
+This class maintains a FIFO (first-in, first-out) buffer of bytes, kept
+contiguous so that any number of bytes can be read without copying.
 */
 class StreamBuffer {
 public:
-    StreamBuffer();
-    ~StreamBuffer();
-
     //! @name manipulators
     //@{
 
@@ -38,7 +36,8 @@ public:
     /*!
     Return a pointer to memory with the next \c n bytes in the buffer
     (which must be <= getSize()).  The caller must not modify the returned
-    memory nor delete it.
+    memory nor delete it.  The pointer is valid until the next pop() or
+    write().
     */
     const void* peek(std::uint32_t n);
 
@@ -63,17 +62,17 @@ public:
     /*!
     Returns the number of bytes in the buffer.
     */
-    std::uint32_t getSize() const;
+    std::uint32_t getSize() const
+    {
+        return static_cast<std::uint32_t>(m_data.size() - m_head);
+    }
 
     //@}
 
 private:
-    static const std::uint32_t kChunkSize;
+    void clear();
 
-    typedef std::vector<std::uint8_t> Chunk;
-    typedef std::list<Chunk> ChunkList;
-
-    ChunkList m_chunks;
-    std::uint32_t m_size;
-    std::uint32_t m_headUsed;
+    // the bytes before m_head were already read
+    std::vector<std::uint8_t> m_data;
+    std::size_t m_head = 0;
 };

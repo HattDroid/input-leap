@@ -44,6 +44,7 @@ namespace inputleap {
 
 EiScreen::EiScreen(bool is_primary, IEventQueue* events, bool use_portal) :
     is_primary_(is_primary),
+    use_portal_(use_portal),
     events_(events),
     w_(1),
     h_(1),
@@ -70,7 +71,6 @@ EiScreen::EiScreen(bool is_primary, IEventQueue* events, bool use_portal) :
             portal_remote_desktop_ = new PortalRemoteDesktop(this, events_);
         }
     } else {
-        // Note: socket backend does not support reconnections
         auto rc = ei_setup_backend_socket(ei_, nullptr);
         if (rc != 0) {
             LOG_DEBUG("ei init error: %s", strerror(-rc));
@@ -135,27 +135,29 @@ void EiScreen::init_ei()
     events_->set_buffer(std::make_unique<EiEventQueueBuffer>(this, ei_, events_));
 }
 
+// the scroll remainder of a device, allocated with new: it was released
+// with free(), and only for the pointer, keyboard and absolute devices
+// (which are also in ei_devices_), and never when a device was removed
+static void free_device_data(struct ei_device* device)
+{
+    delete static_cast<ScrollRemainder*>(ei_device_get_user_data(device));
+    ei_device_set_user_data(device, nullptr);
+}
+
 void EiScreen::cleanup_ei()
 {
     if (ei_pointer_) {
-            free(ei_device_get_user_data(ei_pointer_));
-            ei_device_set_user_data(ei_pointer_, nullptr);
             ei_pointer_ = ei_device_unref(ei_pointer_);
     }
     if (ei_keyboard_) {
-            free(ei_device_get_user_data(ei_keyboard_));
-            ei_device_set_user_data(ei_keyboard_, nullptr);
             ei_keyboard_ = ei_device_unref(ei_keyboard_);
     }
     if (ei_abs_) {
-            free(ei_device_get_user_data(ei_abs_));
-            ei_device_set_user_data(ei_abs_, nullptr);
             ei_abs_ = ei_device_unref(ei_abs_);
     }
     ei_seat_ = ei_seat_unref(ei_seat_);
     for (auto it = ei_devices_.begin(); it != ei_devices_.end(); it++) {
-            free(ei_device_get_user_data(*it));
-            ei_device_set_user_data(*it, nullptr);
+            free_device_data(*it);
             ei_device_unref(*it);
     }
     ei_devices_.clear();
@@ -200,7 +202,9 @@ void EiScreen::warpCursor(int32_t x, int32_t y)
 std::uint32_t EiScreen::registerHotKey(KeyID key, KeyModifierMask mask)
 {
     static std::uint32_t next_id;
-    std::uint32_t id = std::min(++next_id, 1u);
+    // (never 0, which means no hotkey.  this was std::min, which gave every
+    // hotkey the id 1, so any of them triggered the first one's actions)
+    std::uint32_t id = std::max(++next_id, 1u);
 
     // Bug: id rollover means duplicate hotkey ids. Oh well.
 
@@ -423,20 +427,34 @@ bool EiScreen::isPrimary() const
 
 void EiScreen::update_shape()
 {
-    w_ = 1;
-    h_ = 1;
-    x_ = std::numeric_limits<uint32_t>::max();
-    y_ = std::numeric_limits<uint32_t>::max();
+    // the bounding box of all regions: track its right and bottom edges, the
+    // size is the distance from the left and top edges (the edges were used
+    // as the size, too large whenever the regions don't start at 0)
+    std::uint32_t left = std::numeric_limits<std::uint32_t>::max();
+    std::uint32_t top = std::numeric_limits<std::uint32_t>::max();
+    std::uint32_t right = 0;
+    std::uint32_t bottom = 0;
     for (auto it = ei_devices_.begin(); it != ei_devices_.end(); it++) {
         auto idx = 0;
         struct ei_region *r;
         while ((r = ei_device_get_region(*it, idx++)) != nullptr) {
-            x_ = std::min(ei_region_get_x(r), x_);
-            y_ = std::min(ei_region_get_y(r), y_);
-            w_ = std::max(ei_region_get_x(r) + ei_region_get_width(r), w_);
-            h_ = std::max(ei_region_get_y(r) + ei_region_get_height(r), h_);
+            left = std::min(ei_region_get_x(r), left);
+            top = std::min(ei_region_get_y(r), top);
+            right = std::max(ei_region_get_x(r) + ei_region_get_width(r), right);
+            bottom = std::max(ei_region_get_y(r) + ei_region_get_height(r), bottom);
         }
     }
+    if (right <= left || bottom <= top) {
+        // no regions (yet)
+        left = 0;
+        top = 0;
+        right = 1;
+        bottom = 1;
+    }
+    x_ = left;
+    y_ = top;
+    w_ = right - left;
+    h_ = bottom - top;
 
     LOG_NOTE("Logical output size: %dx%d@%d.%d", w_, h_, x_, y_);
     cursor_x_ = x_ + w_ / 2;
@@ -508,6 +526,7 @@ void EiScreen::remove_device(struct ei_device *device)
     for (auto it = ei_devices_.begin(); it != ei_devices_.end(); it++) {
         if (*it == device) {
             ei_devices_.erase(it);
+            free_device_data(device);
             ei_device_unref(device);
             break;
         }
@@ -743,6 +762,7 @@ void EiScreen::handle_system_event(const Event& sysevent)
     // EiEventQueueBuffer::addEvent
     ei_dispatch(ei_);
     struct ei_event * event;
+    bool reconnect = false;
 
     while ((event = ei_get_event(ei_)) != nullptr) {
         auto type = ei_event_get_type(event);
@@ -770,7 +790,7 @@ void EiScreen::handle_system_event(const Event& sysevent)
                 if (seat == ei_seat_) {
                     add_device(device);
                 } else {
-                    LOG_INFO("seat %s is ignored", ei_seat_get_name(ei_seat_));
+                    LOG_INFO("seat %s is ignored", ei_seat_get_name(seat));
                 }
                 break;
             case EI_EVENT_DEVICE_REMOVED:
@@ -788,6 +808,9 @@ void EiScreen::handle_system_event(const Event& sysevent)
                 // We must release the xdg-portal InputCapture in case it is still active
                 // so that the cursor is usable and not stuck on the InputLeap server.
                 LOG_WARN("disconnected from eis, will afterwards commence attempt to reconnect");
+#if HAVE_LIBPORTAL_INPUTCAPTURE
+                // (the member only exists with InputCapture support: without
+                // it, this didn't compile)
                 if (is_primary_) {
                     LOG_DEBUG("re-allocating portal input capture connection and releasing active captures");
                     if (portal_input_capture_) {
@@ -798,7 +821,10 @@ void EiScreen::handle_system_event(const Event& sysevent)
                         portal_input_capture_ = new PortalInputCapture(this, this->events_);
                     }
                 }
-                this->handle_portal_session_closed(sysevent);
+#endif
+                // reconnected after the loop: that frees this ei context
+                // (through the old event buffer), whose event is still in use
+                reconnect = true;
                 break;
             case EI_EVENT_DEVICE_PAUSED:
                 LOG_DEBUG("device %s is paused", ei_device_get_name(device));
@@ -851,6 +877,22 @@ void EiScreen::handle_system_event(const Event& sysevent)
                 break;
         }
         ei_event_unref(event);
+        if (reconnect) {
+            break;
+        }
+    }
+
+    if (reconnect) {
+        cleanup_ei();
+        init_ei();
+        if (!use_portal_) {
+            // the portal hands over a new fd once it reconnects; the socket
+            // backend has to be set up again or the new context stays idle
+            auto rc = ei_setup_backend_socket(ei_, nullptr);
+            if (rc != 0) {
+                LOG_ERR("failed to reconnect to eis: %s", strerror(-rc));
+            }
+        }
     }
 }
 

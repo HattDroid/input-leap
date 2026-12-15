@@ -42,7 +42,6 @@ namespace inputleap {
 #define MAX_ERROR_SIZE 65535
 
 static const std::size_t MAX_INPUT_BUFFER_SIZE = 1024 * 1024;
-static const float s_retryDelay = 0.01f;
 
 enum {
     kMsgSize = 128
@@ -145,8 +144,8 @@ SecureSocket::secureAccept()
 TCPSocket::EJobResult
 SecureSocket::doRead()
 {
-    std::uint8_t buffer[4096];
-    memset(buffer, 0, sizeof(buffer));
+    // a whole TLS record (at most 16 KiB) per read instead of a quarter
+    std::uint8_t buffer[16 * 1024];
     int bytesRead = 0;
     int status = 0;
 
@@ -212,24 +211,20 @@ SecureSocket::doWrite()
     if (!isSecureReady())
         return kRetry;
 
+    // a retry must pass the same bytes again.  they stay at the head of
+    // the output buffer until written, which may move them when it grows
+    // (allowed by SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER), so no copy is made
     if (do_write_retry_) {
         bufferSize = do_write_retry_size_;
     } else {
         bufferSize = m_outputBuffer.getSize();
-        if (bufferSize > do_write_retry_buffer_size_) {
-            do_write_retry_buffer_.reset(new char[bufferSize]);
-            do_write_retry_buffer_size_ = bufferSize;
-        }
-        if (bufferSize > 0) {
-            std::memcpy(do_write_retry_buffer_.get(), m_outputBuffer.peek(bufferSize), bufferSize);
-        }
     }
 
     if (bufferSize == 0) {
         return kRetry;
     }
 
-    status = secureWrite(do_write_retry_buffer_.get(), bufferSize, bytesWrote);
+    status = secureWrite(m_outputBuffer.peek(bufferSize), bufferSize, bytesWrote);
     if (status > 0) {
         do_write_retry_ = false;
     } else if (status < 0) {
@@ -389,12 +384,14 @@ SecureSocket::initContext(bool server)
     SSL_METHOD* m = const_cast<SSL_METHOD*>(method);
     m_ssl->m_context = SSL_CTX_new(m);
 
-    // drop SSLv3 support
-    SSL_CTX_set_options(m_ssl->m_context, SSL_OP_NO_SSLv3);
-
+    // (checked first: the options were set on a context that failed)
     if (m_ssl->m_context == nullptr) {
         showError("");
+        return;
     }
+
+    // drop SSLv3 support
+    SSL_CTX_set_options(m_ssl->m_context, SSL_OP_NO_SSLv3);
 
     if (security_level_ == ConnectionSecurityLevel::ENCRYPTED_AUTHENTICATED) {
         // We want to ask for peer certificate, but not verify it. If we don't ask for peer
@@ -415,6 +412,7 @@ SecureSocket::createSSL()
     if (m_ssl->m_ssl == nullptr) {
         assert(m_ssl->m_context != nullptr);
         m_ssl->m_ssl = SSL_new(m_ssl->m_context);
+        SSL_set_mode(m_ssl->m_ssl, SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER);
     }
 }
 
@@ -434,11 +432,11 @@ SecureSocket::secureAccept(int socket)
     checkResult(r, secure_accept_retry_);
 
     if (isFatal()) {
-        // tell user and sleep so the socket isn't hammered.
+        // the socket is no longer serviced after this, so there is no need
+        // to sleep, which held up every other socket for a second
         LOG_ERR("failed to accept secure socket");
         LOG_INFO("client connection may not be secure");
         m_secureReady = false;
-        inputleap::this_thread_sleep(1);
         secure_accept_retry_ = 0;
         return -1; // Failed, error out
     }
@@ -446,11 +444,8 @@ SecureSocket::secureAccept(int socket)
     // If not fatal and no retry, state is good
     if (secure_accept_retry_ == 0) {
         if (security_level_ == ConnectionSecurityLevel::ENCRYPTED_AUTHENTICATED) {
-            if (verify_peer_certificate(
+            if (!verify_peer_certificate(
                         inputleap::DataDirectories::trusted_clients_ssl_fingerprints_path())) {
-                LOG_INFO("accepted secure socket");
-            }
-            else {
                 LOG_ERR("failed to verify client certificate fingerprint");
                 secure_accept_retry_ = 0;
                 disconnect();
@@ -469,9 +464,10 @@ SecureSocket::secureAccept(int socket)
 
     // If not fatal and retry is set, not ready, and return retry
     if (secure_accept_retry_ > 0) {
+        // the retry job waits in poll() until the socket is ready, sleeping
+        // here would only hold up every other socket
         LOG_DEBUG2("retry accepting secure socket");
         m_secureReady = false;
-        inputleap::this_thread_sleep(s_retryDelay);
         return 0;
     }
 
@@ -483,8 +479,16 @@ SecureSocket::secureAccept(int socket)
 int
 SecureSocket::secureConnect(int socket)
 {
+    // once, before the handshake starts: this runs again on every step of
+    // it, re-reading the certificate file each time
+    bool started = false;
+    {
+        std::lock_guard<std::mutex> ssl_lock{ssl_mutex_};
+        started = (m_ssl->m_ssl != nullptr);
+    }
+
     // note that load_certificates acquires ssl_mutex_
-    if (!load_certificates(inputleap::DataDirectories::ssl_certificate_path())) {
+    if (!started && !load_certificates(inputleap::DataDirectories::ssl_certificate_path())) {
         LOG_ERR("could not load client certificates");
         // FIXME: this is fatal error, but we current don't disconnect because whole logic in this
         // function needs to be cleaned up
@@ -512,13 +516,12 @@ SecureSocket::secureConnect(int socket)
     if (secure_connect_retry_ > 0) {
         LOG_DEBUG2("retry connect secure socket");
         m_secureReady = false;
-        inputleap::this_thread_sleep(s_retryDelay);
         return 0;
     }
 
     secure_connect_retry_ = 0;
-    // No error, set ready, process and return ok
-    m_secureReady = true;
+    // ready only once the server is trusted: it was set before the check,
+    // and stayed set for a server that failed it
     if (verify_peer_certificate(inputleap::DataDirectories::trusted_servers_ssl_fingerprints_path())) {
         LOG_INFO("connected to secure socket");
     }
@@ -527,6 +530,7 @@ SecureSocket::secureConnect(int socket)
         disconnect();
         return -1; // Fingerprint failed, error
     }
+    m_secureReady = true;
     LOG_DEBUG2("connected secure socket");
     if (CLOG->getFilter() >= kDEBUG1) {
         showSecureCipherInfo();
@@ -558,6 +562,7 @@ SecureSocket::checkResult(int status, int& retry)
         break;
 
     case SSL_ERROR_WANT_READ:
+        handshake_wants_write_ = false;
         retry++;
         LOG_DEBUG2("want to read, error=%d, attempt=%d", errorCode, retry);
         break;
@@ -567,16 +572,19 @@ SecureSocket::checkResult(int status, int& retry)
         // select action actually triggers on a write. This isn't necessary for
         // m_readable because the socket logic is always readable
         m_writable = true;
+        handshake_wants_write_ = true;
         retry++;
         LOG_DEBUG2("want to write, error=%d, attempt=%d", errorCode, retry);
         break;
 
     case SSL_ERROR_WANT_CONNECT:
+        handshake_wants_write_ = true;
         retry++;
         LOG_DEBUG2("want to connect, error=%d, attempt=%d", errorCode, retry);
         break;
 
     case SSL_ERROR_WANT_ACCEPT:
+        handshake_wants_write_ = true;
         retry++;
         LOG_DEBUG2("want to accept, error=%d, attempt=%d", errorCode, retry);
         break;
@@ -736,12 +744,13 @@ MultiplexerJobStatus SecureSocket::serviceConnect(ISocketMultiplexerJob* job,
         return newJobOrStopServicing();
     }
 
-    // Retry case
+    // Retry case: wait for what the handshake needs.  waiting for the
+    // socket to be writable when it needs to read would wake us at once.
     return {
         true,
         std::make_unique<TSocketMultiplexerMethodJob>([this](auto j, auto r, auto w, auto e)
                                                       { return serviceConnect(j, r, w, e); },
-                                                      getSocket(), isReadable(), isWritable())
+                                                      getSocket(), true, handshake_wants_write_)
     };
 }
 
@@ -772,18 +781,18 @@ MultiplexerJobStatus SecureSocket::serviceAccept(ISocketMultiplexerJob* job,
         return newJobOrStopServicing();
     }
 
-    // Retry case
+    // Retry case: wait for what the handshake needs (see serviceConnect())
     return {
         true,
         std::make_unique<TSocketMultiplexerMethodJob>([this](auto j, auto r, auto w, auto e)
                                                       { return serviceAccept(j, r, w, e); },
-                                                      getSocket(), isReadable(), isWritable())
+                                                      getSocket(), true, handshake_wants_write_)
     };
 }
 
 void
 showCipherStackDesc(STACK_OF(SSL_CIPHER) * stack) {
-    char msg[kMsgSize];
+    char msg[kMsgSize] = {};
     int i = 0;
     for ( ; i < sk_SSL_CIPHER_num(stack) ; i++) {
         const SSL_CIPHER * cipher = sk_SSL_CIPHER_value(stack,i);
@@ -792,7 +801,7 @@ showCipherStackDesc(STACK_OF(SSL_CIPHER) * stack) {
 
         // Why does SSL put a newline in the description?
         int pos = static_cast<int>(strlen(msg)) - 1;
-        if (msg[pos] == '\n') {
+        if (pos >= 0 && msg[pos] == '\n') {
             msg[pos] = '\0';
         }
 

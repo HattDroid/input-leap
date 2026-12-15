@@ -104,7 +104,7 @@ MSWindowsClipboard::clear()
 void
 MSWindowsClipboard::add(EFormat format, const std::string& data)
 {
-    LOG_DEBUG("add %d bytes to clipboard format: %d", data.size(), format);
+    LOG_DEBUG("add %zu bytes to clipboard format: %d", data.size(), format);
 
     // convert data to win32 form
     for (auto index = m_converters.begin(); index != m_converters.end(); ++index) {
@@ -170,18 +170,39 @@ MSWindowsClipboard::open(Time time) const
 {
     LOG_DEBUG("open clipboard");
 
-    if (!OpenClipboard(m_window)) {
-        // unable to cause this in integ tests; but this can happen!
-        // * http://symless.com/pm/issues/86
-        // * http://symless.com/pm/issues/1256
-        // logging improved to see if we can catch more info next time.
-        LOG_WARN("failed to open clipboard: %d", GetLastError());
-        return false;
+    // the clipboard can be open in one place at a time.  right after it
+    // changed, the program that changed it (e.g. a screenshot tool still
+    // writing the image) or others reacting to the change may have it
+    // open: error 5 (access denied).  when asked to (setOpenRetry()),
+    // retry for a moment instead of failing at once.
+    const int attempts = m_openRetry ? 30 : 1;   // 10 ms apart
+    DWORD error = 0;
+    for (int attempt = 0; attempt < attempts; ++attempt) {
+        if (attempt > 0) {
+            Sleep(10);
+        }
+        if (OpenClipboard(m_window)) {
+            if (attempt > 0) {
+                LOG_DEBUG("opened clipboard after %d attempts", attempt + 1);
+            }
+            m_time = time;
+            return true;
+        }
+        error = GetLastError();
+        if (error != ERROR_ACCESS_DENIED) {
+            break;
+        }
     }
 
-    m_time = time;
-
-    return true;
+    // say who has it open, to tell a busy clipboard from a stuck program
+    DWORD holderProcess = 0;
+    HWND holder = GetOpenClipboardWindow();
+    if (holder != nullptr) {
+        GetWindowThreadProcessId(holder, &holderProcess);
+    }
+    LOG_WARN("failed to open clipboard: %lu (open by process %lu)",
+             static_cast<unsigned long>(error), static_cast<unsigned long>(holderProcess));
+    return false;
 }
 
 void

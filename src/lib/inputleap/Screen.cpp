@@ -259,7 +259,7 @@ Screen::setOptions(const OptionsList& options)
 {
     // update options
     bool oldScreenSaverSync = m_screenSaverSync;
-    for (std::uint32_t i = 0, n = static_cast<std::uint32_t>(options.size()); i < n; i += 2) {
+    for (std::uint32_t i = 0, n = static_cast<std::uint32_t>(options.size()); i + 1 < n; i += 2) {
         if (options[i] == kOptionScreenSaverSync) {
             m_screenSaverSync = (options[i + 1] != 0);
             LOG_DEBUG1("screen saver synchronization %s", m_screenSaverSync ? "on" : "off");

@@ -62,7 +62,8 @@ std::string XWindowsClipboardJPGConverter::fromIClipboard(const std::string& jpe
 
 std::string XWindowsClipboardJPGConverter::toIClipboard(const std::string& jpegdata) const
 {
-    if (jpegdata.empty()) {
+    // shorter than the header that is checked: it was read past the end
+    if (jpegdata.size() < 3) {
         return {};
     }
 

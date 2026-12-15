@@ -4,7 +4,7 @@
 input-leapc \- InputLeap Keyboard/Mouse Client
 .SH SYNOPSIS
 .B input-leapc
-[\fI\,--yscroll <delta>\/\fR] [\fI\,--display <display>\/\fR] [\fI\,--daemon|--no-daemon\/\fR] [\fI\,--name <screen-name>\/\fR] [\fI\,--restart|--no-restart\/\fR] [\fI\,--debug <level>\/\fR] \fI\,<server-address>\/\fR
+[\fI\,--yscroll <delta>\/\fR] [\fI\,--no-selection-mirror\/\fR] [\fI\,--use-x11\/\fR] [\fI\,--display <display>\/\fR] [\fI\,--daemon|--no-daemon\/\fR] [\fI\,--name <screen-name>\/\fR] [\fI\,--restart|--no-restart\/\fR] [\fI\,--debug <level>\/\fR] \fI\,<server-address>\/\fR
 .SH DESCRIPTION
 Start the InputLeap client and connect to a remote server component.
 .SH OPTIONS
@@ -33,7 +33,19 @@ disable the system tray icon.
 enable file drag & drop.
 .TP
 \fB\-\-enable\-crypto\fR
-enable the crypto (ssl) plugin.
+enable the crypto (ssl) plugin (default, deprecated).
+.TP
+\fB\-\-disable\-crypto\fR
+disable the crypto (ssl) plugin.
+.TP
+\fB\-\-profile\-dir\fR <path>
+use named profile directory instead.
+.TP
+\fB\-\-drop\-dir\fR <path>
+use named drop target directory instead.
+.TP
+\fB\-\-use\-x11\fR
+use the X11 backend
 .TP
 \fB\-\-display\fR <display>
 connect to the X server at <display>
@@ -47,6 +59,11 @@ run as a daemon. (*)
 \fB\-\-yscroll\fR <delta>
 defines the vertical scrolling delta, which is
 120 by default.
+.TP
+\fB\-\-no\-selection\-mirror\fR
+don't fill the selection (middle-click paste)
+with what is copied on a computer that has a
+single clipboard, such as Windows.
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 display this help and exit.

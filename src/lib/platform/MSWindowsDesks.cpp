@@ -183,7 +183,7 @@ MSWindowsDesks::resetOptions()
 void
 MSWindowsDesks::setOptions(const OptionsList& options)
 {
-    for (std::uint32_t i = 0, n = (std::uint32_t)options.size(); i < n; i += 2) {
+    for (std::uint32_t i = 0, n = (std::uint32_t)options.size(); i + 1 < n; i += 2) {
         if (options[i] == kOptionWin32KeepForeground) {
             m_leaveForegroundOption = (options[i + 1] != 0);
             LOG_DEBUG1("%s the foreground window", m_leaveForegroundOption ? "don\'t grab" : "grab");
@@ -233,8 +233,15 @@ MSWindowsDesks::fakeInputEnd()
 
 void MSWindowsDesks::getCursorPos(std::int32_t& x, std::int32_t& y) const
 {
+    // without a desk window to ask (none could be made on the current
+    // desk, or the message failed) this was left uninitialized: a random
+    // position, which could e.g. switch screens.  ask from here instead.
     POINT pos;
-    sendMessage(INPUTLEAP_MSG_CURSOR_POS, reinterpret_cast<WPARAM>(&pos), 0);
+    if (!sendMessage(INPUTLEAP_MSG_CURSOR_POS, reinterpret_cast<WPARAM>(&pos), 0) &&
+        !GetCursorPos(&pos)) {
+        pos.x = m_xCenter;
+        pos.y = m_yCenter;
+    }
     x = pos.x;
     y = pos.y;
 }
@@ -329,13 +336,20 @@ void MSWindowsDesks::fakeMouseWheel(std::int32_t xDelta, std::int32_t yDelta) co
     sendMessage(INPUTLEAP_MSG_FAKE_WHEEL, xDelta, yDelta);
 }
 
-void
+bool
 MSWindowsDesks::sendMessage(UINT msg, WPARAM wParam, LPARAM lParam) const
 {
     if (m_activeDesk != nullptr && m_activeDesk->m_window != nullptr) {
-        PostThreadMessage(m_activeDesk->m_threadID, msg, wParam, lParam);
-        waitForDesk();
+        // a message that wasn't posted (e.g. the desk thread's queue is
+        // full) is never answered: waiting for it hung us for good
+        if (PostThreadMessage(m_activeDesk->m_threadID, msg, wParam, lParam)) {
+            waitForDesk();
+            return true;
+        }
+        LOG_WARN("failed to post message 0x%x to desk \"%s\": %lu", msg,
+                 m_activeDesk->m_name.c_str(), static_cast<unsigned long>(GetLastError()));
     }
+    return false;
 }
 
 HCURSOR
@@ -603,7 +617,7 @@ void MSWindowsDesks::desk_thread(Desk* desk)
         // create a window.  we use this window to hide the cursor.
         try {
             desk->m_window = createWindow(m_deskClass, "InputLeapDesk");
-            LOG_DEBUG("desk %s window is 0x%08x", desk->m_name.c_str(), desk->m_window);
+            LOG_DEBUG("desk %s window is %p", desk->m_name.c_str(), static_cast<void*>(desk->m_window));
         }
         catch (...) {
             // ignore

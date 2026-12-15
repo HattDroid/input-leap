@@ -38,6 +38,7 @@
 #include <string.h>
 
 #include <poll.h>
+#include <vector>
 
 namespace inputleap {
 
@@ -267,8 +268,15 @@ ArchNetworkBSD::pollSocket(PollEntry pe[], int num, double timeout)
         return 0;
     }
 
-    // allocate space for translated query
-    struct pollfd* pfd = new struct pollfd[1 + num];
+    // space for the translated query: on the stack for the usual few
+    // sockets, this runs on every wakeup of the socket multiplexer
+    struct pollfd fixed[16];
+    std::vector<struct pollfd> dynamic;
+    struct pollfd* pfd = fixed;
+    if (1 + num > 16) {
+        dynamic.resize(1 + num);
+        pfd = dynamic.data();
+    }
 
     // translate query
     for (int i = 0; i < num; ++i) {
@@ -300,13 +308,11 @@ ArchNetworkBSD::pollSocket(PollEntry pe[], int num, double timeout)
     // reset the unblock pipe
     if (n > 0 && unblockPipe != nullptr && (pfd[num].revents & POLLIN) != 0) {
         // the unblock event was signalled.  flush the pipe.
+        // (until it is empty: the loop tested errno, which a successful
+        // read leaves as it was)
         char dummy[100];
-        int ignore;
-
-        do {
-            ignore = read(unblockPipe[0], dummy, sizeof(dummy));
-        } while (errno != EAGAIN);
-        (void) ignore;
+        while (read(unblockPipe[0], dummy, sizeof(dummy)) > 0) {
+        }
 
         // don't count this unblock pipe in return value
         --n;
@@ -317,10 +323,8 @@ ArchNetworkBSD::pollSocket(PollEntry pe[], int num, double timeout)
         if (errno == EINTR) {
             // interrupted system call
             ARCH->testCancelThread();
-            delete[] pfd;
             return 0;
         }
-        delete[] pfd;
         throwError(errno);
     }
 
@@ -339,9 +343,20 @@ ArchNetworkBSD::pollSocket(PollEntry pe[], int num, double timeout)
         if ((pfd[i].revents & POLLNVAL) != 0) {
             pe[i].m_revents |= kPOLLNVAL;
         }
+        // a hung up socket: reported whatever was asked for, and it was left
+        // out, so a socket not polled for reading came back with nothing to
+        // handle and the poll returned at once, again and again.  reading
+        // gives the end of stream; otherwise there is nothing left to do.
+        if ((pfd[i].revents & POLLHUP) != 0 && pe[i].m_revents == 0) {
+            if ((pe[i].m_events & kPOLLIN) != 0) {
+                pe[i].m_revents |= kPOLLIN;
+            }
+            else {
+                pe[i].m_revents |= kPOLLERR;
+            }
+        }
     }
 
-    delete[] pfd;
     return n;
 }
 
@@ -366,8 +381,8 @@ ArchNetworkBSD::readSocket(ArchSocket s, void* buf, size_t len)
 
     ssize_t n = read(s->m_fd, buf, len);
     if (n == -1) {
-        if (errno == EINTR || errno == EAGAIN) {
-            return 0;
+        if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
+            return kReadWouldBlock;
         }
         throwError(errno);
     }
@@ -711,16 +726,12 @@ ArchNetworkBSD::getUnblockPipe()
 {
     ArchMultithreadPosix* mt = ArchMultithreadPosix::getInstance();
     ArchThread thread        = mt->newCurrentThread();
-    const int* p              = getUnblockPipeForThread(thread);
-    ARCH->closeThread(thread);
-    return p;
-}
-
-const int*
-ArchNetworkBSD::getUnblockPipeForThread(ArchThread thread)
-{
-    ArchMultithreadPosix* mt = ArchMultithreadPosix::getInstance();
     int* unblockPipe = reinterpret_cast<int*>(mt->getNetworkDataForThread(thread));
+    ARCH->closeThread(thread);
+
+    // created by the thread itself: when another thread asked for it first,
+    // the pipe was made the asking thread's own, replacing (and leaking) its
+    // pipe, and the target thread could not be woken with it anyway
     if (unblockPipe == nullptr) {
         unblockPipe = new int[2];
         if (pipe(unblockPipe) != -1) {
@@ -729,6 +740,8 @@ ArchNetworkBSD::getUnblockPipeForThread(ArchThread thread)
                 mt->setNetworkDataForCurrentThread(unblockPipe);
             }
             catch (...) {
+                close(unblockPipe[0]);
+                close(unblockPipe[1]);
                 delete[] unblockPipe;
                 unblockPipe = nullptr;
             }
@@ -739,6 +752,13 @@ ArchNetworkBSD::getUnblockPipeForThread(ArchThread thread)
         }
     }
     return unblockPipe;
+}
+
+const int*
+ArchNetworkBSD::getUnblockPipeForThread(ArchThread thread)
+{
+    ArchMultithreadPosix* mt = ArchMultithreadPosix::getInstance();
+    return reinterpret_cast<const int*>(mt->getNetworkDataForThread(thread));
 }
 
 void
@@ -824,19 +844,24 @@ ArchNetworkBSD::throwNameError(int err)
         "An unknown name server error occurred"
     };
 
+    // the error is from getaddrinfo(), an EAI_ code: the h_errno codes that
+    // were checked (HOST_NOT_FOUND etc.) never matched, so every failure to
+    // resolve a name was reported as an unknown name server error
     switch (err) {
-    case HOST_NOT_FOUND:
+    case EAI_NONAME:
         throw XArchNetworkNameUnknown(s_msg[0]);
-
-    case NO_DATA:
+#if defined(EAI_NODATA) && EAI_NODATA != EAI_NONAME
+    case EAI_NODATA:
         throw XArchNetworkNameNoAddress(s_msg[1]);
-
-    case NO_RECOVERY:
+#endif
+#if defined(EAI_ADDRFAMILY)
+    case EAI_ADDRFAMILY:
+        throw XArchNetworkNameNoAddress(s_msg[1]);
+#endif
+    case EAI_FAIL:
         throw XArchNetworkNameFailure(s_msg[2]);
-
-    case TRY_AGAIN:
+    case EAI_AGAIN:
         throw XArchNetworkNameUnavailable(s_msg[3]);
-
     default:
         throw XArchNetworkName(s_msg[4]);
     }

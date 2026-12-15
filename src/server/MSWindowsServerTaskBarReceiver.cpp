@@ -90,8 +90,9 @@ MSWindowsServerTaskBarReceiver::showStatus()
     // get the current status
     std::string status = getToolTip();
 
-    // get the connect clients, if any
-    const Clients& clients = getClients();
+    // get the connect clients, if any.  a copy: the list may change once
+    // unlocked
+    const Clients clients = getClients();
 
     // done getting status
     unlock();
@@ -166,7 +167,7 @@ MSWindowsServerTaskBarReceiver::runMenu(int x, int y)
     SetForegroundWindow(m_window);
     HMENU menu = GetSubMenu(m_menu, 0);
     SetMenuDefaultItem(menu, IDC_TASKBAR_STATUS, FALSE);
-    HMENU logLevelMenu = GetSubMenu(menu, 3);
+    HMENU logLevelMenu = GetSubMenu(menu, 2);
     CheckMenuRadioItem(logLevelMenu, 0, 6,
                             CLOG->getFilter() - kERROR, MF_BYPOSITION);
     int n = TrackPopupMenu(menu,
@@ -185,9 +186,6 @@ MSWindowsServerTaskBarReceiver::runMenu(int x, int y)
 
     case IDC_TASKBAR_LOG:
         copyLog();
-        break;
-
-    case IDC_TASKBAR_SHOW_LOG:
         break;
 
     case IDC_RELOAD_CONFIG:
@@ -252,11 +250,7 @@ MSWindowsServerTaskBarReceiver::copyLog() const
 {
     if (m_logBuffer != nullptr) {
         // collect log buffer
-        std::string data;
-        for (auto index = m_logBuffer->begin(); index != m_logBuffer->end(); ++index) {
-            data += *index;
-            data += "\n";
-        }
+        std::string data = m_logBuffer->getText();
 
         // copy log to clipboard
         if (!data.empty()) {
@@ -270,7 +264,7 @@ MSWindowsServerTaskBarReceiver::copyLog() const
 }
 
 void
-MSWindowsServerTaskBarReceiver::onStatusChanged()
+MSWindowsServerTaskBarReceiver::onStatusChanged(Server*)
 {
     if (IsWindowVisible(m_window)) {
         showStatus();

@@ -76,21 +76,19 @@ void ProtocolUtil::vwritef(inputleap::IStream* stream, const char* fmt, std::uin
         return;
     }
 
-    // fill buffer
-    std::uint8_t* buffer = new std::uint8_t[size];
+    // fill buffer.  nearly all messages are small: format those on the
+    // stack instead of allocating
+    std::uint8_t fixed[256];
+    std::vector<std::uint8_t> dynamic;
+    std::uint8_t* buffer = fixed;
+    if (size > sizeof(fixed)) {
+        dynamic.resize(size);
+        buffer = dynamic.data();
+    }
     writef_void(buffer, fmt, args);
 
-    try {
-        // write buffer
-        stream->write(buffer, size);
-        LOG_DEBUG5("wrote %d bytes", size);
-
-        delete[] buffer;
-    }
-    catch (XBase&) {
-        delete[] buffer;
-        throw;
-    }
+    stream->write(buffer, size);
+    LOG_DEBUG5("wrote %d bytes", size);
 }
 
 void
@@ -219,7 +217,7 @@ ProtocolUtil::vreadf(inputleap::IStream* stream, const char* fmt, va_list args)
                 assert(len == 0);
 
                 // read the string length
-                std::uint8_t buffer[128];
+                std::uint8_t buffer[4];
                 read(stream, buffer, 4);
                 std::uint32_t str_len = (static_cast<std::uint32_t>(buffer[0]) << 24) |
                                         (static_cast<std::uint32_t>(buffer[1]) << 16) |
@@ -230,36 +228,14 @@ ProtocolUtil::vreadf(inputleap::IStream* stream, const char* fmt, va_list args)
                     throw XBadClient("Too long message received");
                 }
 
-                // use a fixed size buffer if its big enough
-                const bool useFixed = (str_len <= sizeof(buffer));
-
-                // allocate a buffer to read the data
-                std::uint8_t* sBuffer = buffer;
-                if (!useFixed) {
-                    sBuffer = new std::uint8_t[str_len];
-                }
-
-                // read the data
-                try {
-                    read(stream, sBuffer, str_len);
-                }
-                catch (...) {
-                    if (!useFixed) {
-                        delete[] sBuffer;
-                    }
-                    throw;
+                // read the data straight into the string
+                std::string* dst = va_arg(args, std::string*);
+                dst->resize(str_len);
+                if (str_len != 0) {
+                    read(stream, &(*dst)[0], str_len);
                 }
 
                 LOG_DEBUG5("readf: read %d byte string", str_len);
-
-                // save the data
-                std::string* dst = va_arg(args, std::string*);
-                dst->assign(reinterpret_cast<const char*>(sBuffer), str_len);
-
-                // release the buffer
-                if (!useFixed) {
-                    delete[] sBuffer;
-                }
                 break;
             }
 
@@ -327,11 +303,15 @@ std::uint32_t ProtocolUtil::getLength(const char* fmt, va_list args)
                 }
                 break;
 
-            case 's':
+            case 's': {
+                // one argument, as when writing: a second one was skipped
+                // here, which misread any argument after a string (all
+                // current formats end with theirs).  null writes as empty.
                 assert(len == 0);
-                len = 4 + static_cast<std::uint32_t>((va_arg(args, std::string*))->size());
-                (void)va_arg(args, std::uint8_t*);
+                const std::string* src = va_arg(args, std::string*);
+                len = 4 + (src != nullptr ? static_cast<std::uint32_t>(src->size()) : 0);
                 break;
+            }
 
             case 'S':
                 assert(len == 0);

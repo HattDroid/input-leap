@@ -16,21 +16,23 @@
 */
 
 #include "ImmuneKeysReader.h"
+#include "io/filesystem.h"
 
 #include <fstream>
+#include <string>
 
 namespace inputleap {
 
-const std::size_t AllocatedLineSize = 1024;
 const char CommentChar = '#';
 
-static void add_key(const char * const buffer, std::vector<DWORD> &keys)
+static void add_key(const std::string& line, std::vector<DWORD> &keys)
 {
-    const char *first;
-    // skip spaces. ignore blank lines and comment lines
-    for (first = buffer; *first == ' '; ++first);
-    if (*first != 0 && *first != CommentChar)
-        keys.emplace_back(std::stoul(first, 0, 0));
+    // skip blanks, including the CR of a file with Windows line ends: a
+    // blank line of such a file used to be a bad line, which dropped the
+    // rest of the list.  ignore blank lines and comment lines.
+    auto first = line.find_first_not_of(" \t\r");
+    if (first != std::string::npos && line[first] != CommentChar)
+        keys.emplace_back(std::stoul(line.substr(first), nullptr, 0));
 }
 
 /*static*/ bool ImmuneKeysReader::get_list(const char * const path, std::vector<DWORD> &keys, std::string &badline)
@@ -38,15 +40,17 @@ static void add_key(const char * const buffer, std::vector<DWORD> &keys)
     // default values for return params
     keys.clear();
     badline.clear();
-    std::ifstream stream(path, std::ios::in);
+    // the path is UTF-8
+    std::ifstream stream;
+    open_utf8_path(stream, fs::u8path(path), std::ios::in);
     if (stream.is_open()) {
-        // size includes the null-terminator
-        char buffer[AllocatedLineSize];
-        while (stream.getline(&buffer[0], AllocatedLineSize)) {
+        // (a fixed size line buffer silently stopped at a longer line)
+        std::string line;
+        while (std::getline(stream, line)) {
             try {
-                add_key(buffer, keys);
+                add_key(line, keys);
             } catch (...) {
-                badline = buffer;
+                badline = line;
                 return false;
             }
         }

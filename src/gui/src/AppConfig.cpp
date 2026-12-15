@@ -125,7 +125,10 @@ const QString AppConfig::logFilenameCmd() const
 
 QString AppConfig::logLevelText() const
 {
-    return logLevelNames[logLevel()];
+    // the level comes from the settings, which may hold anything: indexing
+    // with it read past the table
+    const int count = static_cast<int>(sizeof(logLevelNames) / sizeof(logLevelNames[0]));
+    return logLevelNames[qBound(0, logLevel(), count - 1)];
 }
 
 ProcessMode AppConfig::processMode() const { return m_ProcessMode; }

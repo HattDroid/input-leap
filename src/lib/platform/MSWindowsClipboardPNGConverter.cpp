@@ -129,14 +129,11 @@ HANDLE MSWindowsClipboardPNGConverter::decodeToDIB(const std::string& png)
     }
 
     // WIC delivers rows top-down; DIBs are conventionally bottom-up, which
-    // is also what older applications expect
+    // is also what older applications expect.  the rows are decoded in
+    // order straight into place: decoding the whole image into a buffer
+    // first took as much memory again (33 MB for a 4K screenshot).
     const UINT stride = w * 4;
-    std::vector<BYTE> pixels(static_cast<size_t>(stride) * h);
-    if (FAILED(converter->CopyPixels(nullptr, stride, static_cast<UINT>(pixels.size()),
-                                     pixels.data()))) {
-        LOG_DEBUG("failed to decode PNG clipboard data");
-        return nullptr;
-    }
+    const size_t imageSize = static_cast<size_t>(stride) * h;
 
     BITMAPINFOHEADER info = {};
     info.biSize        = sizeof(BITMAPINFOHEADER);
@@ -145,9 +142,9 @@ HANDLE MSWindowsClipboardPNGConverter::decodeToDIB(const std::string& png)
     info.biPlanes      = 1;
     info.biBitCount    = 32;
     info.biCompression = BI_RGB;
-    info.biSizeImage   = static_cast<DWORD>(pixels.size());
+    info.biSizeImage   = static_cast<DWORD>(imageSize);
 
-    HGLOBAL gData = GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE, sizeof(info) + pixels.size());
+    HGLOBAL gData = GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE, sizeof(info) + imageSize);
     if (gData == nullptr) {
         return nullptr;
     }
@@ -159,8 +156,14 @@ HANDLE MSWindowsClipboardPNGConverter::decodeToDIB(const std::string& png)
     std::memcpy(dst, &info, sizeof(info));
     dst += sizeof(info);
     for (UINT y = 0; y < h; ++y) {
-        std::memcpy(dst + static_cast<size_t>(y) * stride,
-                    pixels.data() + static_cast<size_t>(h - 1 - y) * stride, stride);
+        const WICRect row = { 0, static_cast<INT>(y), static_cast<INT>(w), 1 };
+        if (FAILED(converter->CopyPixels(&row, stride, stride,
+                                         dst + static_cast<size_t>(h - 1 - y) * stride))) {
+            LOG_DEBUG("failed to decode PNG clipboard data");
+            GlobalUnlock(gData);
+            GlobalFree(gData);
+            return nullptr;
+        }
     }
     GlobalUnlock(gData);
     return gData;

@@ -40,11 +40,13 @@
 #include "base/IEventQueue.h"
 #include "base/EventQueueTimer.h"
 #include "base/Time.h"
+#include "common/win32/encoding_utilities.h"
 
 #include <string.h>
 #include <Shlobj.h>
 #include <comutil.h>
 #include <algorithm>
+#include <vector>
 
 //
 // add backwards compatible multihead support (and suppress bogus warning).
@@ -139,14 +141,16 @@ MSWindowsScreen::MSWindowsScreen(
         m_window      = createWindow(m_class, "InputLeap");
         forceShowCursor();
         LOG_DEBUG("screen shape: %d,%d %dx%d %s", m_x, m_y, m_w, m_h, m_multimon ? "(multi-monitor)" : "");
-        LOG_DEBUG("window is 0x%08x", m_window);
+        LOG_DEBUG("window is %p", static_cast<void*>(m_window));
 
-        OleInitialize(0);
+        m_oleInitialized = SUCCEEDED(OleInitialize(0));
         m_dropWindow = createDropWindow(m_class, "DropWindow");
         m_dropTarget = new MSWindowsDropTarget();
         RegisterDragDrop(m_dropWindow, m_dropTarget);
     }
     catch (...) {
+        // the drop window and OLE were left behind too
+        destroyDragDrop();
         delete m_keyState;
         delete m_desks;
         delete m_screensaver;
@@ -171,18 +175,34 @@ MSWindowsScreen::~MSWindowsScreen()
     disable();
     m_events->set_buffer(nullptr);
     m_events->remove_handler(EventType::SYSTEM, m_events->getSystemTarget());
+    // before the class is unregistered: the drop window uses it too, so
+    // the class could not be unregistered while it still existed
+    destroyDragDrop();
     delete m_keyState;
     delete m_desks;
     delete m_screensaver;
     destroyWindow(m_window);
     destroyClass(m_class);
 
-    RevokeDragDrop(m_dropWindow);
-    m_dropTarget->Release();
-    OleUninitialize();
-    destroyWindow(m_dropWindow);
-
     s_screen = nullptr;
+}
+
+void
+MSWindowsScreen::destroyDragDrop()
+{
+    if (m_dropWindow != nullptr) {
+        RevokeDragDrop(m_dropWindow);
+        destroyWindow(m_dropWindow);
+        m_dropWindow = nullptr;
+    }
+    if (m_dropTarget != nullptr) {
+        m_dropTarget->Release();
+        m_dropTarget = nullptr;
+    }
+    if (m_oleInitialized) {
+        OleUninitialize();
+        m_oleInitialized = false;
+    }
 }
 
 void
@@ -551,8 +571,19 @@ MSWindowsScreen::getClipboard(ClipboardID, IClipboard* dst) const
 
     MSWindowsClipboard src(m_window);
     src.setPngOnly(m_clipboardPngOnly);
+
+    // if the clipboard changed since we last read it, whoever changed it may
+    // still have it open (a screenshot tool writing the image): wait for it
+    // a moment.  an unchanged clipboard gets a single attempt, as before.
+    const DWORD sequence = GetClipboardSequenceNumber();
+    src.setOpenRetry(sequence != m_clipboardReadSequence);
+
     // fails if the clipboard can't be opened, e.g. while it's being written
-    return Clipboard::copy(dst, &src);
+    if (!Clipboard::copy(dst, &src)) {
+        return false;
+    }
+    m_clipboardReadSequence = sequence;
+    return true;
 }
 
 void MSWindowsScreen::getShape(std::int32_t& x, std::int32_t& y, std::int32_t& w,
@@ -992,7 +1023,7 @@ MSWindowsScreen::onPreDispatch(HWND hwnd,
         return onScreensaver(wParam != 0);
 
     case INPUTLEAP_MSG_DEBUG:
-        LOG_DEBUG1("hook: 0x%08x 0x%08x", wParam, lParam);
+        LOG_DEBUG1("hook: 0x%08x 0x%08x", static_cast<unsigned>(wParam), static_cast<unsigned>(lParam));
         return true;
     }
 
@@ -1130,7 +1161,7 @@ MSWindowsScreen::onKey(WPARAM wParam, LPARAM lParam)
     static const KeyModifierMask s_ctrlAlt =
         KeyModifierControl | KeyModifierAlt;
 
-    LOG_DEBUG1("event: Key char=%d, vk=0x%02x, nagr=%d, lParam=0x%08x", wParam & 0xffffu, (wParam >> 16) & 0xffu, (wParam & 0x1000000u) ? 1 : 0, lParam);
+    LOG_DEBUG1("event: Key char=%u, vk=0x%02x, nagr=%d, lParam=0x%08x", static_cast<unsigned>(wParam & 0xffffu), static_cast<unsigned>((wParam >> 16) & 0xffu), (wParam & 0x1000000u) ? 1 : 0, static_cast<unsigned>(lParam));
 
     // get event info
     KeyButton button         = (KeyButton)((lParam & 0x01ff0000) >> 16);
@@ -1153,6 +1184,10 @@ MSWindowsScreen::onKey(WPARAM wParam, LPARAM lParam)
             return true;
         }
         wasDown = isKeyDown(button);
+        // use it for the rest too: the button was read again from the
+        // event below, so it was sent as button 0 anyway
+        lParam = (lParam & ~static_cast<LPARAM>(0x01ff0000)) |
+                 (static_cast<LPARAM>(button & 0x1ffu) << 16);
     }
 
     // record keyboard state
@@ -1205,8 +1240,11 @@ MSWindowsScreen::onKey(WPARAM wParam, LPARAM lParam)
         }
     }
 
-    // stop sending modifier keys over and over again
-    if (isModifierRepeat(oldState, state, wParam)) {
+    // stop sending modifier keys over and over again.  only the autorepeat
+    // of a held modifier: a press of the other shift (say) while one is
+    // held, or the release of either, leaves the state unchanged too, and
+    // dropping those left the first shift stuck down on the client.
+    if (down && wasDown && isModifierRepeat(oldState, state, wParam)) {
         return true;
     }
 
@@ -1783,6 +1821,13 @@ MSWindowsScreen::forceShowCursor()
 void
 MSWindowsScreen::updateForceShowCursor()
 {
+    // only while forceShowCursor() shows the cursor that way: the key
+    // fakes call this for every key, and set MouseKeys from a structure
+    // never filled in (no size, whatever flags) when it doesn't
+    if (!m_showingMouse) {
+        return;
+    }
+
     DWORD oldFlags = m_mouseKeys.dwFlags;
 
     // turn on MouseKeys
@@ -1817,7 +1862,8 @@ MSWindowsScreen::wndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 void
 MSWindowsScreen::fakeLocalKey(KeyButton button, bool press) const
 {
-    INPUT input;
+    // (zeroed: the scan code was left uninitialized and passed on)
+    INPUT input = {};
     input.type = INPUT_KEYBOARD;
     input.ki.wVk =  m_keyState->mapButtonToVirtualKey(button);
     DWORD pressFlag = press ? KEYEVENTF_EXTENDEDKEY : KEYEVENTF_KEYUP;
@@ -1919,9 +1965,11 @@ MSWindowsScreen::getDropTarget() const
 {
     if (m_dropTargetPath.empty()) {
         // SHGetFolderPath is deprecated in vista, but use it for xp support.
-        char desktopPath[MAX_PATH];
-        if (SUCCEEDED(SHGetFolderPath(nullptr, CSIDL_DESKTOP, nullptr, 0, desktopPath))) {
-            m_dropTargetPath = std::string(desktopPath);
+        // the wide one: paths are UTF-8 here (see DropHelper::writeToDir()),
+        // the ANSI one lost a user name outside the system code page.
+        WCHAR desktopPath[MAX_PATH];
+        if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_DESKTOP, nullptr, 0, desktopPath))) {
+            m_dropTargetPath = win_wchar_to_utf8(desktopPath);
             LOG_INFO("using desktop for drop target: %s", m_dropTargetPath.c_str());
         }
         else {
@@ -1934,7 +1982,15 @@ MSWindowsScreen::getDropTarget() const
 void
 MSWindowsScreen::setDropTarget(const std::string& target)
 {
-    m_dropTargetPath = target;
+    // from the command line, so in the system code page: to UTF-8, which
+    // is what the drop directory is used as
+    m_dropTargetPath.clear();
+    int length = MultiByteToWideChar(CP_ACP, 0, target.c_str(), -1, nullptr, 0);
+    if (length > 0) {
+        std::vector<WCHAR> wide(length);
+        MultiByteToWideChar(CP_ACP, 0, target.c_str(), -1, wide.data(), length);
+        m_dropTargetPath = win_wchar_to_utf8(wide.data());
+    }
 }
 
 bool

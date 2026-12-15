@@ -21,9 +21,12 @@
 #include "ipc/Ipc.h"
 #include "ipc/IpcMessage.h"
 #include "inputleap/ProtocolUtil.h"
+#include "inputleap/protocol_types.h"
 #include "io/IStream.h"
 #include "arch/Arch.h"
 #include "base/Log.h"
+
+#include <cstring>
 
 namespace inputleap {
 
@@ -76,28 +79,60 @@ void IpcClientProxy::handle_data()
 
     LOG_DEBUG("start ipc handle data");
 
-    std::uint8_t code[4];
-    std::uint32_t n = stream_->read(code, 4);
-    while (n != 0) {
+    // take all that has arrived: a message may come in several pieces, and
+    // the stream says input is ready again only once it has been emptied
+    // (a partial code or body used to be taken for an invalid message or a
+    // hang-up)
+    std::uint8_t chunk[4096];
+    std::uint32_t n;
+    while ((n = stream_->read(chunk, sizeof(chunk))) != 0) {
+        read_buffer_.append(reinterpret_cast<const char*>(chunk), n);
+    }
 
-        LOG_DEBUG("ipc read: %c%c%c%c",
-            code[0], code[1], code[2], code[3]);
+    while (read_buffer_.size() >= 4) {
+        const char* data = read_buffer_.data();
+        LOG_DEBUG("ipc read: %c%c%c%c", data[0], data[1], data[2], data[3]);
 
+        std::size_t size = 0;
         EventDataBase* event_data = nullptr;
-        if (memcmp(code, kIpcMsgHello, 4) == 0) {
-            event_data = create_event_data<IpcHelloMessage>(parseHello());
+        if (memcmp(data, kIpcMsgHello, 4) == 0) {
+            // code, 1 byte client type
+            if (read_buffer_.size() < 5) {
+                break;
+            }
+            m_clientType = static_cast<EIpcClientType>(static_cast<std::uint8_t>(data[4]));
+            event_data = create_event_data<IpcHelloMessage>(IpcHelloMessage(m_clientType));
+            size = 5;
         }
-        else if (memcmp(code, kIpcMsgCommand, 4) == 0) {
-            event_data = create_event_data<IpcCommandMessage>(parseCommand());
+        else if (memcmp(data, kIpcMsgCommand, 4) == 0) {
+            // code, 4 byte length, command, 1 byte elevate
+            if (read_buffer_.size() < 8) {
+                break;
+            }
+            std::uint32_t len = ipc_read_uint32(data + 4);
+            if (len > PROTOCOL_MAX_STRING_LENGTH) {
+                LOG_ERR("ipc message too long");
+                read_buffer_.clear();
+                disconnect();
+                return;
+            }
+            if (read_buffer_.size() < 9 + static_cast<std::size_t>(len)) {
+                break;
+            }
+            event_data = create_event_data<IpcCommandMessage>(
+                        IpcCommandMessage(read_buffer_.substr(8, len), data[8 + len] != 0));
+            size = 9 + static_cast<std::size_t>(len);
         }
         else {
+            // the stream is closed: don't post an empty message or read on
             LOG_ERR("invalid ipc message");
+            read_buffer_.clear();
             disconnect();
+            return;
         }
 
+        read_buffer_.erase(0, size);
         m_events->add_event(EventType::IPC_CLIENT_PROXY_MESSAGE_RECEIVED, this, event_data);
-
-        n = stream_->read(code, 4);
     }
 
     LOG_DEBUG("finished ipc handle data");
@@ -131,30 +166,14 @@ IpcClientProxy::send(const IpcMessage& message)
     }
 }
 
-IpcHelloMessage IpcClientProxy::parseHello()
-{
-    std::uint8_t type;
-    ProtocolUtil::readf(stream_.get(), kIpcMsgHello + 4, &type);
-
-    m_clientType = static_cast<EIpcClientType>(type);
-
-    // must be deleted by event handler.
-    return IpcHelloMessage(m_clientType);
-}
-
-IpcCommandMessage IpcClientProxy::parseCommand()
-{
-    std::string command;
-    std::uint8_t elevate;
-    ProtocolUtil::readf(stream_.get(), kIpcMsgCommand + 4, &command, &elevate);
-
-    // must be deleted by event handler.
-    return IpcCommandMessage(command, elevate != 0);
-}
-
 void
 IpcClientProxy::disconnect()
 {
+    // once: a write error and the input shutdown that follows it both
+    // end up here
+    if (m_disconnecting) {
+        return;
+    }
     LOG_DEBUG("ipc disconnect, closing stream");
     m_disconnecting = true;
     stream_->close();

@@ -53,11 +53,9 @@ static void silence_avahi_warning()
     const char *name  = "AVAHI_COMPAT_NOWARN";
     const char *value = "1";
 #ifdef _WIN32
-#if QT_VERSION_MAJOR < 6
-    SetEnvironmentVariable(name, value);
-#else
-    SetEnvironmentVariable(reinterpret_cast<LPCWSTR>(name), reinterpret_cast<LPCWSTR>(value));
-#endif
+    // the narrow version: with Qt 6 (UNICODE) the narrow strings were cast
+    // to wide ones, which set a variable with a garbage name
+    SetEnvironmentVariableA(name, value);
 #else
     setenv(name, value, 1);
 #endif
@@ -81,7 +79,10 @@ ZeroconfService::ZeroconfService(MainWindow* mainWindow) :
         zeroconf_browser_->browseForType(QLatin1String(m_ServerServiceName));
     }
 
-    connect(zeroconf_browser_.get(), &ZeroconfBrowser::error, this, &ZeroconfService::errorHandle);
+    // (none if registering the server failed)
+    if (zeroconf_browser_) {
+        connect(zeroconf_browser_.get(), &ZeroconfBrowser::error, this, &ZeroconfService::errorHandle);
+    }
 }
 
 ZeroconfService::~ZeroconfService() = default;

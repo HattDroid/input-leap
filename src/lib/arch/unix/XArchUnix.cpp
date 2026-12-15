@@ -20,12 +20,14 @@
 
 #include <cstring>
 
+#include <system_error>
+
 namespace inputleap {
 
 std::string error_code_to_string_errno(int err)
 {
-    // FIXME -- not thread safe
-    return std::strerror(err);
+    // (strerror() isn't thread safe; this uses the reentrant variant)
+    return std::generic_category().message(err);
 }
 
 } // namespace inputleap

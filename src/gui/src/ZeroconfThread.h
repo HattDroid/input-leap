@@ -25,7 +25,7 @@ class ZeroconfThread : public QThread
     Q_OBJECT
 
 public:
-    ZeroconfThread(int socketDescriptor, QObject* parent);
+    ZeroconfThread(qintptr socketDescriptor, QObject* parent);
 
     void run() override;
 
@@ -33,6 +33,6 @@ Q_SIGNALS:
     void error(QTcpSocket::SocketError socketError);
 
 private:
-    int m_SocketDescriptor;
+    qintptr m_SocketDescriptor;
     QString m_Text;
 };

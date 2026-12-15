@@ -17,6 +17,7 @@
 
 #include "inputleap/DragInformation.h"
 #include "base/Log.h"
+#include "io/filesystem.h"
 
 #include <fstream>
 #include <sstream>
@@ -52,23 +53,37 @@ void DragInformation::parseDragInfo(DragFileList& dragFileList, std::uint32_t fi
             break;
         }
 
-        // set filename
-        if (findResult1 - findResult2 > 1) {
-            auto filename = data.substr(findResult2 + 1, findResult1 - findResult2 - 1);
-            DragInformation di;
-            di.setFilename(filename);
-            dragFileList.push_back(di);
+        if (findResult1 == std::string::npos) {
+            break;
         }
+
+        // set filename.  (an entry without one used to make the size below
+        // go to a missing entry, which threw.)
+        if (findResult2 == std::string::npos || findResult2 < startPos) {
+            findResult2 = startPos - 1;
+        }
+        if (findResult1 - findResult2 <= 1) {
+            break;
+        }
+        auto filename = data.substr(findResult2 + 1, findResult1 - findResult2 - 1);
+        DragInformation di;
+        di.setFilename(filename);
+        dragFileList.push_back(di);
         startPos = findResult1 + 1;
 
         //set filesize
         findResult2 = data.find(',', startPos);
-        if (findResult2 - findResult1 > 1) {
+        if (findResult2 != std::string::npos && findResult2 - findResult1 > 1) {
             auto filesize = data.substr(findResult1 + 1, findResult2 - findResult1 - 1);
             size_t size = stringToNum(filesize);
-            dragFileList.at(index).setFilesize(size);
+            dragFileList.back().setFilesize(size);
         }
-        startPos = findResult1 + 1;
+        // continue after the size: this went on from the size itself, so
+        // every file after the first was read wrong
+        if (findResult2 == std::string::npos) {
+            break;
+        }
+        startPos = findResult2 + 1;
 
         ++index;
     }
@@ -112,7 +127,10 @@ DragInformation::setupDragInfo(DragFileList& fileList, std::string& output)
 bool DragInformation::isFileValid(std::string filename)
 {
     bool result = false;
-    std::fstream file(filename.c_str(), std::ios::in|std::ios::binary);
+    // names are UTF-8 (opening them as narrow strings used the ANSI code
+    // page on Windows)
+    std::fstream file;
+    open_utf8_path(file, fs::u8path(filename), std::ios::in | std::ios::binary);
 
     if (file.is_open()) {
         result = true;
@@ -126,14 +144,17 @@ bool DragInformation::isFileValid(std::string filename)
 size_t DragInformation::stringToNum(std::string& str)
 {
     std::istringstream iss(str.c_str());
-    size_t size;
+    size_t size = 0;   // (stays 0 if it isn't a number: was uninitialized)
     iss >> size;
     return size;
 }
 
 std::string DragInformation::getFileSize(std::string& filename)
 {
-    std::fstream file(filename.c_str(), std::ios::in|std::ios::binary);
+    // names are UTF-8 (opening them as narrow strings used the ANSI code
+    // page on Windows)
+    std::fstream file;
+    open_utf8_path(file, fs::u8path(filename), std::ios::in | std::ios::binary);
 
     if (!file.is_open()) {
       throw std::runtime_error("failed to get file size");

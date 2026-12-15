@@ -22,6 +22,7 @@
 #include "arch/Arch.h"
 #include "arch/XArch.h"
 #include "base/Time.h"
+#include "base/finally.h"
 #include <sstream>
 #include <vector>
 
@@ -141,7 +142,6 @@ ArchDaemonWindows::installDaemon(const char* name,
     if (key == nullptr) {
         // can't open key
         DWORD err = GetLastError();
-        ArchMiscWindows::closeKey(key);
         try {
             uninstallDaemon(name);
         }
@@ -190,7 +190,10 @@ ArchDaemonWindows::uninstallDaemon(const char* name)
     ControlService(service, SERVICE_CONTROL_STOP, &status);
 
     // delete the service
-    const bool okay = (DeleteService(service) == 0);
+    // (this was inverted: a failed delete counted as done and went unreported,
+    // while a successful one was checked against a stale error code, which
+    // is the spurious failure noted below)
+    const bool okay = (DeleteService(service) != 0);
     const DWORD err = GetLastError();
 
     // clean up
@@ -261,9 +264,12 @@ ArchDaemonWindows::canInstallDaemon(const char* /*name*/)
 
     // check if we can open the registry key
     HKEY key = openNTServicesKey();
+    if (key == nullptr) {
+        return false;
+    }
     ArchMiscWindows::closeKey(key);
 
-    return (key != nullptr);
+    return true;
 }
 
 bool
@@ -459,6 +465,7 @@ ArchDaemonWindows::serviceMain(DWORD argc, LPTSTR* argvIn)
         if (key != nullptr) {
             commandLine = ArchMiscWindows::readValueString(key,
                                                 _T("CommandLine"));
+            ArchMiscWindows::closeKey(key);
         }
 
         // if the command line isn't empty then parse and use it
@@ -613,9 +620,15 @@ ArchDaemonWindows::start(const char* name)
         mgr, name, SERVICE_START);
 
     if (service == nullptr) {
+        DWORD err = GetLastError();
         CloseServiceHandle(mgr);
-        throw XArchDaemonFailed(error_code_to_string_windows(GetLastError()));
+        throw XArchDaemonFailed(error_code_to_string_windows(err));
     }
+    // (both were never closed)
+    auto close_handles = finally([mgr, service]() {
+        CloseServiceHandle(service);
+        CloseServiceHandle(mgr);
+    });
 
     // start the service
     if (!StartService(service, 0, nullptr)) {
@@ -638,16 +651,22 @@ ArchDaemonWindows::stop(const char* name)
         SERVICE_STOP | SERVICE_QUERY_STATUS);
 
     if (service == nullptr) {
+        DWORD err = GetLastError();
         CloseServiceHandle(mgr);
-        throw XArchDaemonFailed(error_code_to_string_windows(GetLastError()));
+        throw XArchDaemonFailed(error_code_to_string_windows(err));
     }
+    // (both were never closed)
+    auto close_handles = finally([mgr, service]() {
+        CloseServiceHandle(service);
+        CloseServiceHandle(mgr);
+    });
 
     // ask the service to stop, asynchronously
     SERVICE_STATUS ss;
     if (!ControlService(service, SERVICE_CONTROL_STOP, &ss)) {
         DWORD dwErrCode = GetLastError();
         if (dwErrCode != ERROR_SERVICE_NOT_ACTIVE) {
-            throw XArchDaemonFailed(error_code_to_string_windows(GetLastError()));
+            throw XArchDaemonFailed(error_code_to_string_windows(dwErrCode));
         }
     }
 }

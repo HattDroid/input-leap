@@ -790,6 +790,12 @@ std::uint32_t Unicode::fromUTF8(const std::uint8_t*& data, std::size_t& n)
         return s_invalid;
     }
 
+    // past the last code point (RFC 3629): 5 and 6 byte sequences and some
+    // 4 byte ones were accepted, so isUTF8() took such data for UTF-8
+    if (c > 0x0010ffff) {
+        return s_invalid;
+    }
+
     // check for characters not in ISO-10646
     if (c >= 0x0000d800 && c <= 0x0000dfff) {
         return s_invalid;
@@ -805,16 +811,16 @@ void Unicode::toUTF8(std::string& dst, std::size_t c, bool* errors)
 {
     std::uint8_t data[6];
 
-    // handle characters outside the valid range
-    if ((c >= 0x0000d800 && c <= 0x0000dfff) || c >= 0x80000000) {
+    // handle characters outside the valid range (past the last code point
+    // too: those made 5 and 6 byte sequences, which aren't UTF-8)
+    if ((c >= 0x0000d800 && c <= 0x0000dfff) || c > 0x0010ffff) {
         setError(errors);
         c = s_replacement;
     }
 
     // convert to UTF-8
     if (c < 0x00000080) {
-        data[0] = static_cast<std::uint8_t>(c);
-        dst.append(reinterpret_cast<char*>(data), 1);
+        dst.push_back(static_cast<char>(c));
     }
     else if (c < 0x00000800) {
         data[0] = static_cast<std::uint8_t>(((c >>  6) & 0x0000001f) + 0xc0);

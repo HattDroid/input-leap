@@ -51,6 +51,7 @@ bool PlatformScreenLoggingWrapper::canLeave()
 void PlatformScreenLoggingWrapper::leave()
 {
     LOG_DEBUG1("PlatformScreen::leave()");
+    screen_->leave();
 }
 
 bool PlatformScreenLoggingWrapper::setClipboard(ClipboardID id, const IClipboard* clipboard)
@@ -177,6 +178,12 @@ bool PlatformScreenLoggingWrapper::getClipboard(ClipboardID id, IClipboard* clip
     return result;
 }
 
+// (not forwarded, so the debug log level changed how clipboards were read)
+bool PlatformScreenLoggingWrapper::canGetClipboardFromAnyThread() const
+{
+    return screen_->canGetClipboardFromAnyThread();
+}
+
 void PlatformScreenLoggingWrapper::getShape(std::int32_t& x, std::int32_t& y,
                                             std::int32_t& width, std::int32_t& height) const
 {
@@ -281,7 +288,7 @@ void PlatformScreenLoggingWrapper::updateKeyMap()
 
 void PlatformScreenLoggingWrapper::updateKeyState()
 {
-    LOG_DEBUG1("PlatformScreen::updateKeyMap()");
+    LOG_DEBUG1("PlatformScreen::updateKeyState()");
     screen_->updateKeyState();
 }
 

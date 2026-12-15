@@ -76,6 +76,9 @@ SettingsDialog::SettingsDialog(QWidget* parent, AppConfig& config) :
     connect(ui_->m_pCheckBoxLogToFile, &QCheckBox::stateChanged, this,
             [this](int state) { logToFileChanged(state == 2); });
 #endif
+    // the box was checked above, before this was connected: with logging to
+    // a file on, the file name and browse button stayed disabled
+    logToFileChanged(ui_->m_pCheckBoxLogToFile->isChecked());
     connect(ui_->m_pButtonBrowseLog, &QPushButton::clicked, this, &SettingsDialog::browseLogClicked);
     connect(ui_->m_pComboLanguage, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SettingsDialog::languageChanged);
 }

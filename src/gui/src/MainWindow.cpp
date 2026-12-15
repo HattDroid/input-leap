@@ -25,11 +25,8 @@
 #include "ServerConfigDialog.h"
 #include "SettingsDialog.h"
 #include "ZeroconfService.h"
-#include "DataDownloader.h"
-#include "CommandProcess.h"
 #include "FingerprintAcceptDialog.h"
 #include "QUtility.h"
-#include "ProcessorArch.h"
 #include "SslCertificate.h"
 #include "base/String.h"
 #include "common/DataDirectories.h"
@@ -64,10 +61,8 @@ static const QString allFilesFilter(QObject::tr("All files (*.*)"));
 #if defined(Q_OS_WIN)
 static const char APP_CONFIG_NAME[] = "input-leap.sgc";
 static const QString APP_CONFIG_FILTER(QObject::tr("InputLeap Configurations (*.sgc)"));
-static QString bonjourBaseUrl = "http://binaries.symless.com/bonjour/";
-static const char bonjourFilename32[] = "Bonjour.msi";
-static const char bonjourFilename64[] = "Bonjour64.msi";
-static const char bonjourTargetFilename[] = "Bonjour.msi";
+// Apple's own download page for Bonjour on Windows (Bonjour Print Services)
+static const char bonjourDownloadUrl[] = "https://support.apple.com/kb/DL999";
 #else
 static const char APP_CONFIG_NAME[] = "input-leap.conf";
 static const QString APP_CONFIG_FILTER(QObject::tr("InputLeap Configurations (*.conf)"));
@@ -125,11 +120,7 @@ MainWindow::MainWindow(QSettings& settings, AppConfig& appConfig) :
     main_menu_(nullptr),
     m_pMenuHelp(nullptr),
     m_pZeroconfService(nullptr),
-    m_pDataDownloader(nullptr),
-    m_DownloadMessageBox(nullptr),
-    m_pCancelButton(nullptr),
     m_SuppressAutoConfigWarning(false),
-    m_BonjourInstall(nullptr),
     m_SuppressEmptyServerWarning(false),
     m_ExpectedRunningState(kStopped),
     m_pSslCertificate(nullptr),
@@ -210,8 +201,6 @@ MainWindow::~MainWindow()
     saveSettings();
 
     delete m_pZeroconfService;
-    delete m_DownloadMessageBox;
-    delete m_BonjourInstall;
     delete m_pSslCertificate;
 
     // LogWindow is created as a sibling of the MainWindow rather than a child
@@ -359,6 +348,8 @@ void MainWindow::saveSettings()
     settings().setValue("groupClientChecked", ui_->m_pGroupClient->isChecked());
     settings().setValue("serverHostname", ui_->m_pLineEditHostname->text());
 
+    m_ServerConfig.saveSettings();
+
     settings().sync();
 }
 
@@ -394,18 +385,7 @@ void MainWindow::logOutput()
 {
     if (cmd_app_process_)
     {
-        QString text(cmd_app_process_->readAllStandardOutput());
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        const auto results = text.split(QRegularExpression("\r|\n|\r\n"));
-#else
-        const auto results = text.split(QRegExp("\r|\n|\r\n"));
-#endif
-        for (const auto& line : results) {
-            if (!line.isEmpty())
-            {
-                appendLogRaw(line);
-            }
-        }
+        appendProcessOutput(stdout_partial_line_, cmd_app_process_->readAllStandardOutput());
     }
 }
 
@@ -413,7 +393,34 @@ void MainWindow::logError()
 {
     if (cmd_app_process_)
     {
-        appendLogRaw(cmd_app_process_->readAllStandardError());
+        appendProcessOutput(stderr_partial_line_, cmd_app_process_->readAllStandardError());
+    }
+}
+
+void MainWindow::appendProcessOutput(QByteArray& partial_line, const QByteArray& data)
+{
+    // the output arrives in pieces that need not end at a line end: a line
+    // cut in two was shown as two lines, and the connection state and
+    // fingerprint checks, which look at whole lines, could miss it.  keep
+    // the unfinished line until the rest arrives.
+    partial_line.append(data);
+    const int end = partial_line.lastIndexOf('\n');
+    if (end < 0) {
+        return;
+    }
+    appendLogRaw(QString::fromUtf8(partial_line.constData(), end));
+    partial_line.remove(0, end + 1);
+}
+
+void MainWindow::flushProcessOutput()
+{
+    if (!stdout_partial_line_.isEmpty()) {
+        appendLogRaw(QString::fromUtf8(stdout_partial_line_));
+        stdout_partial_line_.clear();
+    }
+    if (!stderr_partial_line_.isEmpty()) {
+        appendLogRaw(QString::fromUtf8(stderr_partial_line_));
+        stderr_partial_line_.clear();
     }
 }
 
@@ -437,11 +444,10 @@ void MainWindow::appendLogError(const QString& text)
 
 void MainWindow::appendLogRaw(const QString& text)
 {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    const auto lines = text.split(QRegularExpression("\r|\n|\r\n"));
-#else
-    const auto lines = text.split(QRegExp("\r|\n|\r\n"));
-#endif
+    // compiled once instead of for every piece of output.  splits the same
+    // way: empty lines are skipped anyway.
+    static const QRegularExpression line_ends(QStringLiteral("[\r\n]+"));
+    const auto lines = text.split(line_ends);
     for (const auto& line : lines) {
         if (!line.isEmpty()) {
             m_pLogWindow->appendRaw(line);
@@ -481,8 +487,13 @@ void MainWindow::checkConnected(const QString& line)
 
 void MainWindow::checkFingerprint(const QString& line)
 {
+    // runs for every log line: skip the regular expression, which was
+    // compiled each time, for the lines that can't match
+    if (!line.contains(QLatin1String("peer fingerprint"))) {
+        return;
+    }
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    QRegularExpression fingerprintRegex("peer fingerprint \\(SHA1\\): ([A-F0-9:]+) \\(SHA256\\): ([A-F0-9:]+)$");
+    static const QRegularExpression fingerprintRegex("peer fingerprint \\(SHA1\\): ([A-F0-9:]+) \\(SHA256\\): ([A-F0-9:]+)$");
     QRegularExpressionMatch match = fingerprintRegex.match(line);
     if (!match.hasMatch()) {
         return;
@@ -570,6 +581,14 @@ void MainWindow::start_cmd_app()
     bool desktopMode = appConfig().processMode() == Desktop;
     bool serviceMode = appConfig().processMode() == Service;
 
+    if (desktopMode) {
+        // one process at a time: the tray's Start stays enabled while
+        // starting, and an automatic restart left the finished one behind.
+        // (stopped as not expected to run, or its end would restart it)
+        m_ExpectedRunningState = kStopped;
+        stopDesktop();
+    }
+
     appendLogDebug("starting process");
     m_ExpectedRunningState = kStarted;
     set_connection_state(AppConnectionState::CONNECTING);
@@ -649,7 +668,12 @@ void MainWindow::start_cmd_app()
 
     appendLogDebug(QString("command: %1 %2").arg(app, args.join(" ")));
 
-    appendLogInfo("config file: " + configFilename());
+    // the file passed to the server: asking configFilename() again wrote
+    // another temporary file, so the one logged was not the one used, and
+    // the first one was leaked
+    if (app_role() == AppRole::Server) {
+        appendLogInfo("config file: " + m_ServerConfigFilename);
+    }
     appendLogInfo("log level: " + appConfig().logLevelText());
 
     if (appConfig().logToFile())
@@ -660,6 +684,8 @@ void MainWindow::start_cmd_app()
         cmd_app_process_->start(app, args);
         if (!cmd_app_process_->waitForStarted())
         {
+            // it stayed "starting" with the process object kept
+            stop_cmd_app();
             show();
             QMessageBox::warning(this, tr("Program can not be started"), QString(tr("The executable<br><br>%1<br><br>could not be successfully started, although it does exist. Please check if you have sufficient permissions to run this program.").arg(app)));
             return;
@@ -743,6 +769,12 @@ QString MainWindow::configFilename()
     {
         // TODO: no need to use a temporary file, since we need it to
         // be permanent (since it'll be used for Windows services, etc).
+#if !defined(Q_OS_WIN)
+        // the previous one, if not deleted on stopping (e.g. on an automatic
+        // restart), would be left behind.  (kept on Windows, where the
+        // service may still use it, as when stopping.)
+        delete m_pTempConfigFile;
+#endif
         m_pTempConfigFile = new QTemporaryFile();
         if (!m_pTempConfigFile->open())
         {
@@ -801,6 +833,7 @@ bool MainWindow::serverArgs(QStringList& args, QString& app)
 
     if (!QFile::exists(app))
     {
+        show();
         QMessageBox::warning(this, tr("InputLeap server not found"),
                              tr("The executable for the InputLeap server does not exist."));
         return false;
@@ -827,6 +860,12 @@ bool MainWindow::serverArgs(QStringList& args, QString& app)
     }
 
     QString configFilename = this->configFilename();
+    if (configFilename.isEmpty()) {
+        // no configuration (couldn't be written, or none chosen): the
+        // server was started without one anyway
+        return false;
+    }
+    m_ServerConfigFilename = configFilename;
 #if defined(Q_OS_WIN)
     // wrap in quotes in case username contains spaces.
     configFilename = QString("\"%1\"").arg(configFilename);
@@ -909,12 +948,20 @@ void MainWindow::stopDesktop()
         cmd_app_process_->close();
     }
 
-    delete cmd_app_process_;
+    flushProcessOutput();
+    // not deleted right away: this can run from one of its own signals (a
+    // log line asking to trust a fingerprint stops the client), and the
+    // object is still used after the signal handlers return
+    cmd_app_process_->disconnect(this);
+    cmd_app_process_->deleteLater();
     cmd_app_process_ = nullptr;
 }
 
 void MainWindow::cmd_app_finished(int exitCode, QProcess::ExitStatus)
 {
+    // the last line may have had no line end
+    flushProcessOutput();
+
     if (exitCode == 0) {
         appendLogInfo(QString("process exited normally"));
     }
@@ -923,7 +970,12 @@ void MainWindow::cmd_app_finished(int exitCode, QProcess::ExitStatus)
     }
 
     if (m_ExpectedRunningState == kStarted) {
-        QTimer::singleShot(1000, this, &MainWindow::start_cmd_app);
+        // unless stopped in the meantime: it restarted anyway
+        QTimer::singleShot(1000, this, [this]() {
+            if (m_ExpectedRunningState == kStarted) {
+                start_cmd_app();
+            }
+        });
         appendLogInfo(QString("detected process not running, auto restarting"));
     }
     else {
@@ -957,7 +1009,10 @@ void MainWindow::set_connection_state(AppConnectionState state)
     }
 
     ui_->m_pActionStartCmdApp->setEnabled(!connected);
-    ui_->m_pActionStopCmdApp->setEnabled(connected);
+    // also while connecting: the Stop button triggers this action, and a
+    // disabled action ignores that, so a client that couldn't reach its
+    // server could not be stopped
+    ui_->m_pActionStopCmdApp->setEnabled(state != AppConnectionState::DISCONNECTED);
 
     switch (state)
     {
@@ -1129,6 +1184,8 @@ void MainWindow::updateSSLFingerprint()
     if (m_AppConfig->getCryptoEnabled() && m_pSslCertificate == nullptr) {
         m_pSslCertificate = new SslCertificate(this);
         connect(m_pSslCertificate, &SslCertificate::info, this, &MainWindow::appendLogInfo);
+        // failing to make the certificate or its fingerprint was not shown
+        connect(m_pSslCertificate, &SslCertificate::error, this, &MainWindow::appendLogError);
         m_pSslCertificate->generateCertificate();
     }
 
@@ -1399,96 +1456,21 @@ bool MainWindow::isBonjourRunning()
 void MainWindow::downloadBonjour()
 {
 #if defined(Q_OS_WIN)
-    QUrl url;
-    int arch = getProcessorArch();
-    if (arch == kProcessorArchWin32) {
-        url.setUrl(bonjourBaseUrl + bonjourFilename32);
-        appendLogInfo("downloading 32-bit Bonjour");
-    }
-    else if (arch == kProcessorArchWin64) {
-        url.setUrl(bonjourBaseUrl + bonjourFilename64);
-        appendLogInfo("downloading 64-bit Bonjour");
-    }
-    else {
-        QMessageBox::critical(
-            this, tr("InputLeap"),
-            tr("Failed to detect system architecture."));
-        return;
-    }
-
-    if (m_pDataDownloader == nullptr) {
-        m_pDataDownloader = new DataDownloader(this);
-        connect(m_pDataDownloader, &DataDownloader::isComplete, this, &MainWindow::installBonjour);
-    }
-
-    m_pDataDownloader->download(url);
-
-    if (m_DownloadMessageBox == nullptr) {
-        m_DownloadMessageBox = new QMessageBox(this);
-        m_DownloadMessageBox->setWindowTitle("InputLeap");
-        m_DownloadMessageBox->setIcon(QMessageBox::Information);
-        m_DownloadMessageBox->setText("Installing Bonjour, please wait...");
-#if QT_VERSION_MAJOR < 6
-        m_DownloadMessageBox->setStandardButtons(0);
-#else
-        m_DownloadMessageBox->setStandardButtons(QMessageBox::NoButton);
-#endif
-        m_pCancelButton = m_DownloadMessageBox->addButton(
-            tr("Cancel"), QMessageBox::RejectRole);
-    }
-    m_DownloadMessageBox->exec();
-
-    if (m_DownloadMessageBox->clickedButton() == m_pCancelButton) {
-        m_pDataDownloader->cancel();
-    }
-#endif
-}
-
-void MainWindow::installBonjour()
-{
-#if defined(Q_OS_WIN)
-#if QT_VERSION >= 0x050000
-    QString tempLocation = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-#else
-    QString tempLocation = QDesktopServices::storageLocation(
-                                QDesktopServices::TempLocation);
-#endif
-    QString filename = tempLocation;
-    filename.append("\\").append(bonjourTargetFilename);
-    QFile file(filename);
-    if (!file.open(QIODevice::WriteOnly)) {
-        m_DownloadMessageBox->hide();
-
+    // Bonjour is installed by the user from Apple's site over https; the GUI
+    // used to fetch an MSI over plain http from a third-party host and run it
+    appendLogInfo(QString("opening Bonjour download page: %1").arg(bonjourDownloadUrl));
+    if (!QDesktopServices::openUrl(QUrl(bonjourDownloadUrl))) {
         QMessageBox::warning(
-            this, "InputLeap",
-            tr("Failed to download Bonjour installer to location: %1")
-            .arg(tempLocation));
+            this, tr("InputLeap"),
+            tr("Failed to open the Bonjour download page.\n\n"
+               "Please download and install Bonjour from:\n%1").arg(bonjourDownloadUrl));
         return;
     }
-
-    file.write(m_pDataDownloader->data());
-    file.close();
-
-    QStringList arguments;
-    arguments.append("/i");
-    QString winFilename = QDir::toNativeSeparators(filename);
-    arguments.append(winFilename);
-    arguments.append("/passive");
-    if (m_BonjourInstall == nullptr) {
-        m_BonjourInstall = new CommandProcess("msiexec", arguments);
-    }
-
-    QThread* thread = new QThread;
-    connect(m_BonjourInstall, &CommandProcess::finished, this, &MainWindow::bonjourInstallFinished);
-    connect(m_BonjourInstall, &CommandProcess::finished, thread, &QThread::quit);
-    connect(thread, &QThread::finished, thread, &QThread::deleteLater);
-
-    m_BonjourInstall->moveToThread(thread);
-    thread->start();
-
-    QMetaObject::invokeMethod(m_BonjourInstall, "run", Qt::QueuedConnection);
-
-    m_DownloadMessageBox->hide();
+    QMessageBox::information(
+        this, tr("InputLeap"),
+        tr("Bonjour can be downloaded from Apple's website, which has been "
+           "opened in your browser.\n\n"
+           "Once it is installed, enable auto config again."));
 #endif
 }
 
@@ -1552,13 +1534,6 @@ void MainWindow::on_m_pCheckBoxAutoConfig_toggled(bool checked)
         ui_->m_pComboServerList->clear();
         ui_->m_pComboServerList->hide();
     }
-}
-
-void MainWindow::bonjourInstallFinished()
-{
-    appendLogInfo("Bonjour install finished");
-
-    ui_->m_pCheckBoxAutoConfig->setChecked(true);
 }
 
 void MainWindow::windowStateChanged()

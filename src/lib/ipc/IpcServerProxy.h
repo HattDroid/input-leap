@@ -23,6 +23,8 @@
 #include "base/EventTarget.h"
 #include "base/Fwd.h"
 
+#include <string>
+
 namespace inputleap {
 
 class IStream;
@@ -40,12 +42,13 @@ private:
     void send(const IpcMessage& message);
 
     void handle_data();
-    IpcLogLineMessage parseLogLine();
     void disconnect();
 
 private:
     inputleap::IStream& m_stream;
     IEventQueue* m_events;
+    // received bytes not yet making a whole message
+    std::string read_buffer_;
 };
 
 } // namespace inputleap

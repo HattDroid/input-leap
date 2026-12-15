@@ -25,6 +25,7 @@
 #include <pthread.h>
 #include <list>
 #include <mutex>
+#include <condition_variable>
 
 #define ARCH_MULTITHREAD ArchMultithreadPosix
 
@@ -78,6 +79,7 @@ private:
     void testCancelThreadImpl(ArchThreadImpl* rep);
 
     void doThreadFunc(ArchThread thread);
+    void finishThread(ArchThread thread);
     static void* threadFunc(void* vrep);
     static void threadCancel(int);
     static void* threadSignalHandler(void* vrep);
@@ -90,6 +92,8 @@ private:
     bool m_newThreadCalled;
 
     std::mutex m_threadMutex;
+    // notified when a thread exits, see wait()
+    std::condition_variable thread_exited_cv_;
     ArchThread m_mainThread;
     ThreadList m_threadList;
     ThreadID m_nextID;

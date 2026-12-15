@@ -26,6 +26,7 @@
 #include <cstring>
 #include <iostream>
 #include <ctime>
+#include <string>
 #include <vector>
 
 namespace inputleap {
@@ -118,48 +119,60 @@ Log::print(ELevel priority, const char* file, int line, const char* fmt, ...)
         return;
     }
 
-    std::vector<char> buffer(2048);
-    int offset = 0;
-    size_t remaining = buffer.size();
-    int n;
-
-    // print the prefix to the buffer
-    // do not prefix time and file for kPRINT (CLOG_PRINT)
+    // the prefix: time and level, not for kPRINT (CLOG_PRINT)
+    char prefix[64];
+    prefix[0] = '\0';
     if (priority != kPRINT) {
-        struct tm *tm;
         time_t t;
         time(&t);
-        tm = localtime(&t);
-
-        offset = std::snprintf(buffer.data(), remaining, "[%04i-%02i-%02iT%02i:%02i:%02i] %s: ",
-                               tm->tm_year + 1900, tm->tm_mon+1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec,
-                               g_priority[priority]);
-        if (offset == -1) {
-            output(kERROR, "Failed to print to log");
-            return;
-        }
-
-        remaining -= offset;
+        struct tm tm;
+#if defined(_WIN32)
+        localtime_s(&tm, &t);
+#else
+        localtime_r(&t, &tm);
+#endif
+        std::snprintf(prefix, sizeof(prefix), "[%04i-%02i-%02iT%02i:%02i:%02i] %s: ",
+                      tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min,
+                      tm.tm_sec, g_priority[priority]);
     }
 
-    // now print our actual message
+    // the message: on the stack if it fits, else as large as needed
+    char fixed[1024];
+    std::vector<char> dynamic;
+    char* message = fixed;
     va_list args;
     va_start(args, fmt);
-    n = std::vsnprintf(buffer.data() + offset, remaining, fmt, args);
+    int n = std::vsnprintf(fixed, sizeof(fixed), fmt, args);
     va_end(args);
-    if (n == -1) {
+    if (n < 0) {
         output(kERROR, "Failed to print to log (invalid arguments)");
         return;
     }
+    if (static_cast<std::size_t>(n) >= sizeof(fixed)) {
+        dynamic.resize(static_cast<std::size_t>(n) + 1);
+        va_start(args, fmt);
+        std::vsnprintf(dynamic.data(), dynamic.size(), fmt, args);
+        va_end(args);
+        message = dynamic.data();
+    }
 
-    remaining -= n;
-    offset += n;
-
+    std::string line_text;
+    line_text.reserve(std::strlen(prefix) + static_cast<std::size_t>(n) + 64);
+    line_text += prefix;
+    line_text += message;
 #ifndef NDEBUG
-    n = std::snprintf(buffer.data() + offset, remaining - offset, "\n\t%s,%d", file, line);
+    if (file != nullptr) {
+        line_text += "\n\t";
+        line_text += file;
+        line_text += ",";
+        line_text += std::to_string(line);
+    }
+#else
+    (void) file;
+    (void) line;
 #endif
 
-    output(priority, buffer.data());
+    output(priority, line_text.c_str());
 }
 
 void
@@ -224,15 +237,7 @@ Log::setFilter(const char* maxPriority)
 void
 Log::setFilter(int maxPriority)
 {
-    std::lock_guard<std::mutex> lock(m_mutex);
     m_maxPriority = maxPriority;
-}
-
-int
-Log::getFilter() const
-{
-    std::lock_guard<std::mutex> lock(m_mutex);
-    return m_maxPriority;
 }
 
 void

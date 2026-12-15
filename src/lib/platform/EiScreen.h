@@ -131,6 +131,7 @@ private:
 private:
     // true if screen is being used as a primary screen, false otherwise
     bool is_primary_ = false;
+    bool use_portal_ = false;
     IEventQueue* events_ = nullptr;
 
     // keyboard stuff

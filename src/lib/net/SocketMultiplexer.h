@@ -20,11 +20,11 @@
 
 #include "Fwd.h"
 #include "arch/IArchNetwork.h"
+#include <atomic>
 #include <condition_variable>
-#include <list>
-#include <map>
 #include <memory>
 #include <mutex>
+#include <vector>
 
 namespace inputleap {
 
@@ -42,77 +42,45 @@ public:
     //! @name manipulators
     //@{
 
+    //! Service \p socket with \p job, replacing any job it had
     void addSocket(ISocket*, std::unique_ptr<ISocketMultiplexerJob>&& job);
 
+    //! Stop servicing \p socket
+    /*!
+    Once this returns, the socket's job is deleted and is not run again.
+    */
     void removeSocket(ISocket*);
 
     //@}
-    //! @name accessors
-    //@{
-
-    // maybe belongs on ISocketMultiplexer
-    static SocketMultiplexer*
-                        getInstance();
-
-    //@}
 
 private:
-    // list of jobs.  we use a list so we can safely iterate over it
-    // while other threads modify it.
-    using SocketJobs = std::list<std::unique_ptr<ISocketMultiplexerJob>>;
-    typedef SocketJobs::iterator JobCursor;
-    typedef std::map<ISocket*, JobCursor> SocketJobMap;
+    struct Entry {
+        ISocket* socket;
+        std::unique_ptr<ISocketMultiplexerJob> job;
+    };
 
-    // service sockets.  the service thread will only access m_sockets
-    // and m_update while m_pollable and m_polling are true.  all other
-    // threads must only modify these when m_pollable and m_polling are
-    // false.  only the service thread sets m_polling.
+    // the service thread polls the sockets and runs their jobs while
+    // holding m_mutex, so a job is never run after removeSocket() returns.
+    // other threads count themselves in m_waiting and break the thread
+    // out of its poll; it then lets them have the mutex before polling
+    // again.  jobs must not call addSocket() or removeSocket(): they
+    // return their new job instead.
     void service_thread();
 
-    // create, iterate, and destroy a cursor.  a cursor is used to
-    // safely iterate through the job list while other threads modify
-    // the list.  it works by inserting a dummy item in the list and
-    // moving that item through the list.  the dummy item will never
-    // be removed by other edits so an iterator pointing at the item
-    // remains valid until we remove the dummy item in deleteCursor().
-    // nextCursor() finds the next non-dummy item, moves our dummy
-    // item just past it, and returns an iterator for the non-dummy
-    // item.  all cursor calls lock the mutex for their duration.
-    JobCursor newCursor();
-    JobCursor nextCursor(JobCursor);
-    void deleteCursor(JobCursor);
-
-    // lock out locking the job list.  this blocks if another thread
-    // has already locked out locking.  once it returns, only the
-    // calling thread will be able to lock the job list after any
-    // current lock is released.
-    void lockJobListLock();
-
-    // lock the job list.  this blocks if the job list is already
-    // locked.  the calling thread must have called lockJobListLock.
-    void lockJobList();
-
-    // unlock the job list and the lock out on locking.
-    void unlockJobList();
+    // takes m_mutex from the service thread, which may be polling
+    std::unique_lock<std::timed_mutex> lockJobs();
 
 private:
-    std::mutex mutex_;
-    Thread* m_thread;
-    bool m_update;
-    std::condition_variable cv_jobs_ready_;
-    bool jobs_are_ready_ = false;
+    std::timed_mutex m_mutex;
+    std::condition_variable_any m_cv;
+    std::atomic<int> m_waiting{0};
+    bool m_quit = false;
 
-    std::condition_variable cv_jobs_list_lock_;
-    bool jobs_list_lock_is_locked_ = false;
+    // true when m_jobs changed and the poll entries must be rebuilt
+    bool m_update = false;
+    std::vector<Entry> m_jobs;
 
-    std::condition_variable cv_job_list_lock_locked_;
-    bool job_list_lock_lock_is_locked_ = false;
-
-    Thread* m_jobListLocker;
-    Thread* m_jobListLockLocker;
-
-    SocketJobs m_socketJobs;
-    SocketJobMap m_socketJobMap;
+    Thread* m_thread = nullptr;
 };
 
 } // namespace inputleap

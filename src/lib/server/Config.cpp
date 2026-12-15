@@ -125,7 +125,7 @@ void Config::removeScreen(const std::string& name)
 			m_nameToCanonicalName.erase(iter++);
 		}
 		else {
-			++index;
+			++iter;
 		}
 	}
 }
@@ -363,14 +363,19 @@ bool Config::isValidScreenName(const std::string& name) const
 		}
 
 		// check first and last characters
-		if (!(isalnum(name[b]) || name[b] == '_') ||
-			!(isalnum(name[e - 1]) || name[e - 1] == '_')) {
+		// (as unsigned char: a non-ASCII byte is negative as char,
+		// which these functions don't take)
+		auto alnum = [&](std::string::size_type i) {
+			return isalnum(static_cast<unsigned char>(name[i])) != 0;
+		};
+		if (!(alnum(b) || name[b] == '_') ||
+			!(alnum(e - 1) || name[e - 1] == '_')) {
 			return false;
 		}
 
 		// check interior characters
         for (std::string::size_type i = b; i < e; ++i) {
-			if (!isalnum(name[i]) && name[i] != '_' && name[i] != '-') {
+			if (!alnum(i) && name[i] != '_' && name[i] != '-') {
 				return false;
 			}
 		}
@@ -752,7 +757,7 @@ Config::readSectionOptions(ConfigReadContext& s)
 		if (handled) {
 			// make sure handled options aren't followed by more values
 			if (i < line.size() && (line[i] == ',' || line[i] == ';')) {
-				throw XConfigRead(s, "to many arguments to %s", name.c_str());
+				throw XConfigRead(s, "too many arguments to %{1}", name);
 			}
 		}
 		else {
@@ -1860,6 +1865,12 @@ bool ConfigReadContext::readLine(std::string& line)
 {
 	++m_line;
 	while (std::getline(m_stream, line)) {
+		// a file saved with a UTF-8 byte order mark (e.g. by Notepad)
+		// failed on its first line with "invalid character"
+		if (m_line == 1 && line.compare(0, 3, "\xEF\xBB\xBF") == 0) {
+			line.erase(0, 3);
+		}
+
 		// strip leading whitespace
         std::string::size_type i = line.find_first_not_of(" \t");
         if (i != std::string::npos) {
@@ -1880,10 +1891,11 @@ bool ConfigReadContext::readLine(std::string& line)
 		if (!line.empty()) {
 			// make sure there are no invalid characters
 			for (i = 0; i < line.length(); ++i) {
-				if (!isgraph(line[i]) && line[i] != ' ' && line[i] != '\t') {
+				const unsigned char c = static_cast<unsigned char>(line[i]);
+				if (!isgraph(c) && c != ' ' && c != '\t') {
 					throw XConfigRead(*this,
 								"invalid character %{1}",
-								inputleap::string::sprintf("%#2x", line[i]));
+								inputleap::string::sprintf("%#2x", c));
 				}
 			}
 
@@ -1923,7 +1935,8 @@ OptionValue ConfigReadContext::parseInt(const std::string& arg) const
 	const char* s = arg.c_str();
 	char* end;
 	long tmp      = strtol(s, &end, 10);
-	if (*end != '\0') {
+	// (an empty argument was taken for 0)
+	if (end == s || *end != '\0') {
 		// invalid characters
 		throw XConfigRead(*this, "invalid integer argument \"%{1}\"", arg);
 	}

@@ -26,6 +26,7 @@
 #include <deque>
 #include <condition_variable>
 #include <mutex>
+#include <atomic>
 
 namespace inputleap {
 
@@ -98,6 +99,7 @@ private:
     std::string getChunk(size_t count);
     void appendBuffer(const std::string& text);
     bool isRunning();
+    bool isBufferEmpty();
 
 private:
     typedef std::deque<std::string> Buffer;
@@ -107,9 +109,11 @@ private:
     std::mutex m_bufferMutex;
     bool m_sending;
     Thread* m_bufferThread;
-    bool m_running;
+    std::atomic<bool> m_running;
     std::condition_variable notify_cv_;
     std::mutex notify_mutex_;
+    // guarded by notify_mutex_: a notification not yet seen by the thread
+    bool m_notified = false;
     bool m_bufferWaiting;
     IArchMultithread::ThreadID
  m_bufferThreadId;
@@ -119,7 +123,6 @@ private:
     std::uint16_t m_bufferWriteCount;
     double m_bufferRateStart;
     EIpcClientType m_clientType;
-    std::mutex m_runningMutex;
 };
 
 } // namespace inputleap

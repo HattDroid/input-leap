@@ -56,6 +56,9 @@ ArchLogUnix::writeLog(ELevel level, const char* msg)
     // convert level
     int priority;
     switch (level) {
+    case kFATAL:    // (was logged at debug priority)
+        priority = LOG_CRIT;
+        break;
     case kERROR:
         priority = LOG_ERR;
         break;

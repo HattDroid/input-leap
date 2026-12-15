@@ -50,14 +50,11 @@ class QCheckBox;
 class QRadioButton;
 class QTemporaryFile;
 class QMessageBox;
-class QAbstractButton;
 
 class LogDialog;
 class QInputLeapApplication;
 class SetupWizard;
 class ZeroconfService;
-class DataDownloader;
-class CommandProcess;
 class SslCertificate;
 
 namespace Ui
@@ -130,7 +127,8 @@ public slots:
         void quit_app();
         void logOutput();
         void logError();
-        void bonjourInstallFinished();
+        void appendProcessOutput(QByteArray& partial_line, const QByteArray& data);
+        void flushProcessOutput();
         void showLogWindow();
 
     protected:
@@ -177,9 +175,13 @@ public slots:
         QSettings& m_Settings;
         AppConfig* m_AppConfig;
         QProcess* cmd_app_process_;
+        // output of cmd_app_process_ after its last line end
+        QByteArray stdout_partial_line_;
+        QByteArray stderr_partial_line_;
         AppConnectionState connection_state_ = AppConnectionState::DISCONNECTED;
         ServerConfig m_ServerConfig;
         QTemporaryFile* m_pTempConfigFile;
+        QString m_ServerConfigFilename;     // passed to the last server started
         QSystemTrayIcon* m_pTrayIcon;
         QMenu* m_pTrayIconMenu;
         bool m_AlreadyHidden;
@@ -188,12 +190,8 @@ public slots:
         QMenu* main_menu_;
         QMenu* m_pMenuHelp;
         ZeroconfService* m_pZeroconfService;
-        DataDownloader* m_pDataDownloader;
-        QMessageBox* m_DownloadMessageBox;
-        QAbstractButton* m_pCancelButton;
         QMutex m_UpdateZeroconfMutex;
         bool m_SuppressAutoConfigWarning;
-        CommandProcess* m_BonjourInstall;
         bool m_SuppressEmptyServerWarning;
         qRuningState m_ExpectedRunningState;
         QMutex m_StopDesktopMutex;
@@ -207,6 +205,5 @@ private slots:
     void on_m_pCheckBoxAutoConfig_toggled(bool checked);
     void comboServerList_currentIndexChanged(QString );
     void on_m_pButtonReload_clicked();
-    void installBonjour();
 
 };

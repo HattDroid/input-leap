@@ -183,17 +183,51 @@ ArchMultithreadWindows::closeThread(ArchThread thread)
 {
     assert(thread != nullptr);
 
-    // decrement ref count and clean up thread if no more references
-    if (--thread->m_refCount == 0) {
+    // decrement ref count and clean up thread if no more references.  under
+    // the lock, as the count is changed under it elsewhere: a thread
+    // exiting while another releases it could lose a decrement or delete
+    // it twice
+    bool last = false;
+    {
+        std::lock_guard<std::mutex> lock(thread_mutex_);
+        if (--thread->m_refCount == 0) {
+            last = true;
+            assert(findNoRefOrCreate(thread->m_id) == thread);
+            erase(thread);
+        }
+    }
+
+    if (last) {
         // close the handle (main thread has a nullptr handle)
         if (thread->m_thread != nullptr) {
             CloseHandle(thread->m_thread);
         }
+        delete thread;
+    }
+}
 
-        // remove thread from list
+void
+ArchMultithreadWindows::finishThread(ArchThread thread)
+{
+    // mark the thread exited and drop its own reference in one go: a
+    // waiter wakes when it's marked, and the process could exit
+    // (destroying this object) while this thread still used it afterwards
+    bool last = false;
+    {
         std::lock_guard<std::mutex> lock(thread_mutex_);
-        assert(findNoRefOrCreate(thread->m_id) == thread);
-        erase(thread);
+        if (--thread->m_refCount == 0) {
+            last = true;
+            assert(findNoRefOrCreate(thread->m_id) == thread);
+            erase(thread);
+        }
+        SetEvent(thread->m_exit);
+    }
+
+    // nothing of this object from here on
+    if (last) {
+        if (thread->m_thread != nullptr) {
+            CloseHandle(thread->m_thread);
+        }
         delete thread;
     }
 }
@@ -201,6 +235,7 @@ ArchMultithreadWindows::closeThread(ArchThread thread)
 ArchThread
 ArchMultithreadWindows::copyThread(ArchThread thread)
 {
+    std::lock_guard<std::mutex> lock(thread_mutex_);
     refThread(thread);
     return thread;
 }
@@ -379,12 +414,23 @@ ArchMultithreadWindows::setSignalHandler(
 void
 ArchMultithreadWindows::raiseSignal(ESignal signal)
 {
-    std::lock_guard<std::mutex> lock(thread_mutex_);
-    if (m_signalFunc[signal] != nullptr) {
-        m_signalFunc[signal](signal, m_signalUserData[signal]);
+    bool unblock = false;
+    bool cancel = false;
+    {
+        std::lock_guard<std::mutex> lock(thread_mutex_);
+        if (m_signalFunc[signal] != nullptr) {
+            m_signalFunc[signal](signal, m_signalUserData[signal]);
+            unblock = true;
+        }
+        else if (signal == kINTERRUPT || signal == kTERMINATE) {
+            cancel = true;
+        }
+    }
+    // (outside the lock: unblockPollSocket() takes it too)
+    if (unblock) {
         ARCH->unblockPollSocket(m_mainThread);
     }
-    else if (signal == kINTERRUPT || signal == kTERMINATE) {
+    if (cancel) {
         ARCH->cancelThread(m_mainThread);
     }
 }
@@ -513,16 +559,12 @@ ArchMultithreadWindows::doThreadFunc(ArchThread thread)
     }
     catch (...) {
         // note -- don't catch (...) to avoid masking bugs
-        SetEvent(thread->m_exit);
-        closeThread(thread);
+        finishThread(thread);
         throw;
     }
 
     // thread has exited
-    SetEvent(thread->m_exit);
-
-    // done with thread
-    closeThread(thread);
+    finishThread(thread);
 }
 
 } // namespace inputleap

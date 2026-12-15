@@ -49,7 +49,14 @@ ActionDialog::ActionDialog(QWidget* parent, const ServerConfig& config, Hotkey& 
     ui_->keySequenceWidget->setText(action_.keySequence().toString());
     ui_->keySequenceWidget->setKeySequence(action_.keySequence());
 
-    button_group_type_->button(action_.type())->setChecked(true);
+    // the type comes from the saved settings: an unknown one has no button
+    // (this dereferenced a null button)
+    if (QAbstractButton* typeButton = button_group_type_->button(action_.type())) {
+        typeButton->setChecked(true);
+    }
+    else {
+        ui_->m_pRadioPressAndRelease->setChecked(true);
+    }
     ui_->m_pComboSwitchInDirection->setCurrentIndex(action_.switchDirection());
     ui_->m_pComboLockCursorToScreen->setCurrentIndex(action_.lockCursorMode());
 
@@ -65,8 +72,10 @@ ActionDialog::ActionDialog(QWidget* parent, const ServerConfig& config, Hotkey& 
             continue;
         QListWidgetItem *pListItem = new QListWidgetItem(screen.name());
         ui_->m_pListScreens->addItem(pListItem);
+        // setCurrentItem() replaced the selection each time: only the last of
+        // several screens came back selected, and OK saved just that one
         if (action_.typeScreenNames().indexOf(screen.name()) != -1)
-            ui_->m_pListScreens->setCurrentItem(pListItem);
+            pListItem->setSelected(true);
 
         ui_->m_pComboSwitchToScreen->addItem(screen.name());
         if (screen.name() == action_.switchScreenName())

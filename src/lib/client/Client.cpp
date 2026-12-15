@@ -49,6 +49,22 @@
 
 namespace inputleap {
 
+// ends a drag and drop thread and frees it: the Thread objects were never
+// deleted, and a thread could outlive the object it uses.  cancelling stops
+// a drop directory write still waiting for the fake drag to end.
+static void finish_thread(Thread*& thread, bool cancel)
+{
+    if (thread == nullptr) {
+        return;
+    }
+    if (cancel) {
+        thread->cancel();
+    }
+    thread->wait(-1);
+    delete thread;
+    thread = nullptr;
+}
+
 Client::Client(IEventQueue* events, const std::string& name, const NetworkAddress& address,
                ISocketFactory* socketFactory,
                inputleap::Screen* screen,
@@ -95,6 +111,10 @@ Client::~Client()
     if (m_mock) {
         return;
     }
+
+    StreamChunker::interruptFile();
+    finish_thread(m_sendFileThread, false);
+    finish_thread(m_writeToDropDirThread, true);
 
     m_events->remove_handler(EventType::SCREEN_SUSPEND, get_event_target());
     m_events->remove_handler(EventType::SCREEN_RESUME, get_event_target());
@@ -234,7 +254,6 @@ void Client::enter(std::int32_t xAbs, std::int32_t yAbs, std::uint32_t, KeyModif
 
     if (m_sendFileThread != nullptr) {
         StreamChunker::interruptFile();
-        m_sendFileThread = nullptr;
     }
 }
 
@@ -332,27 +351,31 @@ Client::screensaver(bool activate)
 void
 Client::resetOptions()
 {
+    // back to the defaults: the server resets before sending its options,
+    // and an option it no longer sends (clipboard sharing turned back on
+    // in a reloaded configuration) otherwise stayed in effect
+    m_enableClipboard = true;
+    m_maximumClipboardSize = INT_MAX;
     m_screen->resetOptions();
 }
 
 void
 Client::setOptions(const OptionsList& options)
 {
-    for (auto index = options.begin(); index != options.end(); ++index) {
-        const OptionID id       = *index;
+    // id/value pairs.  (this went one entry at a time, testing values as
+    // ids too, and stopped at the clipboard sharing option: options come
+    // sorted by id, which puts the size limit after it, so the server's
+    // limit was never applied here.)
+    for (std::size_t i = 0; i + 1 < options.size(); i += 2) {
+        const OptionID id = options[i];
+        const OptionValue value = options[i + 1];
         if (id == kOptionClipboardSharing) {
-            index++;
-            if (*index == static_cast<OptionValue>(false)) {
+            if (value == static_cast<OptionValue>(false)) {
                 LOG_NOTE("clipboard sharing is disabled");
             }
-            m_enableClipboard = *index;
-
-            break;
+            m_enableClipboard = (value != 0);
         } else if (id == kOptionClipboardSharingSize) {
-            index++;
-            if (index != options.end()) {
-                m_maximumClipboardSize = *index;
-            }
+            m_maximumClipboardSize = (value <= 0) ? 0 : static_cast<size_t>(value);
         }
     }
 
@@ -403,7 +426,8 @@ Client::sendClipboard(ClipboardID id)
 
         // marshall the data
         std::string data = clipboard.marshall();
-        if (data.size() >= m_maximumClipboardSize) {
+        // (as the server checks it: up to the limit is allowed)
+        if (data.size() > m_maximumClipboardSize) {
             LOG_NOTE("Skipping clipboard transfer because the clipboard"
                 " contents (%zu bytes) exceed the %zu byte size limit set by the server",
                 data.size(), m_maximumClipboardSize);
@@ -505,6 +529,10 @@ Client::cleanupConnecting()
 {
     if (m_stream != nullptr) {
         m_events->remove_handler(EventType::DATA_SOCKET_CONNECTED, m_stream->get_event_target());
+        // the one setupConnecting() adds with encryption on: it was left
+        // behind, on a target that is deleted with the stream
+        m_events->remove_handler(EventType::DATA_SOCKET_SECURE_CONNECTED,
+                                m_stream->get_event_target());
         m_events->remove_handler(EventType::DATA_SOCKET_CONNECTION_FAILED,
                                 m_stream->get_event_target());
     }
@@ -712,6 +740,8 @@ void
 Client::onFileReceiveCompleted()
 {
     if (isReceivedFileSizeValid()) {
+        // a previous write still waiting has been superseded
+        finish_thread(m_writeToDropDirThread, true);
         m_writeToDropDirThread = new Thread([this](){ write_to_drop_dir_thread(); });
     }
 }
@@ -755,11 +785,16 @@ Client::isReceivedFileSizeValid()
 void
 Client::sendFileToServer(const char* filename)
 {
+    // one transfer at a time: two sending threads interleaved their chunks
     if (m_sendFileThread != nullptr) {
         StreamChunker::interruptFile();
+        finish_thread(m_sendFileThread, false);
     }
 
-    m_sendFileThread = new Thread([this, filename]() { send_file_thread(filename); });
+    // the thread gets its own copy: the caller's string is the screen's
+    // dragging filename, which changes with the next drag
+    std::string name(filename);
+    m_sendFileThread = new Thread([this, name]() { send_file_thread(name.c_str()); });
 }
 
 void Client::send_file_thread(const char* filename)
@@ -770,8 +805,6 @@ void Client::send_file_thread(const char* filename)
     catch (std::runtime_error& error) {
         LOG_ERR("failed sending file chunks: %s", error.what());
     }
-
-    m_sendFileThread = nullptr;
 }
 
 void Client::sendDragInfo(std::uint32_t fileCount, std::string& info, size_t size)

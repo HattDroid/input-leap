@@ -184,12 +184,15 @@ MSWindowsScreenSaver::deactivate()
         }
     }
 
-    // force timer to restart
-    SystemParametersInfo(SPI_GETSCREENSAVEACTIVE, 0, &m_wasEnabled, 0);
+    // force timer to restart.  use a local: m_wasEnabled holds the user's
+    // setting saved by disable(), and overwriting it here with the current
+    // (disabled) state made enable() leave the screen saver off for good.
+    BOOL enabled = FALSE;
+    SystemParametersInfo(SPI_GETSCREENSAVEACTIVE, 0, &enabled, 0);
     SystemParametersInfo(SPI_SETSCREENSAVEACTIVE,
-                                !m_wasEnabled, 0, SPIF_SENDWININICHANGE);
+                                !enabled, 0, SPIF_SENDWININICHANGE);
     SystemParametersInfo(SPI_SETSCREENSAVEACTIVE,
-                                 m_wasEnabled, 0, SPIF_SENDWININICHANGE);
+                                 enabled, 0, SPIF_SENDWININICHANGE);
 
     // disable display power down
     ArchMiscWindows::removeBusyState(ArchMiscWindows::kDISPLAY);
@@ -262,10 +265,11 @@ MSWindowsScreenSaver::unwatchProcess()
 
 void MSWindowsScreenSaver::watch_desktop_thread()
 {
-    DWORD reserved = 0;
-    TCHAR* name = nullptr;
-
     for (;;) {
+        // stopping waits for this thread: it only ended once the screen
+        // saver did
+        Thread::testCancel();
+
         // wait a bit
         inputleap::this_thread_sleep(0.2);
 

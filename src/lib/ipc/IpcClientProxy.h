@@ -26,6 +26,8 @@
 #include "base/Fwd.h"
 
 #include <mutex>
+#include <atomic>
+#include <string>
 
 namespace inputleap {
 
@@ -46,15 +48,15 @@ private:
     void handle_data();
     void handle_disconnect();
     void handle_write_error();
-    IpcHelloMessage parseHello();
-    IpcCommandMessage parseCommand();
     void disconnect();
 
 private:
     std::unique_ptr<inputleap::IStream> stream_;
     EIpcClientType m_clientType;
-    bool m_disconnecting;
+    std::atomic<bool> m_disconnecting;
     std::mutex m_readMutex;
+    // received bytes not yet making a whole message
+    std::string read_buffer_;
     std::mutex m_writeMutex;
     IEventQueue* m_events;
 };

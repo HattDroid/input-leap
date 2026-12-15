@@ -39,7 +39,12 @@ static QString check_name_param(QString name)
     // with dashes and just give up if that doesn't pass the regexp
     name.replace(' ', '-');
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    if (ValidScreenName.match(name).isValid())
+    // isValid() only reports whether the pattern compiles, so the whole name
+    // has to match the anchored pattern, like QRegExp::exactMatch did
+    static const QRegularExpression exact_name(
+        QRegularExpression::anchoredPattern(ValidScreenName.pattern()),
+        ValidScreenName.patternOptions());
+    if (exact_name.match(name).hasMatch())
 #else
     if (ValidScreenName.exactMatch(name))
 #endif
@@ -101,14 +106,12 @@ void ScreenSettingsDialog::accept()
         return;
     }
 
-    m_pScreen->init();
-
-    m_pScreen->setName(ui_->m_pLineEditName->text());
-
+    // check before changing the screen: it was cleared first, so after this
+    // warning, cancelling the dialog left the screen without its name and
+    // settings, i.e. removed from the layout
     for (int i = 0; i < ui_->m_pListAliases->count(); i++)
     {
-        QString alias(ui_->m_pListAliases->item(i)->text());
-        if (alias == ui_->m_pLineEditName->text())
+        if (ui_->m_pListAliases->item(i)->text() == ui_->m_pLineEditName->text())
         {
             QMessageBox::warning(
                 this, tr("Screen name matches alias"),
@@ -116,7 +119,15 @@ void ScreenSettingsDialog::accept()
                    "Please either remove the alias or change the screen name."));
             return;
         }
-        m_pScreen->addAlias(alias);
+    }
+
+    m_pScreen->init();
+
+    m_pScreen->setName(ui_->m_pLineEditName->text());
+
+    for (int i = 0; i < ui_->m_pListAliases->count(); i++)
+    {
+        m_pScreen->addAlias(ui_->m_pListAliases->item(i)->text());
     }
 
     m_pScreen->setModifier(Screen::Modifier::Shift,

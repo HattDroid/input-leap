@@ -23,6 +23,9 @@
 
 #include <sys/un.h> // for EIS fd hack, remove
 #include <sys/socket.h> // for EIS fd hack, remove
+#include <unistd.h>
+#include <cerrno>
+#include <cstring>
 
 namespace inputleap {
 
@@ -98,6 +101,10 @@ int PortalInputCapture::fake_eis_fd()
     }
 
     auto sock = socket(AF_UNIX, SOCK_STREAM|SOCK_NONBLOCK, 0);
+    if (sock < 0) {
+        LOG_DEBUG("Cannot fake EIS socket: %s", strerror(errno));
+        return -1;
+    }
 
     // Dealing with the socket directly because nothing in lib/... supports
     // AF_UNIX and I'm too lazy to fix all this for a temporary hack
@@ -109,8 +116,12 @@ int PortalInputCapture::fake_eis_fd()
     std::snprintf(addr.sun_path, sizeof(addr.sun_path), "%s", path);
 
     auto result = connect(fd, (struct sockaddr*)&addr, sizeof(addr));
-    if (result != 0) {
+    // (non-blocking: still connecting is fine.)  a socket that didn't
+    // connect was handed on anyway, and leaked if there was none
+    if (result != 0 && errno != EINPROGRESS) {
         LOG_DEBUG("Faked EIS fd failed: %s", strerror(errno));
+        close(fd);
+        return -1;
     }
 
     return sock;
@@ -339,7 +350,7 @@ void PortalInputCapture::cb_zones_changed(XdpInputCaptureSession* session, GVari
         LOG_DEBUG("Barrier (top) %zd at %d,%d-%d,%d", id, x1, y1, x2, y2);
         barriers_.push_back(XDP_INPUT_CAPTURE_POINTER_BARRIER(
                             g_object_new(XDP_TYPE_INPUT_CAPTURE_POINTER_BARRIER,
-                                         "id", id,
+                                         "id", static_cast<guint>(id),
                                          "x1", x1,
                                          "y1", y1,
                                          "x2", x2,
@@ -353,7 +364,7 @@ void PortalInputCapture::cb_zones_changed(XdpInputCaptureSession* session, GVari
         LOG_DEBUG("Barrier (right) %zd at %d,%d-%d,%d", id, x1, y1, x2, y2);
         barriers_.push_back(XDP_INPUT_CAPTURE_POINTER_BARRIER(
                             g_object_new(XDP_TYPE_INPUT_CAPTURE_POINTER_BARRIER,
-                                         "id", id,
+                                         "id", static_cast<guint>(id),
                                          "x1", x1,
                                          "y1", y1,
                                          "x2", x2,
@@ -367,7 +378,7 @@ void PortalInputCapture::cb_zones_changed(XdpInputCaptureSession* session, GVari
         LOG_DEBUG("Barrier (left) %zd at %d,%d-%d,%d", id, x1, y1, x2, y2);
         barriers_.push_back(XDP_INPUT_CAPTURE_POINTER_BARRIER(
                             g_object_new(XDP_TYPE_INPUT_CAPTURE_POINTER_BARRIER,
-                                         "id", id,
+                                         "id", static_cast<guint>(id),
                                          "x1", x1,
                                          "y1", y1,
                                          "x2", x2,
@@ -381,7 +392,7 @@ void PortalInputCapture::cb_zones_changed(XdpInputCaptureSession* session, GVari
         LOG_DEBUG("Barrier (bottom) %zd at %d,%d-%d,%d", id, x1, y1, x2, y2);
         barriers_.push_back(XDP_INPUT_CAPTURE_POINTER_BARRIER(
                             g_object_new(XDP_TYPE_INPUT_CAPTURE_POINTER_BARRIER,
-                                         "id", id,
+                                         "id", static_cast<guint>(id),
                                          "x1", x1,
                                          "y1", y1,
                                          "x2", x2,

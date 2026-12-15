@@ -25,6 +25,7 @@
 #include <deque>
 #include <list>
 #include <fstream>
+#include <mutex>
 #include <string>
 
 namespace inputleap {
@@ -85,7 +86,9 @@ public:
     void setLogFilename(const char* title);
 
 private:
+    std::mutex mutex_;
     std::string m_fileName;
+    std::ofstream stream_;
 };
 
 //! Write log to system log
@@ -139,11 +142,12 @@ public:
     //! @name accessors
     //@{
 
-    //! Get start of buffer
-    const_iterator begin() const;
-
-    //! Get end of buffer
-    const_iterator end() const;
+    //! Get the buffered lines, each ended by a newline
+    /*!
+    Safe to call while other threads log: walking the buffer itself (as the
+    task bar's "copy log" did) raced with the lines being added.
+    */
+    std::string getText() const;
 
     //@}
 
@@ -154,6 +158,7 @@ public:
     bool write(ELevel level, const char* message) override;
 private:
     std::uint32_t m_maxBufferSize;
+    mutable std::mutex mutex_;
     Buffer m_buffer;
 };
 

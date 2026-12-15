@@ -109,6 +109,12 @@ void IKeyState::KeyInfo::split(const char* screens, std::set<std::string>& dst)
     const char* i = screens + 1;
     while (*i != '\0') {
         const char* j = strchr(i, ':');
+        if (j == nullptr) {
+            // no closing ':' (not from join()): take the rest, rather than
+            // reading through a null pointer
+            dst.insert(std::string(i));
+            break;
+        }
         dst.insert(std::string(i, j - i));
         i = j + 1;
     }

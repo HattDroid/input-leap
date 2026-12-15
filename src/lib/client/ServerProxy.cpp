@@ -37,6 +37,20 @@
 
 namespace inputleap {
 
+namespace {
+
+// read a message's arguments.  a message too short for them is a protocol
+// error: its arguments used to be used uninitialized, e.g. as a key id.
+template<typename... Args>
+void read_message(inputleap::IStream* stream, const char* fmt, Args... args)
+{
+    if (!ProtocolUtil::readf(stream, fmt, args...)) {
+        throw XBadClient(std::string("truncated message ") + std::string(fmt - 4, 4));
+    }
+}
+
+} // namespace
+
 ServerProxy::ServerProxy(Client* client, inputleap::IStream* stream, IEventQueue* events) :
     m_client(client),
     m_stream(stream),
@@ -145,6 +159,11 @@ void ServerProxy::handle_data()
     }
 
     flushCompressedMouse();
+
+    if (m_replyPending) {
+        m_replyPending = false;
+        ProtocolUtil::writef(m_stream, kMsgCNoop);
+    }
 }
 
 ServerProxy::EResult ServerProxy::parseHandshakeMessage(const std::uint8_t* code)
@@ -188,6 +207,7 @@ ServerProxy::EResult ServerProxy::parseHandshakeMessage(const std::uint8_t* code
 
     else if (memcmp(code, kMsgEIncompatible, 4) == 0) {
         std::int32_t major, minor;
+        major = minor = 0;
         ProtocolUtil::readf(m_stream,
                         kMsgEIncompatible + 4, &major, &minor);
         LOG_ERR("server has incompatible version %d.%d", major, minor);
@@ -328,7 +348,10 @@ ServerProxy::EResult ServerProxy::parseMessage(const std::uint8_t* code)
     // on a data packet.  we provide that packet here.  i don't
     // know why a delayed ACK should cause the server to wait since
     // TCP_NODELAY is enabled.
-    ProtocolUtil::writef(m_stream, kMsgCNoop);
+    // one reply per batch of messages is enough for that: it used to be
+    // one per message, i.e. a packet back to the server for every mouse
+    // motion.  handle_data() sends it.
+    m_replyPending = true;
 
     return kOkay;
 }
@@ -520,7 +543,7 @@ ServerProxy::enter()
     std::int16_t x, y;
     std::uint16_t mask;
     std::uint32_t seqNum;
-    ProtocolUtil::readf(m_stream, kMsgCEnter + 4, &x, &y, &seqNum, &mask);
+    read_message(m_stream, kMsgCEnter + 4, &x, &y, &seqNum, &mask);
     LOG_DEBUG1("recv enter, %d,%d %d %04x", x, y, seqNum, mask);
 
     // discard old compressed mouse motion, if any
@@ -550,31 +573,42 @@ ServerProxy::leave()
 void
 ServerProxy::setClipboard()
 {
+    // clipboard data from the server proves it's alive as well as a keep
+    // alive does: a large transfer may take longer than the alarm
+    resetKeepAliveAlarm();
+
     // parse
-    static std::string dataCached;
     ClipboardID id;
     std::uint32_t seq;
 
-    int r = ClipboardChunk::assemble(m_stream, dataCached, id, seq);
+    int r = ClipboardChunk::assemble(m_stream, m_receivingClipboard,
+                                     m_receivingClipboardSize, id, seq);
 
     if (r == kStart) {
-        size_t size = ClipboardChunk::getExpectedSize();
+        size_t size = m_receivingClipboardSize;
         LOG_DEBUG("receiving clipboard %d size=%zd", id, size);
     }
     else if (r == kFinish) {
-        LOG_DEBUG("received clipboard %d size=%zd", id, dataCached.size());
+        LOG_DEBUG("received clipboard %d size=%zd", id, m_receivingClipboard.size());
 
         // forward
         Clipboard clipboard;
-        clipboard.unmarshall(dataCached, 0);
+        clipboard.unmarshall(m_receivingClipboard, 0);
         m_client->setClipboard(id, &clipboard);
 
-        // keep it in case another clipboard is to mirror it
+        // keep it in case another clipboard is to mirror it.  move it: a
+        // second copy used to stay in the receive buffer until the next
+        // transfer
         if (id < kClipboardEnd) {
-            m_receivedClipboard[id] = dataCached;
+            m_receivedClipboard[id] = std::move(m_receivingClipboard);
         }
+        std::string().swap(m_receivingClipboard);
 
         LOG_INFO("clipboard was updated");
+    }
+    else if (r == kError) {
+        // a broken transfer: don't keep its data
+        std::string().swap(m_receivingClipboard);
     }
     else if (r == kMirror) {
         // the sender has a single clipboard: fill this one from the one it
@@ -595,7 +629,7 @@ ServerProxy::grabClipboard()
     // parse
     ClipboardID id;
     std::uint32_t seqNum;
-    ProtocolUtil::readf(m_stream, kMsgCClipboard + 4, &id, &seqNum);
+    read_message(m_stream, kMsgCClipboard + 4, &id, &seqNum);
     LOG_DEBUG("recv grab clipboard %d", id);
 
     // validate
@@ -615,7 +649,7 @@ ServerProxy::keyDown()
 
     // parse
     std::uint16_t id, mask, button;
-    ProtocolUtil::readf(m_stream, kMsgDKeyDown + 4, &id, &mask, &button);
+    read_message(m_stream, kMsgDKeyDown + 4, &id, &mask, &button);
     LOG_DEBUG1("recv key down id=0x%08x, mask=0x%04x, button=0x%04x", id, mask, button);
 
     // translate
@@ -638,7 +672,7 @@ ServerProxy::keyRepeat()
 
     // parse
     std::uint16_t id, mask, count, button;
-    ProtocolUtil::readf(m_stream, kMsgDKeyRepeat + 4,
+    read_message(m_stream, kMsgDKeyRepeat + 4,
                                 &id, &mask, &count, &button);
     LOG_DEBUG1("recv key repeat id=0x%08x, mask=0x%04x, count=%d, button=0x%04x", id, mask, count, button);
 
@@ -662,7 +696,7 @@ ServerProxy::keyUp()
 
     // parse
     std::uint16_t id, mask, button;
-    ProtocolUtil::readf(m_stream, kMsgDKeyUp + 4, &id, &mask, &button);
+    read_message(m_stream, kMsgDKeyUp + 4, &id, &mask, &button);
     LOG_DEBUG1("recv key up id=0x%08x, mask=0x%04x, button=0x%04x", id, mask, button);
 
     // translate
@@ -685,7 +719,7 @@ ServerProxy::mouseDown()
 
     // parse
     std::int8_t id;
-    ProtocolUtil::readf(m_stream, kMsgDMouseDown + 4, &id);
+    read_message(m_stream, kMsgDMouseDown + 4, &id);
     LOG_DEBUG1("recv mouse down id=%d", id);
 
     // forward
@@ -700,7 +734,7 @@ ServerProxy::mouseUp()
 
     // parse
     std::int8_t id;
-    ProtocolUtil::readf(m_stream, kMsgDMouseUp + 4, &id);
+    read_message(m_stream, kMsgDMouseUp + 4, &id);
     LOG_DEBUG1("recv mouse up id=%d", id);
 
     // forward
@@ -713,7 +747,7 @@ ServerProxy::mouseMove()
     // parse
     bool ignore;
     std::int16_t x, y;
-    ProtocolUtil::readf(m_stream, kMsgDMouseMove + 4, &x, &y);
+    read_message(m_stream, kMsgDMouseMove + 4, &x, &y);
 
     // note if we should ignore the move
     ignore = m_ignoreMouse;
@@ -746,7 +780,7 @@ ServerProxy::mouseRelativeMove()
     // parse
     bool ignore;
     std::int16_t dx, dy;
-    ProtocolUtil::readf(m_stream, kMsgDMouseRelMove + 4, &dx, &dy);
+    read_message(m_stream, kMsgDMouseRelMove + 4, &dx, &dy);
 
     // note if we should ignore the move
     ignore = m_ignoreMouse;
@@ -778,7 +812,7 @@ ServerProxy::mouseWheel()
 
     // parse
     std::int16_t xDelta, yDelta;
-    ProtocolUtil::readf(m_stream, kMsgDMouseWheel + 4, &xDelta, &yDelta);
+    read_message(m_stream, kMsgDMouseWheel + 4, &xDelta, &yDelta);
     LOG_DEBUG2("recv mouse wheel %+d,%+d", xDelta, yDelta);
 
     // forward
@@ -790,7 +824,7 @@ ServerProxy::screensaver()
 {
     // parse
     std::int8_t on;
-    ProtocolUtil::readf(m_stream, kMsgCScreenSaver + 4, &on);
+    read_message(m_stream, kMsgCScreenSaver + 4, &on);
     LOG_DEBUG1("recv screen saver on=%d", on);
 
     // forward
@@ -820,8 +854,15 @@ ServerProxy::setOptions()
 {
     // parse
     OptionsList options;
-    ProtocolUtil::readf(m_stream, kMsgDSetOptions + 4, &options);
+    read_message(m_stream, kMsgDSetOptions + 4, &options);
     LOG_DEBUG1("recv set options size=%zd", options.size());
+
+    // options are id/value pairs: every user of the list reads both, so an
+    // odd count would read past it
+    if (options.size() % 2 != 0) {
+        LOG_WARN("ignoring an incomplete option from the server");
+        options.pop_back();
+    }
 
     // forward
     m_client->setOptions(options);
@@ -872,6 +913,12 @@ ServerProxy::setOptions()
         }
 
         if (id != kKeyModifierIDNull) {
+            // the value indexes the translation tables
+            if (options[i + 1] >= static_cast<std::uint32_t>(kKeyModifierIDLast)) {
+                LOG_WARN("ignoring invalid modifier mapping %u from the server",
+                         options[i + 1]);
+                continue;
+            }
             m_modifierTranslationTable[id] =
                 static_cast<KeyModifierID>(options[i + 1]);
             LOG_DEBUG1("modifier %d mapped to %d", id, m_modifierTranslationTable[id]);
@@ -920,7 +967,7 @@ ServerProxy::dragInfoReceived()
     // parse
     std::uint32_t fileNum = 0;
     std::string content;
-    ProtocolUtil::readf(m_stream, kMsgDDragInfo + 4, &fileNum, &content);
+    read_message(m_stream, kMsgDDragInfo + 4, &fileNum, &content);
 
     m_client->dragInfoReceived(fileNum, content);
 }

@@ -37,10 +37,11 @@ public:
     //! clipboard \c id has the same contents as clipboard \c source
     static ClipboardChunk mirror(ClipboardID id, std::uint32_t sequence, ClipboardID source);
 
-    static int assemble(inputleap::IStream* stream, std::string& dataCached, ClipboardID& id,
-                        std::uint32_t& sequence);
+    //! \c expectedSize is the size announced at the start of the transfer:
+    //! kept by the caller, one per connection, like \c dataCached
+    static int assemble(inputleap::IStream* stream, std::string& dataCached,
+                        std::size_t& expectedSize, ClipboardID& id, std::uint32_t& sequence);
 
-    static size_t getExpectedSize() { return s_expectedSize; }
     //! the source clipboard of the last kMirror
     static ClipboardID getMirrorSource() { return s_mirrorSource; }
 
@@ -50,7 +51,6 @@ public:
     std::string data_;
 
 private:
-    static size_t        s_expectedSize;
     static ClipboardID   s_mirrorSource;
 };
 

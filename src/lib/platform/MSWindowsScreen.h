@@ -148,6 +148,8 @@ private:
     HWND createWindow(ATOM windowClass, const char* name) const;
     HWND createDropWindow(ATOM windowClass, const char* name) const;
     void destroyWindow(HWND) const;
+    // revokes and destroys the drop window and undoes OleInitialize
+    void destroyDragDrop();
 
     // convenience function to send events
 public: // HACK
@@ -304,6 +306,8 @@ private:
     // how long to wait for the clipboard owner to respond, in ms
     // (kOptionClipboardOwnerTimeout)
     std::atomic<UINT> m_clipboardOwnerTimeout{kDefaultClipboardOwnerTimeout};
+    // GetClipboardSequenceNumber() at the last successful clipboard read
+    mutable std::atomic<DWORD> m_clipboardReadSequence{0};
 
     // one desk per desktop and a cond var to communicate with it
     MSWindowsDesks* m_desks;
@@ -332,9 +336,9 @@ private:
     // m_showingMouse is true when we're doing that.
     bool m_hasMouse;
     bool m_showingMouse;
-    bool m_gotOldMouseKeys;
-    MOUSEKEYS m_mouseKeys;
-    MOUSEKEYS m_oldMouseKeys;
+    bool m_gotOldMouseKeys = false;
+    MOUSEKEYS m_mouseKeys{};
+    MOUSEKEYS m_oldMouseKeys{};
 
     MSWindowsHook m_hook;
 
@@ -345,7 +349,8 @@ private:
 
     mutable std::string m_dropTargetPath;
 
-    MSWindowsDropTarget* m_dropTarget;
+    MSWindowsDropTarget* m_dropTarget = nullptr;
+    bool m_oleInitialized = false;
     HWND m_dropWindow;
     const int m_dropWindowSize;
 

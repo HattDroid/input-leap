@@ -62,7 +62,8 @@ std::string XWindowsClipboardWEBPConverter::fromIClipboard(const std::string& we
 
 std::string XWindowsClipboardWEBPConverter::toIClipboard(const std::string& webpdata) const
 {
-    if (webpdata.empty()) {
+    // shorter than the header that is checked: it was read past the end
+    if (webpdata.size() < 12) {
         return {};
     }
 

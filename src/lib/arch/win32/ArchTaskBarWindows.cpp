@@ -103,39 +103,59 @@ ArchTaskBarWindows::addReceiver(IArchTaskBarReceiver* receiver)
         return;
     }
 
-    // add receiver if necessary
-    auto index = m_receivers.find(receiver);
-    if (index == m_receivers.end()) {
-        // add it, creating a new message ID for it
-        ReceiverInfo info;
-        info.m_id = getNextID();
-        index = m_receivers.insert(std::make_pair(receiver, info)).first;
+    // the tables are read by the task bar thread under the lock: they
+    // were changed here without it
+    UINT id;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
 
-        // add ID to receiver mapping
-        m_idTable.insert(std::make_pair(info.m_id, index));
+        // add receiver if necessary
+        auto index = m_receivers.find(receiver);
+        if (index == m_receivers.end()) {
+            // add it, creating a new message ID for it
+            ReceiverInfo info;
+            info.m_id = getNextID();
+            index = m_receivers.insert(std::make_pair(receiver, info)).first;
+
+            // add ID to receiver mapping
+            m_idTable.insert(std::make_pair(info.m_id, index));
+        }
+        id = index->second.m_id;
     }
 
     // add receiver
-    PostMessage(m_hwnd, kAddReceiver, index->second.m_id, 0);
+    PostMessage(m_hwnd, kAddReceiver, id, 0);
 }
 
 void
 ArchTaskBarWindows::removeReceiver(IArchTaskBarReceiver* receiver)
 {
     // find receiver
+    UINT id;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto index = m_receivers.find(receiver);
+        if (index == m_receivers.end()) {
+            return;
+        }
+        id = index->second.m_id;
+    }
+
+    // remove icon.  wait for this to finish before returning.  (not under
+    // the lock: the task bar thread takes it to remove the icon)
+    SendMessage(m_hwnd, kRemoveReceiver, id, 0);
+
+    std::lock_guard<std::mutex> lock(mutex_);
     auto index = m_receivers.find(receiver);
     if (index == m_receivers.end()) {
         return;
     }
 
-    // remove icon.  wait for this to finish before returning.
-    SendMessage(m_hwnd, kRemoveReceiver, index->second.m_id, 0);
-
     // recycle the ID
-    recycleID(index->second.m_id);
+    recycleID(id);
 
     // discard
-    m_idTable.erase(index->second.m_id);
+    m_idTable.erase(id);
     m_receivers.erase(index);
 }
 
@@ -143,13 +163,18 @@ void
 ArchTaskBarWindows::updateReceiver(IArchTaskBarReceiver* receiver)
 {
     // find receiver
-    auto index = m_receivers.find(receiver);
-    if (index == m_receivers.end()) {
-        return;
+    UINT id;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto index = m_receivers.find(receiver);
+        if (index == m_receivers.end()) {
+            return;
+        }
+        id = index->second.m_id;
     }
 
     // update icon and tool tip
-    PostMessage(m_hwnd, kUpdateReceiver, index->second.m_id, 0);
+    PostMessage(m_hwnd, kUpdateReceiver, id, 0);
 }
 
 UINT
@@ -235,8 +260,8 @@ ArchTaskBarWindows::modifyIconNoLock(
     // done querying
     receiver->unlock();
 
-    // prepare to add icon
-    NOTIFYICONDATA data;
+    // prepare to add icon (zeroed: the fields not set here were garbage)
+    NOTIFYICONDATA data{};
     data.cbSize           = sizeof(NOTIFYICONDATA);
     data.hWnd             = m_hwnd;
     data.uID              = id;
@@ -264,7 +289,7 @@ ArchTaskBarWindows::modifyIconNoLock(
 void
 ArchTaskBarWindows::removeIconNoLock(UINT id)
 {
-    NOTIFYICONDATA data;
+    NOTIFYICONDATA data{};
     data.cbSize = sizeof(NOTIFYICONDATA);
     data.hWnd   = m_hwnd;
     data.uID    = id;
@@ -316,10 +341,17 @@ ArchTaskBarWindows::wndProc(HWND hwnd,
 {
     switch (msg) {
     case kNotifyReceiver: {
-        // lookup receiver
-        auto index = m_idTable.find((UINT)wParam);
-        if (index != m_idTable.end()) {
-            IArchTaskBarReceiver* receiver = index->second->first;
+        // lookup receiver (under the lock, the tables change on other
+        // threads; but not while running its menu)
+        IArchTaskBarReceiver* receiver = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            auto index = m_idTable.find((UINT)wParam);
+            if (index != m_idTable.end()) {
+                receiver = index->second->first;
+            }
+        }
+        if (receiver != nullptr) {
             handleIconMessage(receiver, lParam);
             return 0;
         }

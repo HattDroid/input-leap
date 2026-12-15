@@ -20,6 +20,9 @@
 #include "arch/win32/XArchWindows.h"
 #include "inputleap/Exceptions.h"
 #include "base/Log.h"
+#include "base/finally.h"
+
+#include <vector>
 
 #include <Wtsapi32.h>
 
@@ -43,6 +46,8 @@ MSWindowsSession::isProcessInSession(const char* name, PHANDLE process = nullptr
         LOG_ERR("could not get process snapshot");
         throw std::runtime_error(error_code_to_string_windows(GetLastError()));
     }
+    // closed on every way out, errors included
+    auto close_snapshot = finally([snapshot]() { CloseHandle(snapshot); });
 
     PROCESSENTRY32 entry;
     entry.dwSize = sizeof(PROCESSENTRY32);
@@ -105,8 +110,6 @@ MSWindowsSession::isProcessInSession(const char* name, PHANDLE process = nullptr
     LOG_DEBUG("processes in session %d: %s",
         m_activeSessionId, nameListJoin.c_str());
 
-    CloseHandle(snapshot);
-
     if (pid) {
         if (process != nullptr) {
             // now get the process, which we'll use to get the process token.
@@ -135,11 +138,15 @@ MSWindowsSession::getUserToken(LPSECURITY_ATTRIBUTES security)
         sourceToken, TOKEN_ASSIGN_PRIMARY | TOKEN_ALL_ACCESS, security,
         SecurityImpersonation, TokenPrimary, &newToken)) {
 
+        DWORD error = GetLastError();
         LOG_ERR("could not duplicate token");
-        throw std::runtime_error(error_code_to_string_windows(GetLastError()));
+        CloseHandle(sourceToken);
+        throw std::runtime_error(error_code_to_string_windows(error));
     }
+    // was leaked on every start
+    CloseHandle(sourceToken);
 
-    LOG_DEBUG("duplicated, new token: %i", newToken);
+    LOG_DEBUG("duplicated, new token: %p", newToken);
     return newToken;
 }
 
@@ -180,11 +187,14 @@ std::string MSWindowsSession::getActiveDesktopName()
     try {
         HDESK hd = OpenInputDesktop(0, TRUE, GENERIC_READ);
         if (hd != nullptr) {
-            DWORD size;
+            // the size is in bytes and includes the terminator
+            DWORD size = 0;
             GetUserObjectInformation(hd, UOI_NAME, nullptr, 0, &size);
-            TCHAR* name = (TCHAR*)alloca(size + sizeof(TCHAR));
-            GetUserObjectInformation(hd, UOI_NAME, name, size, &size);
-            result = name;
+            std::vector<char> name(size + 1, '\0');
+            if (size != 0 &&
+                GetUserObjectInformation(hd, UOI_NAME, name.data(), size, &size)) {
+                result = name.data();
+            }
             CloseDesktop(hd);
         }
     }

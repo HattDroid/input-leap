@@ -321,7 +321,7 @@ private:
     void handle_wheel_event(const Event& event);
     void handle_screensaver_activated_event();
     void handle_screensaver_deactivated_event();
-    void handle_switch_wait_event();
+    void handle_switch_wait_event(const Event& event);
     void handle_client_disconnected(BaseClientProxy* client);
     void handle_client_close_timeout(BaseClientProxy* client);
     void handle_switch_to_screen_event(const Event& event);
@@ -404,7 +404,8 @@ private:
         ClipboardInfo();
 
     public:
-        Clipboard m_clipboard;
+        // the marshalled contents; there is no unmarshalled copy, which is
+        // only made when giving the contents to our own screen
         std::string m_clipboardData;
         std::string m_clipboardOwner;
         std::uint32_t m_clipboardSeqNum;
@@ -498,7 +499,7 @@ private:
     IEventQueue* m_events;
 
     // file transfer
-    size_t m_expectedFileSize;
+    size_t m_expectedFileSize = 0;
     std::string m_receivedFileData;
     DragFileList m_dragFileList;
     DragFileList m_fakeDragFileList;
@@ -541,7 +542,7 @@ private:
     Thread* m_sendDragInfoThread;
     bool m_waitDragInfoThread;
 
-    ClientListener* m_clientListener;
+    ClientListener* m_clientListener = nullptr;
     ServerArgs m_args;
 };
 

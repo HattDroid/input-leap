@@ -79,6 +79,8 @@ private:
     void testCancelThreadImpl(ArchThreadImpl* rep);
 
     void doThreadFunc(ArchThread thread);
+
+    void finishThread(ArchThread thread);
     static unsigned int __stdcall threadFunc(void* vrep);
 
 private:

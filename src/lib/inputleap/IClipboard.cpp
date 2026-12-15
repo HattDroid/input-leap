@@ -26,18 +26,29 @@ void IClipboard::unmarshall(IClipboard* clipboard, const std::string& data, Time
 {
     assert(clipboard != nullptr);
 
+    // the data comes from another computer: check every size against what
+    // is left, and keep the formats read before any damage
     const char* index = data.data();
+    const char* end = index + data.size();
+    auto left = [&]() { return static_cast<std::size_t>(end - index); };
 
     if (clipboard->open(time)) {
         // clear existing data
         clipboard->clear();
 
         // read the number of formats
-        const std::uint32_t numFormats = readUInt32(index);
-        index += 4;
+        std::uint32_t numFormats = 0;
+        if (left() >= 4) {
+            numFormats = readUInt32(index);
+            index += 4;
+        }
 
         // read each format
         for (std::uint32_t i = 0; i < numFormats; ++i) {
+            if (left() < 8) {
+                break;
+            }
+
             // get the format id
             IClipboard::EFormat format =
                 static_cast<IClipboard::EFormat>(readUInt32(index));
@@ -46,11 +57,14 @@ void IClipboard::unmarshall(IClipboard* clipboard, const std::string& data, Time
             // get the size of the format data
             std::uint32_t size = readUInt32(index);
             index += 4;
+            if (size > left()) {
+                break;
+            }
 
             // save the data if it's a known format.  if either the client
             // or server supports more clipboard formats than the other
             // then one of them will get a format >= kNumFormats here.
-            if (format <IClipboard::kNumFormats) {
+            if (format < IClipboard::kNumFormats) {
                 clipboard->add(format, std::string(index, size));
             }
             index += size;
@@ -79,28 +93,31 @@ std::string IClipboard::marshall(const IClipboard* clipboard)
     // FIXME -- use current time
     if (clipboard->open(0)) {
 
-        // compute size of marshalled data
-        std::uint32_t size = 4;
+        // get the formats and compute the size of the marshalled data
+        bool present[IClipboard::kNumFormats] = {};
+        std::size_t size = 4;
         std::uint32_t numFormats = 0;
         for (std::uint32_t format = 0; format != IClipboard::kNumFormats; ++format) {
             if (clipboard->has(static_cast<IClipboard::EFormat>(format))) {
+                present[format] = true;
                 ++numFormats;
                 formatData[format] =
                     clipboard->get(static_cast<IClipboard::EFormat>(format));
-                size += 4 + 4 + static_cast<std::uint32_t>(formatData[format].size());
+                size += 4 + 4 + formatData[format].size();
             }
         }
 
         // allocate space
         data.reserve(size);
 
-        // marshall the data
+        // marshall the data, freeing each format once copied
         writeUInt32(&data, numFormats);
         for (std::uint32_t format = 0; format != IClipboard::kNumFormats; ++format) {
-            if (clipboard->has(static_cast<IClipboard::EFormat>(format))) {
+            if (present[format]) {
                 writeUInt32(&data, format);
                 writeUInt32(&data, static_cast<std::uint32_t>(formatData[format].size()));
                 data += formatData[format];
+                std::string().swap(formatData[format]);
             }
         }
         clipboard->close();

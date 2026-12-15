@@ -53,8 +53,15 @@ QString Action::text() const
      * in the end but now argument inside. If you need a function with no
      * argument, it can not have () in the end.
      */
-    QString text = QString(action_type_names_[key_sequence_.isMouseButton() ?
-                                             type() + int(mouseDown) : type()]);
+    // the values come from the saved settings and index the name tables:
+    // keep them in range.  the mouse names only replace the key ones: a
+    // mouse sequence left on another type of action indexed past the table.
+    const int numTypes = static_cast<int>(sizeof(action_type_names_) / sizeof(action_type_names_[0]));
+    int typeIndex = qBound(0, type(), numTypes - 1);
+    if (key_sequence_.isMouseButton() && typeIndex <= keystroke) {
+        typeIndex += int(mouseDown);
+    }
+    QString text = QString(action_type_names_[typeIndex]);
 
     switch (type())
     {
@@ -91,11 +98,11 @@ QString Action::text() const
             break;
 
         case switchInDirection:
-            text.append(command_template_.arg(switch_direction_names_[switch_direction_]));
+            text.append(command_template_.arg(switch_direction_names_[qBound(0, int(switch_direction_), 3)]));
             break;
 
         case lockCursorToScreen:
-            text.append(command_template_.arg(lock_cursor_mode_names_[lock_cursor_mode_]));
+            text.append(command_template_.arg(lock_cursor_mode_names_[qBound(0, int(lock_cursor_mode_), 2)]));
             break;
 
         default:

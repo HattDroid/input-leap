@@ -43,10 +43,15 @@ m_Enabled(false)
 
 IpcClient::~IpcClient()
 {
+    // the reader has no parent; it goes before m_Socket, which it reads from
+    delete m_Reader;
 }
 
 void IpcClient::connected()
 {
+    // what was left of a message from a previous connection is not the
+    // start of this one
+    m_Reader->reset();
     sendHello();
     Q_EMIT infoMessage("connection established");
 }

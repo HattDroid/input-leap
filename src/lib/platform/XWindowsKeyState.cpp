@@ -269,10 +269,14 @@ XWindowsKeyState::fakeKey(const Keystroke& keystroke)
         else {
             LOG_DEBUG1("  group %+d", keystroke.m_data.m_group.m_group);
             if (m_xkb != nullptr) {
-                if (m_impl->XkbLockGroup(m_display, XkbUseCoreKbd,
-                                         getEffectiveGroup(pollActiveGroup(),
-                                         keystroke.m_data.m_group.m_group)
-                                         ) == False) {
+                // the current group plus the offset, wrapped over the key
+                // map's groups.  (this called this class's
+                // getEffectiveGroup(KeyCode, group), which hides the base
+                // one: the current group became a keycode, and keycodes
+                // below 8 have no groups, so it divided by zero)
+                std::int32_t group = KeyState::getEffectiveGroup(pollActiveGroup(),
+                                                keystroke.m_data.m_group.m_group);
+                if (m_impl->XkbLockGroup(m_display, XkbUseCoreKbd, group) == False) {
                     LOG_DEBUG1("XkbLockGroup request not sent");
                 }
             }
@@ -298,6 +302,11 @@ XWindowsKeyState::updateKeysymMap(inputleap::KeyMap& keyMap)
 
     // prepare map from X modifier to KeyModifierMask.  certain bits
     // are predefined.
+    // the XKB mapping, if it was used before, sized this for its groups:
+    // possibly none
+    if (m_modifierFromX.size() < 8) {
+        m_modifierFromX.resize(8);
+    }
     std::fill(m_modifierFromX.begin(), m_modifierFromX.end(), 0);
     m_modifierFromX[ShiftMapIndex]   = KeyModifierShift;
     m_modifierFromX[LockMapIndex]    = KeyModifierCapsLock;
@@ -320,6 +329,10 @@ XWindowsKeyState::updateKeysymMap(inputleap::KeyMap& keyMap)
     KeySym* allKeysyms = m_impl->XGetKeyboardMapping(m_display,
                                                      minKeycode, numKeycodes,
                                                      &keysymsPerKeycode);
+    if (allKeysyms == nullptr) {
+        LOG_ERR("cannot get the keyboard mapping");
+        return;
+    }
 
     // it's more convenient to always have maxKeysyms KeySyms per key
     {
@@ -396,7 +409,7 @@ XWindowsKeyState::updateKeysymMap(inputleap::KeyMap& keyMap)
         // if the keysyms in levels 2 or 3 exist and differ from levels
         // 0 and 1 then the key is sensitive AltGr (Mode_switch)
         if ((keysyms[2] != NoSymbol && keysyms[2] != keysyms[0]) ||
-            (keysyms[3] != NoSymbol && keysyms[2] != keysyms[1])) {
+            (keysyms[3] != NoSymbol && keysyms[3] != keysyms[1])) {
             item.m_sensitive |= KeyModifierAltGr;
         }
 

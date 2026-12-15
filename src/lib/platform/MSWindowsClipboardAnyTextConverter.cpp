@@ -64,8 +64,13 @@ std::string MSWindowsClipboardAnyTextConverter::toIClipboard(HANDLE data) const
 {
     // get datator
     const char* src = (const char*)GlobalLock(data);
+    if (src == nullptr) {
+        return {};
+    }
     std::uint32_t srcSize = (std::uint32_t)GlobalSize(data);
-    if (src == nullptr || srcSize <= 1) {
+    if (srcSize <= 1) {
+        // it was left locked here
+        GlobalUnlock(data);
         return {};
     }
 
@@ -83,11 +88,12 @@ std::string MSWindowsClipboardAnyTextConverter::convertLinefeedToWin32(const std
 {
     // note -- we assume src is a valid UTF-8 string
 
-    // count newlines in string
+    // count bare newlines in string.  text that already has CRLF line
+    // ends (e.g. a file from Windows) is left alone: it used to become
+    // CR CR LF, which shows as blank lines.
     std::uint32_t numNewlines = 0;
-    std::uint32_t n = (std::uint32_t)src.size();
-    for (const char* scan = src.c_str(); n > 0; ++scan, --n) {
-        if (*scan == '\n') {
+    for (std::size_t i = 0; i < src.size(); ++i) {
+        if (src[i] == '\n' && (i == 0 || src[i - 1] != '\r')) {
             ++numNewlines;
         }
     }
@@ -100,12 +106,11 @@ std::string MSWindowsClipboardAnyTextConverter::convertLinefeedToWin32(const std
     dst.reserve(src.size() + numNewlines);
 
     // copy string, converting newlines
-    n = (std::uint32_t)src.size();
-    for (const char* scan = src.c_str(); n > 0; ++scan, --n) {
-        if (scan[0] == '\n') {
+    for (std::size_t i = 0; i < src.size(); ++i) {
+        if (src[i] == '\n' && (i == 0 || src[i - 1] != '\r')) {
             dst += '\r';
         }
-        dst += scan[0];
+        dst += src[i];
     }
 
     return dst;

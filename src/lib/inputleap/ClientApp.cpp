@@ -39,6 +39,7 @@
 #include "base/log_outputters.h"
 #include "base/EventQueue.h"
 #include "base/Log.h"
+#include "base/finally.h"
 #include "common/Version.h"
 
 #if WINAPI_MSWINDOWS
@@ -347,9 +348,11 @@ ClientApp::closeClient(Client* client)
         return;
     }
 
-    m_events->remove_handler(EventType::CLIENT_CONNECTED, client);
-    m_events->remove_handler(EventType::CLIENT_CONNECTION_FAILED, client);
-    m_events->remove_handler(EventType::CLIENT_DISCONNECTED, client);
+    // the target they were added for (the client's screen): removing them
+    // for the client itself removed nothing
+    m_events->remove_handler(EventType::CLIENT_CONNECTED, client->get_event_target());
+    m_events->remove_handler(EventType::CLIENT_CONNECTION_FAILED, client->get_event_target());
+    m_events->remove_handler(EventType::CLIENT_DISCONNECTED, client->get_event_target());
     delete client;
 }
 
@@ -367,6 +370,17 @@ ClientApp::startClient()
 {
     double retryTime;
     std::unique_ptr<Screen> client_screen;
+    // on failure: the client goes with its screen (it kept a pointer to
+    // the screen, which was destroyed under it, and the client leaked),
+    // and so do the screen's handlers
+    auto cleanup = [&]() {
+        if (client_screen) {
+            m_events->remove_handler(EventType::SCREEN_ERROR,
+                                     client_screen->get_event_target());
+            client_screen.reset();
+        }
+        stopClient();
+    };
     try {
         if (!m_clientScreen) {
             client_screen = open_client_screen();
@@ -383,17 +397,17 @@ ClientApp::startClient()
     catch (XScreenUnavailable& e) {
         LOG_WARN("secondary screen unavailable: %s", e.what());
         updateStatus(std::string("secondary screen unavailable: ") + e.what());
-        m_clientScreen.reset();
+        cleanup();
         retryTime = e.getRetryTime();
     }
     catch (XScreenOpenFailure& e) {
         LOG_CRIT("failed to start client: %s", e.what());
-        m_clientScreen.reset();
+        cleanup();
         return false;
     }
     catch (XBase& e) {
         LOG_CRIT("failed to start client: %s", e.what());
-        m_clientScreen.reset();
+        cleanup();
         return false;
     }
 
@@ -413,6 +427,10 @@ ClientApp::stopClient()
 {
     closeClient(m_client);
     m_client = nullptr;
+    // the handler added by open_client_screen(): it was left behind
+    if (m_clientScreen) {
+        m_events->remove_handler(EventType::SCREEN_ERROR, m_clientScreen->get_event_target());
+    }
     m_clientScreen.reset();
 }
 
@@ -500,26 +518,17 @@ ClientApp::runInner(int argc, char** argv, ILogOutputter* outputter, StartupFunc
         CLOG->insert(outputter);
     }
 
-    int result;
-    try
-    {
-        // run
-        result = startup(argc, argv);
-    }
-    catch (...)
-    {
-        if (m_taskBarReceiver)
-        {
-            // done with task bar receiver
-            delete m_taskBarReceiver;
-        }
-
+    // done with the task bar receiver and the address, also on a normal
+    // return: they were only freed when startup threw
+    auto cleanup = inputleap::finally([this]() {
+        delete m_taskBarReceiver;
+        m_taskBarReceiver = nullptr;
         delete m_serverAddress;
+        m_serverAddress = nullptr;
+    });
 
-        throw;
-    }
-
-    return result;
+    // run
+    return startup(argc, argv);
 }
 
 void

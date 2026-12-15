@@ -37,10 +37,15 @@ SecureListenSocket::SecureListenSocket(IEventQueue* events, SocketMultiplexer* s
 
 std::unique_ptr<IDataSocket> SecureListenSocket::accept()
 {
+    // listening must be resumed whatever happens (see TCPListenSocket)
     std::unique_ptr<SecureSocket> socket;
     try {
-        socket = std::make_unique<SecureSocket>(m_events, m_socketMultiplexer,
-                                                 ARCH->acceptSocket(m_socket, nullptr),
+        ArchSocket accepted = ARCH->acceptSocket(m_socket, nullptr);
+        if (accepted == nullptr) {
+            setListeningJob();
+            return nullptr;
+        }
+        socket = std::make_unique<SecureSocket>(m_events, m_socketMultiplexer, accepted,
                                                 security_level_);
         socket->initSsl(true);
         setListeningJob();
@@ -55,16 +60,12 @@ std::unique_ptr<IDataSocket> SecureListenSocket::accept()
         return socket;
     }
     catch (XArchNetwork&) {
-        if (socket) {
-            setListeningJob();
-        }
+        setListeningJob();
         return nullptr;
     }
-    catch (std::exception &ex) {
-        if (socket) {
-            setListeningJob();
-        }
-        throw ex;
+    catch (std::exception&) {
+        setListeningJob();
+        throw;
     }
 }
 

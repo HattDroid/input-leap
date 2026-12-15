@@ -22,13 +22,23 @@
 
 namespace inputleap {
 
-//! Convert to/from locale text encoding
+//! Convert to/from text in an unspecified or legacy encoding
+/*!
+For STRING, which the ICCCM defines as ISO Latin-1, and text/plain, which
+names no charset.  Text read is taken as UTF-8 when it is valid UTF-8 (many
+programs put UTF-8 in both) and as Latin-1 otherwise.  Text written is
+Latin-1 when \c latin1 is true (characters outside it become '?') and UTF-8
+otherwise.
+
+This used the C library's locale conversions, but nothing sets the locale,
+so it was the "C" locale: every non-ASCII character was lost.
+*/
 class XWindowsClipboardTextConverter : public IXWindowsClipboardConverter {
 public:
     /*!
     \c name is converted to an atom and that is reported by getAtom().
     */
-    XWindowsClipboardTextConverter(Display* display, const char* name);
+    XWindowsClipboardTextConverter(Display* display, const char* name, bool latin1);
     ~XWindowsClipboardTextConverter() override;
 
     // IXWindowsClipboardConverter overrides
@@ -40,6 +50,7 @@ public:
 
 private:
     Atom m_atom;
+    bool m_latin1;
 };
 
 } // namespace inputleap

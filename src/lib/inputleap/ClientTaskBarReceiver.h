@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include <mutex>
 #include "arch/IArchTaskBarReceiver.h"
 #include "base/Fwd.h"
 #include "base/log_outputters.h"
@@ -80,6 +81,9 @@ protected:
     virtual void onStatusChanged(Client* client);
 
 private:
+    // guards the status: the task bar thread reads it while the main
+    // thread changes it
+    mutable std::recursive_mutex mutex_;
     EState m_state;
     std::string m_errorMessage;
     std::string m_server;

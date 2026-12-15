@@ -25,7 +25,9 @@
 #include <signal.h>
 #include <sys/time.h>
 #include <time.h>
+#include <unistd.h>
 #include <cerrno>
+#include <chrono>
 #include <csignal>
 #include <fstream>
 
@@ -77,6 +79,7 @@ bool is_under_debugger()
 class ArchThreadImpl {
 public:
     ArchThreadImpl();
+    ~ArchThreadImpl();
 
 public:
     int                    m_refCount;
@@ -98,6 +101,18 @@ ArchThreadImpl::ArchThreadImpl() :
     m_networkData(nullptr)
 {
     // do nothing
+}
+
+ArchThreadImpl::~ArchThreadImpl()
+{
+    // the unblock pipe ArchNetworkBSD made for this thread (an int[2]); it
+    // was never closed, leaking two descriptors per thread that polled
+    if (m_networkData != nullptr) {
+        int* unblock_pipe = static_cast<int*>(m_networkData);
+        close(unblock_pipe[0]);
+        close(unblock_pipe[1]);
+        delete[] unblock_pipe;
+    }
 }
 
 
@@ -164,7 +179,9 @@ void
 ArchMultithreadPosix::setNetworkDataForCurrentThread(void* data)
 {
     std::lock_guard<std::mutex> lock(m_threadMutex);
-    ArchThreadImpl* thread = find(pthread_self());
+    // without a reference: find() took one that was never released, so the
+    // thread object of every thread that polled was never freed
+    ArchThreadImpl* thread = findNoRef(pthread_self());
     thread->m_networkData = data;
 }
 
@@ -244,18 +261,25 @@ ArchMultithreadPosix::closeThread(ArchThread thread)
 {
     assert(thread != nullptr);
 
-    // decrement ref count and clean up thread if no more references
-    if (--thread->m_refCount == 0) {
+    // decrement ref count and clean up thread if no more references.  under
+    // the lock, as the count is changed everywhere else: a thread exiting
+    // while another releases it could lose a decrement or delete it twice
+    bool last = false;
+    {
+        std::lock_guard<std::mutex> lock(m_threadMutex);
+        if (--thread->m_refCount == 0) {
+            last = true;
+
+            // remove thread from list
+            assert(findNoRef(thread->m_thread) == thread);
+            erase(thread);
+        }
+    }
+
+    if (last) {
         // detach from thread (unless it's the main thread)
         if (thread->func_) {
             pthread_detach(thread->m_thread);
-        }
-
-        // remove thread from list
-        {
-            std::lock_guard<std::mutex> lock(m_threadMutex);
-            assert(findNoRef(thread->m_thread) == thread);
-            erase(thread);
         }
 
         // done with thread
@@ -266,6 +290,7 @@ ArchMultithreadPosix::closeThread(ArchThread thread)
 ArchThread
 ArchMultithreadPosix::copyThread(ArchThread thread)
 {
+    std::lock_guard<std::mutex> lock(m_threadMutex);
     refThread(thread);
     return thread;
 }
@@ -348,7 +373,14 @@ ArchMultithreadPosix::wait(ArchThread target, double timeout)
         if (timeout != 0.0) {
             const double start = inputleap::current_time_seconds();
             do {
-                inputleap::this_thread_sleep(0.05);
+                // woken when a thread exits: a wait used to take up to
+                // 50 ms longer than the thread.  the timeout is for
+                // noticing our own cancellation.
+                {
+                    std::unique_lock<std::mutex> lock(m_threadMutex);
+                    thread_exited_cv_.wait_for(lock, std::chrono::milliseconds(50),
+                                               [target]() { return target->m_exited; });
+                }
 
                 // repeat test
                 testCancelThreadImpl(self);
@@ -401,13 +433,21 @@ ArchMultithreadPosix::setSignalHandler(
 void
 ArchMultithreadPosix::raiseSignal(ESignal signal)
 {
-    std::lock_guard<std::mutex> lock(m_threadMutex);
-    if (m_signalFunc[signal] != nullptr) {
-        m_signalFunc[signal](signal, m_signalUserData[signal]);
-        pthread_kill(m_mainThread->m_thread, SIGWAKEUP);
+    bool cancel = false;
+    {
+        std::lock_guard<std::mutex> lock(m_threadMutex);
+        if (m_signalFunc[signal] != nullptr) {
+            m_signalFunc[signal](signal, m_signalUserData[signal]);
+            pthread_kill(m_mainThread->m_thread, SIGWAKEUP);
+        }
+        else if (signal == kINTERRUPT || signal == kTERMINATE) {
+            cancel = true;
+        }
     }
-    else if (signal == kINTERRUPT || signal == kTERMINATE) {
-        ARCH->cancelThread(m_mainThread);
+    // (outside the lock: cancelThread() takes it too, so this deadlocked the
+    // signal thread, e.g. on a second SIGTERM while shutting down)
+    if (cancel) {
+        cancelThread(m_mainThread);
     }
 }
 
@@ -552,22 +592,39 @@ ArchMultithreadPosix::doThreadFunc(ArchThread thread)
     }
     catch (...) {
         // note -- don't catch (...) to avoid masking bugs
-        {
-            std::lock_guard<std::mutex> lock(m_threadMutex);
-            thread->m_exited = true;
-        }
-        closeThread(thread);
+        finishThread(thread);
         throw;
     }
 
     // thread has exited
+    finishThread(thread);
+}
+
+void
+ArchMultithreadPosix::finishThread(ArchThread thread)
+{
+    // mark the thread exited and drop its own reference in one go, notifying
+    // under the lock: a waiter wakes at once now, and the process could exit
+    // (destroying this object) while this thread still used it afterwards
+    bool last = false;
     {
         std::lock_guard<std::mutex> lock(m_threadMutex);
         thread->m_exited = true;
+        if (--thread->m_refCount == 0) {
+            last = true;
+            assert(findNoRef(thread->m_thread) == thread);
+            erase(thread);
+        }
+        thread_exited_cv_.notify_all();
     }
 
-    // done with thread
-    closeThread(thread);
+    // nothing of this object from here on
+    if (last) {
+        if (thread->func_) {
+            pthread_detach(thread->m_thread);
+        }
+        delete thread;
+    }
 }
 
 void

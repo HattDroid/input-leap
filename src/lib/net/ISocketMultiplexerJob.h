@@ -87,7 +87,6 @@ public:
     */
     virtual bool isWritable() const = 0;
 
-    virtual bool isCursor() const { return false; }
     //@}
 };
 

@@ -76,7 +76,12 @@ bool XWindowsUtil::getWindowProperty(Display* display, Window window, Atom prope
             break;
 
         case 32:
-            numBytes = 4 * numItems;
+            // Xlib returns format 32 data as an array of long, 8 bytes
+            // each on 64-bit systems.  only 4 bytes per item were kept,
+            // half the data: TARGETS lists and MULTIPLE requests lost
+            // their second half, a TIMESTAMP was read past its end.
+            // setWindowProperty() already writes longs.
+            numBytes = sizeof(long) * numItems;
             offset  += numItems;
             break;
         }
@@ -121,13 +126,15 @@ bool XWindowsUtil::setWindowProperty(Display* display, Window window, Atom prope
                                      const void* vdata, std::uint32_t size, Atom type,
                                      std::int32_t format)
 {
-    const std::uint32_t length = 4 * XMaxRequestSize(display);
     const unsigned char* data = static_cast<const unsigned char*>(vdata);
     std::uint32_t datumSize = static_cast<std::uint32_t>(format / 8);
     // format 32 on 64bit systems is 8 bytes not 4.
     if (format == 32) {
         datumSize = sizeof(Atom);
     }
+    // whole items per chunk: a chunk that isn't lost the remainder
+    std::uint32_t length = 4 * XMaxRequestSize(display);
+    length -= length % datumSize;
 
     // save errors
     bool error = false;

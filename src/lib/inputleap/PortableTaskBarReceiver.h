@@ -19,6 +19,7 @@
 #pragma once
 
 #include "inputleap/INode.h"
+#include <mutex>
 #include "arch/IArchTaskBarReceiver.h"
 #include "base/log_outputters.h"
 #include "base/EventTypes.h"
@@ -79,6 +80,9 @@ protected:
     virtual void onStatusChanged(INode* node);
 
 private:
+    // guards the status: the task bar thread reads it while the main
+    // thread changes it
+    mutable std::recursive_mutex mutex_;
     EState m_state;
     std::string m_errorMessage;
 

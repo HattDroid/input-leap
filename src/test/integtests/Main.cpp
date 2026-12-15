@@ -49,7 +49,7 @@ main(int argc, char **argv)
 
     std::string lockFile;
     for (int i = 0; i < argc; i++) {
-        if (std::string(argv[i]).compare("--lock-file") == 0) {
+        if (std::string(argv[i]).compare("--lock-file") == 0 && i + 1 < argc) {
             lockFile = argv[i + 1];
         }
     }

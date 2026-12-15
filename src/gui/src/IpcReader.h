@@ -19,6 +19,7 @@
 #pragma once
 
 #include <QObject>
+#include <QByteArray>
 #include <QMutex>
 
 class QTcpSocket;
@@ -32,12 +33,13 @@ public:
     virtual ~IpcReader();
     void start();
     void stop();
+    //! Drop a partly received message, e.g. on a new connection
+    void reset();
 
 Q_SIGNALS:
     void readLogLine(const QString& text);
 
 private:
-    bool readStream(char* buffer, int length);
     int bytesToInt(const char* buffer, int size);
 
 private slots:
@@ -46,4 +48,5 @@ private slots:
 private:
     QTcpSocket* m_Socket;
     QMutex m_Mutex;
+    QByteArray m_Buffer;    // received, not yet handled
 };

@@ -20,11 +20,15 @@
 
 #include "base/Unicode.h"
 
+#include <cstdint>
+#include <cstring>
+
 namespace inputleap {
 
 XWindowsClipboardTextConverter::XWindowsClipboardTextConverter(
-                Display* display, const char* name) :
-    m_atom(XInternAtom(display, name, False))
+                Display* display, const char* name, bool latin1) :
+    m_atom(XInternAtom(display, name, False)),
+    m_latin1(latin1)
 {
     // do nothing
 }
@@ -54,7 +58,20 @@ XWindowsClipboardTextConverter::getDataSize() const
 
 std::string XWindowsClipboardTextConverter::fromIClipboard(const std::string& data) const
 {
-    return Unicode::UTF8ToText(data);
+    if (!m_latin1) {
+        return data;
+    }
+
+    // UTF-8 to Latin-1: its characters are U+0000 to U+00FF
+    std::string ucs4 = Unicode::UTF8ToUCS4(data);
+    std::string latin1;
+    latin1.reserve(ucs4.size() / 4);
+    for (std::size_t i = 0; i + 4 <= ucs4.size(); i += 4) {
+        std::uint32_t c;
+        std::memcpy(&c, ucs4.data() + i, 4);
+        latin1.push_back(c <= 0xff ? static_cast<char>(c) : '?');
+    }
+    return latin1;
 }
 
 std::string XWindowsClipboardTextConverter::toIClipboard(const std::string& data) const
@@ -63,18 +80,24 @@ std::string XWindowsClipboardTextConverter::toIClipboard(const std::string& data
         return {};
     }
 
-    // convert to UTF-8
-    bool errors;
-    std::string utf8 = Unicode::textToUTF8(data, &errors);
-
-    // if there were decoding errors then, to support old applications
-    // that don't understand UTF-8 but can report the exact binary
-    // UTF-8 representation, see if the data appears to be UTF-8.  if
-    // so then use it as is.
-    if (errors && Unicode::isUTF8(data)) {
+    // many programs put UTF-8 here whatever the target says: use it as is
+    // when it is valid UTF-8 (Latin-1 text with accents practically never
+    // is, and plain ASCII is the same in both)
+    if (Unicode::isUTF8(data)) {
         return data;
     }
 
+    // otherwise Latin-1: each byte is the character with that code
+    std::string utf8;
+    utf8.reserve(data.size() * 2);
+    for (unsigned char c : data) {
+        if (c < 0x80) {
+            utf8.push_back(static_cast<char>(c));
+        } else {
+            utf8.push_back(static_cast<char>(0xc0 | (c >> 6)));
+            utf8.push_back(static_cast<char>(0x80 | (c & 0x3f)));
+        }
+    }
     return utf8;
 }
 

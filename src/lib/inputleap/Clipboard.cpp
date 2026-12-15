@@ -65,6 +65,15 @@ Clipboard::add(EFormat format, const std::string& data)
     m_added[format] = true;
 }
 
+void Clipboard::add(EFormat format, std::string&& data)
+{
+    assert(m_open);
+    assert(m_owner);
+
+    m_data[format]  = std::move(data);
+    m_added[format] = true;
+}
+
 bool
 Clipboard::open(Time time) const
 {

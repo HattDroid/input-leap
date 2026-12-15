@@ -86,16 +86,24 @@ std::uint32_t PacketStreamFilter::read(void* buffer, std::uint32_t n)
 
 void PacketStreamFilter::write(const void* buffer, std::uint32_t count)
 {
-    // write the length of the payload
-    std::uint8_t length[4];
-    length[0] = static_cast<std::uint8_t>((count >> 24) & 0xff);
-    length[1] = static_cast<std::uint8_t>((count >> 16) & 0xff);
-    length[2] = static_cast<std::uint8_t>((count >> 8) & 0xff);
-    length[3] = static_cast<std::uint8_t>(count& 0xff);
-    getStream()->write(length, sizeof(length));
-
-    // write the payload
-    getStream()->write(buffer, count);
+    // the length of the payload, then the payload, in one write so that a
+    // small message goes out as one packet.  nearly all messages are small:
+    // assemble those on the stack.
+    std::uint8_t packet[256];
+    packet[0] = static_cast<std::uint8_t>((count >> 24) & 0xff);
+    packet[1] = static_cast<std::uint8_t>((count >> 16) & 0xff);
+    packet[2] = static_cast<std::uint8_t>((count >> 8) & 0xff);
+    packet[3] = static_cast<std::uint8_t>(count & 0xff);
+    if (count <= sizeof(packet) - 4) {
+        if (count != 0) {
+            memcpy(packet + 4, buffer, count);
+        }
+        getStream()->write(packet, 4 + count);
+    } else {
+        // large, e.g. clipboard data: two writes cost less than a copy
+        getStream()->write(packet, 4);
+        getStream()->write(buffer, count);
+    }
 }
 
 void

@@ -136,7 +136,10 @@ bool ScreenSetupModel::dropMimeData(const QMimeData* data, Qt::DropAction action
     stream >> droppedScreen;
 
     Screen oldScreen = screen(parent.column(), parent.row());
-    if (!oldScreen.isNull() && sourceColumn != -1 && sourceRow != -1)
+    // (the source comes with the dragged data, possibly from another
+    // window with another grid size)
+    if (!oldScreen.isNull() && sourceColumn >= 0 && sourceRow >= 0 &&
+        sourceColumn < m_NumColumns && sourceRow < m_NumRows)
     {
         // mark the screen so it isn't deleted after the dragndrop succeeded
         // see ScreenSetupView::startDrag()

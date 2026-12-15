@@ -71,8 +71,17 @@ void ScreenSetupView::enter(const QModelIndex& index)
     if (!index.isValid())
         return;
     Screen& screen = model()->screen(index);
-    if (screen.isNull())
-        screen = Screen(tr("Unnamed"));
+    if (screen.isNull()) {
+        // a new screen is only added when the dialog is accepted: it was
+        // added before, so cancelling left an "Unnamed" screen in the grid
+        Screen newScreen(tr("Unnamed"));
+        ScreenSettingsDialog dlg(this, &newScreen);
+        if (dlg.exec() == QDialog::Accepted) {
+            screen = newScreen;
+            dataChanged(index, index);
+        }
+        return;
+    }
     ScreenSettingsDialog dlg(this, &screen);
     dlg.exec();
 }
@@ -123,8 +132,12 @@ void ScreenSetupView::keyPressEvent(QKeyEvent* event)
             else if (event->key() == Qt::Key_Down)
                 toIndex = fromIndex.sibling(fromIndex.row() + 1, fromIndex.column());
 
-            if (toIndex.isValid() && fromIndex != toIndex)
+            if (toIndex.isValid() && fromIndex != toIndex) {
                 std::swap(model()->screen(fromIndex), model()->screen(toIndex));
+                // the model was changed behind its back, so redraw both cells
+                dataChanged(fromIndex, fromIndex);
+                dataChanged(toIndex, toIndex);
+            }
         }
         // In this case let base also handle the event, because it will proceed moving
         // the selection to target, update the view according to model changes etc.
@@ -178,8 +191,9 @@ void ScreenSetupView::dragMoveEvent(QDragMoveEvent* event)
             int col = columnAt(event->pos().x());
             int row = rowAt(event->pos().y());
 #endif
-            // a drop from outside is not allowed if there's a screen already there.
-            if (!model()->screen(col, row).isNull())
+            // a drop from outside is not allowed if there's a screen already
+            // there, nor outside the cells (-1, which indexed before the list)
+            if (col < 0 || row < 0 || !model()->screen(col, row).isNull())
                 event->ignore();
             else
                 event->acceptProposedAction();

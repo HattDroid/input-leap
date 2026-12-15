@@ -19,6 +19,7 @@
 #include "ui_LogWindow.h"
 #include <QDateTime>
 
+#include <QTextDocument>
 #include <QTimer>
 
 #define LOGWINDOW_REFRESH_MSECS 100
@@ -55,8 +56,9 @@ LogWindow::LogWindow(QWidget *parent) :
 
 void LogWindow::startNewInstance()
 {
-    // put a space between last log output and new instance.
-    if (!buffer_.isEmpty())
+    // put a space between last log output and new instance.  (checking only
+    // the buffer, flushed every 100 ms, almost never did)
+    if (!buffer_.isEmpty() || !ui_->m_pLogOutput->document()->isEmpty())
         appendRaw("");
 }
 
@@ -83,7 +85,11 @@ void LogWindow::appendRaw(const QString& text)
 void LogWindow::flushBuffer()
 {
     if (!buffer_.isEmpty()) {
-        // Insert the new log content from the buffer
+        // Insert the new log content from the buffer.  appendPlainText()
+        // starts a new line itself: the buffer's last line end left an empty
+        // line between each batch of lines
+        if (buffer_.endsWith('\n'))
+            buffer_.chop(1);
         ui_->m_pLogOutput->appendPlainText(buffer_);
         buffer_.clear();
     }

@@ -35,6 +35,7 @@
 #include "base/Stopwatch.h"
 
 #include <X11/Xatom.h>
+#include <poll.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -106,10 +107,13 @@ XWindowsClipboard::XWindowsClipboard(IXWindowsImpl* impl, Display* display,
                                 "text/plain;charset=ISO-10646-UCS-2"));
     m_converters.push_back(new XWindowsClipboardUCS2Converter(m_display,
                                 "text/unicode"));
+    // text/plain names no charset: UTF-8, as most programs use it now
     m_converters.push_back(new XWindowsClipboardTextConverter(m_display,
-                                "text/plain"));
+                                "text/plain", false));
+    // STRING is Latin-1 (ICCCM).  it stays last: unknown targets get it
+    // (see getConverter())
     m_converters.push_back(new XWindowsClipboardTextConverter(m_display,
-                                "STRING"));
+                                "STRING", true));
 
     // we have no data
     clearCache();
@@ -212,8 +216,9 @@ XWindowsClipboard::addSimpleRequest(Window requestor,
     if (type != None) {
         // success
         LOG_DEBUG1("success");
+        // the data is moved: it can be a whole image
         insertReply(new Reply(requestor, target, time,
-                                property, data, type, format));
+                                property, std::move(data), type, format));
         return true;
     }
     else {
@@ -233,7 +238,7 @@ XWindowsClipboard::processRequest(Window requestor,
         // unknown requestor window
         return false;
     }
-    LOG_DEBUG1("received property %s delete from 0x08%lx", XWindowsUtil::atomToString(m_display, property).c_str(), requestor);
+    LOG_DEBUG1("received property %s delete from 0x%08lx", XWindowsUtil::atomToString(m_display, property).c_str(), requestor);
 
     // find the property in the known requests.  it should be the
     // first property but we'll check 'em all if we have to.
@@ -326,6 +331,17 @@ void XWindowsClipboard::add(EFormat format, const std::string& data)
     m_added[format] = true;
 
     // FIXME -- set motif clipboard item?
+}
+
+void XWindowsClipboard::add(EFormat format, std::string&& data)
+{
+    assert(m_open);
+    assert(m_owner);
+
+    LOG_DEBUG("add %zd bytes to clipboard %d format: %d", data.size(), m_id, format);
+
+    m_data[format]  = std::move(data);
+    m_added[format] = true;
 }
 
 bool
@@ -607,9 +623,11 @@ XWindowsClipboard::icccmFillCache()
              continue;
         }
 
-        if (!converter->toIClipboard(targetData).empty()) {
+        // converted once: it was converted twice, a whole image each time
+        std::string converted = converter->toIClipboard(targetData);
+        if (!converted.empty()) {
             // add to clipboard and note we've done it
-            m_data[format]  = converter->toIClipboard(targetData);
+            m_data[format]  = std::move(converted);
             m_added[format] = true;
             LOG_DEBUG("  added format %d for target %s (%zu %s)", format, XWindowsUtil::atomToString(m_display, target).c_str(), targetData.size(), targetData.size() == 1 ? "byte" : "bytes");
         } else {
@@ -652,9 +670,10 @@ XWindowsClipboard::icccmGetTime() const
     Atom actualTarget;
     std::string data;
     if (icccmGetSelection(m_atomTimestamp, &actualTarget, &data) &&
-        actualTarget == m_atomInteger) {
-        Time time = *reinterpret_cast<const Time*>(data.data());
-        LOG_DEBUG1("got ICCCM time %d", time);
+        actualTarget == m_atomInteger && data.size() >= sizeof(Time)) {
+        Time time;
+        std::memcpy(&time, data.data(), sizeof(time));
+        LOG_DEBUG1("got ICCCM time %lu", static_cast<unsigned long>(time));
         return time;
     }
     else {
@@ -790,6 +809,12 @@ XWindowsClipboard::motifFillCache()
 
     // format list is after static item structure elements
     const std::int32_t numFormats = item.m_numFormats - item.m_numDeletedFormats;
+    // the property comes from any client: a list past its end was read anyway
+    if (item.m_size < 0 || static_cast<std::size_t>(item.m_size) > data.size() ||
+        (data.size() - item.m_size) / sizeof(std::int32_t) < static_cast<std::size_t>(numFormats)) {
+        LOG_DEBUG1("motif clipboard item is truncated");
+        return;
+    }
     const std::int32_t* formats = reinterpret_cast<const std::int32_t*>(item.m_size +
                                                             static_cast<const char*>(data.data()));
 
@@ -872,9 +897,11 @@ XWindowsClipboard::motifFillCache()
             continue;
         }
 
-        if (!converter->toIClipboard(targetData).empty()) {
+        // converted once: it was converted twice, a whole image each time
+        std::string converted = converter->toIClipboard(targetData);
+        if (!converted.empty()) {
             // add to clipboard and note we've done it
-            m_data[format]  = converter->toIClipboard(targetData);
+            m_data[format]  = std::move(converted);
             m_added[format] = true;
             LOG_DEBUG("  added format %d for target %s (%zu %s)", format, XWindowsUtil::atomToString(m_display, target).c_str(), targetData.size(), targetData.size() == 1 ? "byte" : "bytes");
         } else {
@@ -940,7 +967,7 @@ XWindowsClipboard::insertMultipleReply(Window requestor,
 
     // add replies for each target
     bool changed = false;
-    for (std::uint32_t i = 0; i < numTargets; i += 2) {
+    for (std::uint32_t i = 0; i + 1 < numTargets; i += 2) {
         const Atom request_target   = targets[i + 0];
         const Atom request_property = targets[i + 1];
         if (!addSimpleRequest(requestor, request_target, time, request_property)) {
@@ -1007,6 +1034,7 @@ XWindowsClipboard::insertReply(Reply* reply)
         // if we failed then the window has already been destroyed
         if (error) {
             m_replies.erase(reply->m_requestor);
+            m_eventMasks.erase(reply->m_requestor);
             delete reply;
         }
     }
@@ -1082,15 +1110,19 @@ XWindowsClipboard::sendReply(Reply* reply)
 
         // send using INCR if already sending incrementally or if reply
         // is too large, otherwise just send it.
-        const std::uint32_t maxRequestSize = 3 * XMaxRequestSize(m_display);
+        // (whole items per chunk: 3 * 65535 is odd, so each chunk of a 16
+        // bit reply lost a byte, and everything after it was shifted)
+        const std::uint32_t maxRequestSize = (3 * XMaxRequestSize(m_display)) & ~7u;
         const bool useINCR = (reply->m_data.size() > maxRequestSize);
 
         // send INCR reply if incremental and we haven't replied yet
         if (useINCR && !reply->m_replied) {
-            std::uint32_t size = reply->m_data.size();
+            // format 32 data is an array of long for Xlib: a 4 byte value
+            // was 0 items on 64-bit systems, an INCR without its size
+            long size = static_cast<long>(reply->m_data.size());
             if (!XWindowsUtil::setWindowProperty(m_display,
                                 reply->m_requestor, reply->m_property,
-                                &size, 4, m_atomINCR, 32)) {
+                                &size, sizeof(size), m_atomINCR, 32)) {
                 failed = true;
             }
         }
@@ -1188,7 +1220,7 @@ XWindowsClipboard::sendReply(Reply* reply)
                             tmp.reserve(data.size() * 3);
                             for (j = 0; j < data.size(); ++j) {
                                 unsigned char v = static_cast<unsigned char>(data[j]);
-                                tmp += hex[v >> 16];
+                                tmp += hex[v >> 4];
                                 tmp += hex[v & 15];
                                 tmp += ' ';
                             }
@@ -1386,26 +1418,20 @@ XWindowsClipboard::CICCCMGetClipboard::readClipboard(Display* display,
     // synchronize with server before we start following timeout countdown
     XSync(display, False);
 
-    // Xlib inexplicably omits the ability to wait for an event with
-    // a timeout.  (it's inexplicable because there's no portable way
-    // to do it.)  we'll poll until we have what we're looking for or
-    // a timeout expires.  we use a timeout so we don't get locked up
-    // by badly behaved selection owners.
+    // wait for the owner's replies, sleeping on the X connection until
+    // something arrives or the timeout expires.  the timeout restarts on
+    // each reply, and once the owner has replied it is at least
+    // kStallTimeout: a large transfer comes in many replies (INCR), and
+    // the owner may take a while between them, but an owner that stops
+    // in the middle must not block us forever.
+    static const double kStallTimeout = 5.0;
     XEvent xevent;
     std::vector<XEvent> events;
     Stopwatch timer(false);    // timer not stopped, not triggered
-    bool noWait = false;
     while (!m_done && !m_failed) {
-        // fail if timeout has expired
-        if (timer.getTime() >= timeout) {
-            m_failed = true;
-            m_timedOut = true;
-            break;
-        }
-
-        // process events if any otherwise sleep
-        if (noWait || XPending(display) > 0) {
-            while (!m_done && !m_failed && (noWait || XPending(display) > 0)) {
+        // process the events Xlib already has or can read without waiting
+        if (XPending(display) > 0) {
+            while (!m_done && !m_failed && XPending(display) > 0) {
                 XNextEvent(display, &xevent);
                 if (!processEvent(display, &xevent)) {
                     // not processed so save it
@@ -1414,18 +1440,26 @@ XWindowsClipboard::CICCCMGetClipboard::readClipboard(Display* display,
                 else {
                     // reset timer since we've made some progress
                     timer.reset();
-
-                    // don't sleep anymore, just block waiting for events.
-                    // we're assuming here that the clipboard owner will
-                    // complete the protocol correctly.  if we continue to
-                    // sleep we'll get very bad performance.
-                    noWait = true;
+                    timeout = std::max(timeout, kStallTimeout);
                 }
             }
+            continue;
         }
-        else {
-            inputleap::this_thread_sleep(0.01);
+
+        // fail if timeout has expired
+        double left = timeout - timer.getTime();
+        if (left <= 0.0) {
+            m_failed = true;
+            m_timedOut = true;
+            break;
         }
+
+        // wait for the X connection to become readable
+        struct pollfd pfd;
+        pfd.fd      = ConnectionNumber(display);
+        pfd.events  = POLLIN;
+        pfd.revents = 0;
+        poll(&pfd, 1, static_cast<int>(left * 1000.0) + 1);
     }
 
     // put unprocessed events back
@@ -1582,14 +1616,14 @@ XWindowsClipboard::Reply::Reply(Window requestor, Atom target, ::Time time) :
 }
 
 XWindowsClipboard::Reply::Reply(Window requestor, Atom target, ::Time time,
-                Atom property, const std::string& data, Atom type, int format) :
+                Atom property, std::string data, Atom type, int format) :
     m_requestor(requestor),
     m_target(target),
     m_time(time),
     m_property(property),
     m_replied(false),
     m_done(false),
-    m_data(data),
+    m_data(std::move(data)),
     m_type(type),
     m_format(format),
     m_ptr(0)

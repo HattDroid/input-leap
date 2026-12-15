@@ -98,6 +98,7 @@ public:
     // IClipboard overrides
     bool clear() override;
     void add(EFormat, const std::string& data) override;
+    void add(EFormat, std::string&& data) override;
     bool open(Time) const override;
     void close() const override;
     Time getTime() const override;
@@ -236,7 +237,7 @@ private:
     class Reply {
     public:
         Reply(Window, Atom target, ::Time);
-        Reply(Window, Atom target, ::Time, Atom property, const std::string& data,
+        Reply(Window, Atom target, ::Time, Atom property, std::string data,
               Atom type, int format);
 
     public:

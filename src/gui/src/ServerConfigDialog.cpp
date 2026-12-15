@@ -26,6 +26,7 @@
 #include <QtCore>
 #include <QtGui>
 #include <QMessageBox>
+#include <QSignalBlocker>
 
 ServerConfigDialog::ServerConfigDialog(QWidget* parent, ServerConfig& config, const QString& defaultScreenName) :
     QDialog(parent, Qt::WindowTitleHint | Qt::WindowSystemMenuHint),
@@ -112,6 +113,7 @@ void ServerConfigDialog::accept()
     // now that the dialog has been accepted, copy the new server config to the original one,
     // which is a reference to the one in MainWindow.
     setOrigServerConfig(serverConfig());
+    m_OrigServerConfig.saveSettings();
 
     QDialog::accept();
 }
@@ -141,9 +143,16 @@ void ServerConfigDialog::on_m_pButtonRemoveHotkey_clicked()
 {
     int idx = ui_->m_pListHotkeys->currentRow();
     Q_ASSERT(idx >= 0 && idx < static_cast<int>(serverConfig().hotkeys().size()));
+    // remove the row without its selection change being handled midway,
+    // when the list and the hotkeys don't match (the row was gone, or the
+    // hotkey was): then update the selection once both match again
+    {
+        QSignalBlocker blocker(ui_->m_pListHotkeys);
+        delete ui_->m_pListHotkeys->item(idx);
+    }
     serverConfig().hotkeys().erase(serverConfig().hotkeys().begin() + idx);
     ui_->m_pListActions->clear();
-    delete ui_->m_pListHotkeys->item(idx);
+    on_m_pListHotkeys_itemSelectionChanged();
 }
 
 void ServerConfigDialog::on_m_pListHotkeys_itemSelectionChanged()
@@ -159,14 +168,9 @@ void ServerConfigDialog::on_m_pListHotkeys_itemSelectionChanged()
 
         int idx = ui_->m_pListHotkeys->row(ui_->m_pListHotkeys->selectedItems()[0]);
 
-        // There's a bug somewhere around here: We get idx == 1 right after we deleted the next to last item, so idx can
-        // only possibly be 0. GDB shows we got called indirectly from the delete line in
-        // on_m_pButtonRemoveHotkey_clicked() above, but the delete is of course necessary and seems correct.
-        // The while() is a generalized workaround for all that and shouldn't be required.
-        while (idx >= 0 && idx >= static_cast<int>(serverConfig().hotkeys().size()))
-            idx--;
-
-        Q_ASSERT(idx >= 0 && idx < static_cast<int>(serverConfig().hotkeys().size()));
+        if (idx < 0 || idx >= static_cast<int>(serverConfig().hotkeys().size())) {
+            return;
+        }
 
         const Hotkey& hotkey = serverConfig().hotkeys()[idx];
         for (const Action& action : hotkey.actions()) {

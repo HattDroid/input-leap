@@ -20,6 +20,7 @@
 
 #include "server/Server.h"
 #include "inputleap/ServerApp.h"
+#include <mutex>
 #include "arch/IArchTaskBarReceiver.h"
 #include "base/EventTypes.h"
 #include "base/String.h"
@@ -86,6 +87,9 @@ protected:
     virtual void onStatusChanged(Server* server);
 
 private:
+    // guards the status: the task bar thread reads it while the main
+    // thread changes it
+    mutable std::recursive_mutex mutex_;
     EState m_state;
     std::string m_errorMessage;
     Clients m_clients;

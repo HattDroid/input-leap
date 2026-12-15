@@ -54,6 +54,22 @@
 
 namespace inputleap {
 
+// ends a drag and drop thread and frees it: the Thread objects were never
+// deleted, and a thread could outlive the object it uses.  cancelling stops
+// a drop directory write still waiting for the fake drag to end.
+static void finish_thread(Thread*& thread, bool cancel)
+{
+    if (thread == nullptr) {
+        return;
+    }
+    if (cancel) {
+        thread->cancel();
+    }
+    thread->wait(-1);
+    delete thread;
+    thread = nullptr;
+}
+
 Server::Server(
 		Config& config,
 		PrimaryClient* primaryClient,
@@ -110,16 +126,12 @@ Server::Server(
 		ClipboardInfo& clipboard   = m_clipboards[id];
 		clipboard.m_clipboardOwner  = primaryName;
 		clipboard.m_clipboardSeqNum = m_seqNum;
-		if (clipboard.m_clipboard.open(0)) {
-			clipboard.m_clipboard.clear();
-			clipboard.m_clipboard.close();
-		}
-		clipboard.m_clipboardData   = clipboard.m_clipboard.marshall();
+		clipboard.m_clipboardData   = Clipboard().marshall();
 	}
 
     // install event handlers
     m_events->add_handler(EventType::TIMER, this,
-                          [this](const auto& e){ handle_switch_wait_event(); });
+                          [this](const auto& e){ handle_switch_wait_event(e); });
     m_events->add_handler(EventType::KEY_STATE_KEY_DOWN, &input_filter_,
                           [this](const auto& e){ handle_key_down_event(e); });
     m_events->add_handler(EventType::KEY_STATE_KEY_UP, &input_filter_,
@@ -179,6 +191,10 @@ Server::Server(
 	m_primaryClient->enable();
     input_filter_.setPrimaryClient(m_primaryClient);
 
+	// where the cursor is: a hotkey switch before the first mouse move
+	// saved an uninitialized position as the primary's jump position
+	m_primaryClient->getCursorPos(m_x, m_y);
+
 	// Determine if scroll lock is already set. If so, lock the cursor to the primary screen
 	if (m_primaryClient->getToggleMask() & KeyModifierScrollLock) {
 		LOG_NOTE("Scroll Lock is on, locking cursor to screen");
@@ -192,6 +208,11 @@ Server::~Server()
 	if (m_mock) {
 		return;
 	}
+
+	StreamChunker::interruptFile();
+	finish_thread(m_sendFileThread, false);
+	finish_thread(m_writeToDropDirThread, true);
+	finish_thread(m_sendDragInfoThread, false);
 
 	// remove event handlers and timers
     m_events->remove_handler(EventType::KEY_STATE_KEY_DOWN, &input_filter_);
@@ -218,8 +239,9 @@ Server::~Server()
 	disconnect();
     for (auto index = m_oldClients.begin(); index != m_oldClients.end(); ++index) {
 		BaseClientProxy* client = index->first;
+		// the close timeout's handler is installed on its timer
+        m_events->remove_handler(EventType::TIMER, index->second);
 		m_events->deleteTimer(index->second);
-        m_events->remove_handler(EventType::TIMER, client);
         m_events->remove_handler(EventType::CLIENT_PROXY_DISCONNECTED, client);
 		delete client;
 	}
@@ -259,8 +281,12 @@ Server::setConfig(const Config& config)
         InputFilter::Rule rule(new InputFilter::KeystrokeCondition(key));
         rule.adoptAction(new InputFilter::LockCursorToScreenAction(), true);
         m_config->get_input_filter_rules().push_back(rule);
-        input_filter_.addFilterRule(rule);
 	}
+
+	// the hotkeys of this configuration.  they were only taken when the
+	// server was made: a reloaded configuration kept the old ones (and
+	// added the ScrollLock one again)
+	input_filter_.set_rules(m_config->get_input_filter_rules());
 
 	// tell primary screen about reconfiguration
 	m_primaryClient->reconfigure(getActivePrimarySides());
@@ -571,6 +597,9 @@ BaseClientProxy* Server::getNeighbor(BaseClientProxy* src, EDirection dir, std::
 
 	// search for the closest neighbor that exists in direction dir
 	float tTmp;
+	// unconnected screens already skipped: a configuration where they link
+	// back to each other made this loop forever
+	std::set<std::string> skipped;
 	for (;;) {
         std::string dstName(m_config->getNeighbor(srcName, dir, t, &tTmp));
 
@@ -594,6 +623,10 @@ BaseClientProxy* Server::getNeighbor(BaseClientProxy* src, EDirection dir, std::
 
 		// skip over unconnected screen
 		LOG_DEBUG2("ignored \"%s\" on %s of \"%s\"", dstName.c_str(), Config::dirName(dir), srcName.c_str());
+		if (!skipped.insert(dstName).second) {
+			LOG_DEBUG2("no connected neighbor on %s of \"%s\" (loop)", Config::dirName(dir), getName(src).c_str());
+			return nullptr;
+		}
 		srcName = dstName;
 
 		// use position on skipped screen
@@ -1054,26 +1087,22 @@ Server::sendOptions(BaseClientProxy* client) const
 {
 	OptionsList optionsList;
 
-	// look up options for client
-	const Config::ScreenOptions* options =
-						m_config->getOptions(getName(client));
-	if (options != nullptr) {
-		// convert options to a more convenient form for sending
-		optionsList.reserve(2 * options->size());
-        for (auto index = options->begin(); index != options->end(); ++index) {
-			optionsList.push_back(index->first);
-            optionsList.push_back(static_cast<std::uint32_t>(index->second));
+	// global options first, then the screen's own: the screen applies them
+	// in order, so the screen's own options win.  the screen's came first,
+	// so a global option overrode the same option set for one screen.
+	const Config::ScreenOptions* lists[] = {
+		m_config->getOptions(""),
+		m_config->getOptions(getName(client))
+	};
+	for (const Config::ScreenOptions* options : lists) {
+		if (options == nullptr) {
+			continue;
 		}
-	}
-
-	// look up global options
-	options = m_config->getOptions("");
-	if (options != nullptr) {
 		// convert options to a more convenient form for sending
 		optionsList.reserve(optionsList.size() + 2 * options->size());
-        for (auto index = options->begin(); index != options->end(); ++index) {
+		for (auto index = options->begin(); index != options->end(); ++index) {
 			optionsList.push_back(index->first);
-            optionsList.push_back(static_cast<std::uint32_t>(index->second));
+			optionsList.push_back(static_cast<std::uint32_t>(index->second));
 		}
 	}
 
@@ -1184,7 +1213,7 @@ void Server::sendClipboard(BaseClientProxy* dst, ClipboardID id)
 		}
 	}
 	const ClipboardInfo& contents = clipboardContents(id);
-	dst->setClipboardData(id, &contents.m_clipboard, contents.m_clipboardData);
+	dst->setClipboardData(id, contents.m_clipboardData);
 }
 
 const Server::ClipboardInfo& Server::clipboardContents(ClipboardID id) const
@@ -1203,17 +1232,26 @@ void Server::clipboardCapabilitiesChanged()
 void
 Server::processOptions()
 {
-	const Config::ScreenOptions* options = m_config->getOptions("");
-	if (options == nullptr) {
-		return;
-	}
-
+	// back to the defaults first: an option removed from a reloaded
+	// configuration (e.g. clipboard sharing off, a switch delay) stayed in
+	// effect, and with no global options at all nothing was reset
 	m_clipboardImageFormat = kClipboardImageAuto;
-	m_switchNeedsShift = false;		// it seems if I don't add these
-	m_switchNeedsControl = false;	// lines, the 'reload config' option
-	m_switchNeedsAlt = false;		// doesn't work correct.
+	m_switchNeedsShift = false;
+	m_switchNeedsControl = false;
+	m_switchNeedsAlt = false;
+	m_switchWaitDelay = 0.0;
+	stopSwitchWait();
+	m_switchTwoTapDelay = 0.0;
+	stopSwitchTwoTap();
+	m_enableClipboard = true;
+	m_maximumClipboardSize = INT_MAX;
 
-	bool newRelativeMoves = m_relativeMoves;
+	bool newRelativeMoves = false;
+	const Config::ScreenOptions* options = m_config->getOptions("");
+	const Config::ScreenOptions noOptions;
+	if (options == nullptr) {
+		options = &noOptions;
+	}
     for (auto index = options->begin(); index != options->end(); ++index) {
 		const OptionID id       = index->first;
 		const OptionValue value = index->second;
@@ -1338,17 +1376,12 @@ void Server::handle_clipboard_grabbed(const Event& event, BaseClientProxy* grabb
 	if (selection.m_mirrorsClipboard && info.m_id == kClipboardClipboard &&
 			selection.m_clipboardOwner != getName(grabber)) {
 		const ClipboardInfo& regular = m_clipboards[kClipboardClipboard];
-		Clipboard::copy(&selection.m_clipboard, &regular.m_clipboard);
 		selection.m_clipboardData = regular.m_clipboardData;
 	}
 	selection.m_mirrorsClipboard = false;
 
 	// clear the clipboard data (since it's not known at this point)
-	if (clipboard.m_clipboard.open(0)) {
-		clipboard.m_clipboard.clear();
-		clipboard.m_clipboard.close();
-	}
-	clipboard.m_clipboardData = clipboard.m_clipboard.marshall();
+	clipboard.m_clipboardData = Clipboard().marshall();
 
 	// tell all other screens to take ownership of clipboard.  tell the
 	// grabber that it's clipboard isn't dirty.
@@ -1447,8 +1480,17 @@ void Server::handle_screensaver_deactivated_event()
 	onScreensaver(false);
 }
 
-void Server::handle_switch_wait_event()
+void Server::handle_switch_wait_event(const Event& event)
 {
+	// the timer's event may already have been queued when the wait was
+	// stopped or restarted, e.g. by moving away from the edge or the
+	// target client disconnecting: then there is nothing to switch to
+	const auto* timerEvent = event.get_data_as<IEventQueue::TimerEvent*>();
+	if (m_switchScreen == nullptr || timerEvent == nullptr ||
+			timerEvent->m_timer != m_switchWaitTimer) {
+		return;
+	}
+
 	// ignore if mouse is locked to screen
 	if (isLockedToScreen()) {
 		LOG_DEBUG1("locked to screen");
@@ -1623,17 +1665,29 @@ void Server::onClipboardChanged(BaseClientProxy* sender, ClipboardID id, std::ui
 		return;
 	}
 
-	// should be the expected client
-	assert(sender == m_clients.find(clipboard.m_clipboardOwner)->second);
-
-	// get data
-	if (!sender->getClipboard(id, &clipboard.m_clipboard)) {
-		LOG_DEBUG("ignored screen \"%s\" update of clipboard %d (failed to get clipboard)",
-				clipboard.m_clipboardOwner.c_str(), id);
+	// should be the owner: data from a screen that grabbed the clipboard
+	// before another one did (same sequence number) was taken as the new
+	// owner's (only asserted, and the assert read past the client list
+	// when the owner had gone)
+	if (clipboard.m_clipboardOwner != getName(sender)) {
+		LOG_DEBUG("ignored screen \"%s\" update of clipboard %d (owned by \"%s\")",
+				getName(sender).c_str(), id, clipboard.m_clipboardOwner.c_str());
 		return;
 	}
 
-	clipboardUpdated(sender, id, clipboard.m_clipboard.marshall());
+	// get data: a client proxy hands over what it received as is
+	std::string data = sender->takeClipboardData(id);
+	if (data.empty()) {
+		Clipboard contents;
+		if (!sender->getClipboard(id, &contents)) {
+			LOG_DEBUG("ignored screen \"%s\" update of clipboard %d (failed to get clipboard)",
+					clipboard.m_clipboardOwner.c_str(), id);
+			return;
+		}
+		data = contents.marshall();
+	}
+
+	clipboardUpdated(sender, id, std::move(data));
 }
 
 void Server::clipboardUpdated(BaseClientProxy* sender, ClipboardID id, std::string data)
@@ -1646,11 +1700,7 @@ void Server::clipboardUpdated(BaseClientProxy* sender, ClipboardID id, std::stri
 		LOG_NOTE("not updating clipboard because its size (%zu bytes) is over the limit "
 			"(%zu bytes) configured by the server", data.size(), m_maximumClipboardSize);
 		// drop it, so that it is not sent on a later screen switch either
-		if (clipboard.m_clipboard.open(0)) {
-			clipboard.m_clipboard.clear();
-			clipboard.m_clipboard.close();
-		}
-		clipboard.m_clipboardData = clipboard.m_clipboard.marshall();
+		clipboard.m_clipboardData = Clipboard().marshall();
 		selection.m_mirrorsClipboard = false;
 		return;
 	}
@@ -1680,10 +1730,6 @@ void Server::clipboardUpdated(BaseClientProxy* sender, ClipboardID id, std::stri
 	if (id == kClipboardClipboard && hasSingleClipboard(sender) && canMirrorSelection(sender) &&
 			selection.m_clipboardOwner == clipboard.m_clipboardOwner) {
 		LOG_DEBUG("screen \"%s\" selection filled from clipboard %d", getName(sender).c_str(), id);
-		if (selection.m_clipboard.open(0)) {
-			selection.m_clipboard.clear();
-			selection.m_clipboard.close();
-		}
 		selection.m_clipboardData.clear();
 		selection.m_mirrorsClipboard = true;
 		for (auto index = m_clients.begin(); index != m_clients.end(); ++index) {
@@ -1836,7 +1882,6 @@ void Server::handle_primary_clipboard_read(const Event& event)
 		return;
 	}
 
-	clipboard.m_clipboard.unmarshall(read.m_data, 0);
 	clipboardUpdated(m_primaryClient, read.m_id, std::move(read.m_data));
 
 	// it wasn't sent when switching screens because it wasn't there yet.
@@ -2097,6 +2142,10 @@ bool Server::onMouseMovePrimary(std::int32_t x, std::int32_t y)
 				&& m_screen->isDraggingStarted()
 				&& m_active != newScreen
 				&& m_waitDragInfoThread) {
+				// the thread object of a finished run was never freed
+				if (m_sendDragInfoThread != nullptr && m_sendDragInfoThread->wait(0)) {
+					finish_thread(m_sendDragInfoThread, false);
+				}
 				if (m_sendDragInfoThread == nullptr) {
                     m_sendDragInfoThread = new Thread([this, newScreen]()
                                                       { send_drag_info_thread(newScreen); });
@@ -2139,7 +2188,6 @@ void Server::send_drag_info_thread(BaseClientProxy* newScreen)
 		m_dragFileList.clear();
 	}
 	m_waitDragInfoThread = false;
-	m_sendDragInfoThread = nullptr;
 }
 
 void
@@ -2149,15 +2197,10 @@ Server::sendDragInfo(BaseClientProxy* newScreen)
     std::uint32_t fileCount = DragInformation::setupDragInfo(m_dragFileList, infoString);
 
 	if (fileCount > 0) {
-		char* info = nullptr;
-		size_t size = infoString.size();
-		info = new char[size];
-		memcpy(info, infoString.c_str(), size);
-
 		LOG_DEBUG2("sending drag information to client");
-		LOG_DEBUG3("dragging file list: %s", info);
-		LOG_DEBUG3("dragging file list string size: %zi", size);
-		newScreen->sendDragInfo(fileCount, info, size);
+		LOG_DEBUG3("dragging file list: %s", infoString.c_str());
+		LOG_DEBUG3("dragging file list string size: %zu", infoString.size());
+		newScreen->sendDragInfo(fileCount, infoString.data(), infoString.size());
 	}
 }
 
@@ -2261,7 +2304,7 @@ void Server::onMouseMoveSecondary(std::int32_t dx, std::int32_t dy)
 					break;
 
 				case kBottom:
-					clearWait = (m_y <= ay + ah - 1 + zoneSize);
+					clearWait = (m_y <= ay + ah - 1 - zoneSize);
 					break;
 
 				default:
@@ -2291,7 +2334,6 @@ void Server::onMouseMoveSecondary(std::int32_t dx, std::int32_t dy)
 	if (jump) {
 		if (m_sendFileThread != nullptr) {
 			StreamChunker::interruptFile();
-			m_sendFileThread = nullptr;
 		}
 
 		std::int32_t newX = m_x;
@@ -2350,6 +2392,8 @@ void
 Server::onFileReceiveCompleted()
 {
 	if (isReceivedFileSizeValid()) {
+		// a previous write still waiting has been superseded
+		finish_thread(m_writeToDropDirThread, true);
         m_writeToDropDirThread = new Thread([this]() { write_to_drop_dir_thread(); });
 	}
 }
@@ -2509,6 +2553,14 @@ Server::removeOldClient(BaseClientProxy* client)
 void
 Server::forceLeaveClient(BaseClientProxy* client)
 {
+	// a pending switch to this client (switch delay or double tap) must
+	// not fire after it's gone: it was only stopped if the client was
+	// also the active screen, and the timer then switched to a deleted
+	// client
+	if (m_switchScreen == client) {
+		stopSwitch();
+	}
+
 	BaseClientProxy* active =
 		(m_activeSaver != nullptr) ? m_activeSaver : m_active;
 	if (active == client) {
@@ -2556,7 +2608,6 @@ Server::forceLeaveClient(BaseClientProxy* client)
 //
 
 Server::ClipboardInfo::ClipboardInfo() :
-	m_clipboard(),
 	m_clipboardData(),
 	m_clipboardOwner(),
 	m_clipboardSeqNum(0)
@@ -2573,11 +2624,16 @@ Server::isReceivedFileSizeValid()
 void
 Server::sendFileToClient(const char* filename)
 {
+	// one transfer at a time: two sending threads interleaved their chunks
 	if (m_sendFileThread != nullptr) {
 		StreamChunker::interruptFile();
+		finish_thread(m_sendFileThread, false);
 	}
 
-    m_sendFileThread = new Thread([this, filename]() { send_file_thread(filename); });
+    // the thread gets its own copy: the caller's string is the screen's
+    // dragging filename, which is cleared right after this
+    std::string name(filename);
+    m_sendFileThread = new Thread([this, name]() { send_file_thread(name.c_str()); });
 }
 
 void Server::send_file_thread(const char* filename)
@@ -2589,8 +2645,6 @@ void Server::send_file_thread(const char* filename)
 	catch (std::runtime_error &error) {
 		LOG_ERR("failed sending file chunks, error: %s", error.what());
 	}
-
-	m_sendFileThread = nullptr;
 }
 
 void Server::dragInfoReceived(std::uint32_t fileNum, std::string content)

@@ -18,6 +18,7 @@
 #include "Time.h"
 #include "arch/Arch.h"
 #include <chrono>
+#include <cstdint>
 #include <thread>
 
 namespace inputleap {
@@ -29,8 +30,15 @@ void this_thread_sleep(double timeout_seconds)
         return;
     }
 
-    auto milliseconds = static_cast<std::uint64_t>(timeout_seconds * 1000);
-    std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds));
+    // a zero timeout is a request to yield the CPU (e.g. when warping the
+    // cursor on Windows), which sleep_for(0) doesn't do everywhere.  and
+    // keep sub-millisecond timeouts: they were truncated to no sleep.
+    auto microseconds = static_cast<std::int64_t>(timeout_seconds * 1000000);
+    if (microseconds <= 0) {
+        std::this_thread::yield();
+        return;
+    }
+    std::this_thread::sleep_for(std::chrono::microseconds(microseconds));
 }
 
 double current_time_seconds()

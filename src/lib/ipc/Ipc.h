@@ -18,6 +18,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 #define IPC_HOST "127.0.0.1"
 #define IPC_PORT 24801
 
@@ -50,3 +52,13 @@ extern const char*        kIpcMsgCommand;
 // shutdown: daemon -> node
 // the daemon tells input-leaps/c to shut down gracefully.
 extern const char*        kIpcMsgShutdown;
+
+// the big-endian 4 byte length that precedes a string in a message
+inline std::uint32_t ipc_read_uint32(const char* data)
+{
+    const auto* bytes = reinterpret_cast<const std::uint8_t*>(data);
+    return (static_cast<std::uint32_t>(bytes[0]) << 24) |
+           (static_cast<std::uint32_t>(bytes[1]) << 16) |
+           (static_cast<std::uint32_t>(bytes[2]) <<  8) |
+            static_cast<std::uint32_t>(bytes[3]);
+}

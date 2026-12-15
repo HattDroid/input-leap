@@ -153,7 +153,7 @@ QDataStream& operator<<(QDataStream& outStream, const Screen& screen)
 QDataStream& operator>>(QDataStream& inStream, Screen& screen)
 {
     QList<int> modifiers;
-    return inStream
+    inStream
         >> screen.m_Name
         >> screen.m_SwitchCornerSize
         >> screen.m_Aliases
@@ -162,14 +162,15 @@ QDataStream& operator>>(QDataStream& inStream, Screen& screen)
         >> screen.m_Fixes
         ;
 
-    screen.m_Modifiers.clear();
-#if QT_VERSION >= QT_VERSION_CHECK(6,0,0)
-    auto const mods = std::as_const(modifiers);
-#else
-    auto const mods = qAsConst(modifiers);
-#endif
-    for (auto mod : mods) {
-        screen.m_Modifiers.push_back(static_cast<Screen::Modifier>(mod));
+    // this returned above, so the modifier mapping read was dropped: a
+    // screen moved in the grid (drag and drop goes through here) lost it.
+    // the list is used as a fixed size array: keep the defaults unless a
+    // full one was read.
+    if (modifiers.size() == static_cast<int>(Screen::Modifier::Count)) {
+        screen.m_Modifiers.clear();
+        for (int mod : modifiers) {
+            screen.m_Modifiers.push_back(static_cast<Screen::Modifier>(mod));
+        }
     }
     return inStream;
 }

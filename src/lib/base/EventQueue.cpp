@@ -59,17 +59,17 @@ EventQueue::loop()
 {
     buffer_->init();
     {
-        std::unique_lock<std::mutex> lock(ready_mutex_);
+        // events added before now wait in m_pending; move them to the
+        // buffer first, under the same lock, to keep their order
+        std::lock_guard<std::mutex> lock(ready_mutex_);
+        while (!m_pending.empty()) {
+            add_event_to_buffer(std::move(m_pending.front()));
+            m_pending.pop();
+        }
         is_ready_ = true;
-        ready_cv_.notify_one();
+        ready_cv_.notify_all();
     }
     LOG_DEBUG("event queue is ready");
-    while (!m_pending.empty()) {
-        LOG_DEBUG("add pending events to buffer");
-        Event& event = m_pending.front();
-        add_event_to_buffer(std::move(event));
-        m_pending.pop();
-    }
 
     Event event;
     getEvent(event);
@@ -86,16 +86,17 @@ void EventQueue::set_buffer(std::unique_ptr<IEventQueueBuffer> buffer)
 
     LOG_DEBUG("adopting new buffer");
 
-    if (m_events.size() != 0) {
+    std::size_t count = m_events.size() - m_oldEventIDs.size();
+    if (count != 0) {
         // this can come as a nasty surprise to programmers expecting
         // their events to be raised, only to have them deleted.
-        LOG_DEBUG("discarding %zd event(s)", m_events.size());
+        LOG_DEBUG("discarding %zu event(s)", count);
     }
 
     // discard old buffer and old events
     buffer_.reset();
-    for (auto i = m_events.begin(); i != m_events.end(); ++i) {
-        Event::deleteData(i->second);
+    for (const auto& event : m_events) {
+        Event::deleteData(event);
     }
     m_events.clear();
     m_oldEventIDs.clear();
@@ -112,9 +113,14 @@ EventQueue::getEvent(Event& event, double timeout)
 {
     Stopwatch timer(true);
 retry:
-    // if no events are waiting then handle timers and then wait
+    // expired timers go first, also while events keep coming: otherwise
+    // continuous input, e.g. mouse motion, would delay them
+    if (hasTimerExpired(event)) {
+        return true;
+    }
+
+    // if no events are waiting then wait for one or the next timer
     while (buffer_->isEmpty()) {
-        // handle timers first
         if (hasTimerExpired(event)) {
             return true;
         }
@@ -169,20 +175,28 @@ retry:
 bool
 EventQueue::dispatchEvent(const Event& event)
 {
-    auto* target = event.getTarget();
-
-    auto type_handler = get_handler(event.getType(), target);
-    if (type_handler) {
-        (*type_handler)(event);
-        return true;
+    // the handler for the event type, else the target's catch-all handler
+    // (UNKNOWN).  a copy is kept so that it may remove itself.
+    std::shared_ptr<EventHandler> handler;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto index = m_handlers.find(event.getTarget());
+        if (index != m_handlers.end()) {
+            const TypeHandlerTable& typeHandlers = index->second;
+            auto index2 = typeHandlers.find(event.getType());
+            if (index2 == typeHandlers.end()) {
+                index2 = typeHandlers.find(EventType::UNKNOWN);
+            }
+            if (index2 != typeHandlers.end()) {
+                handler = index2->second;
+            }
+        }
     }
-
-    auto any_handler = get_handler(EventType::UNKNOWN, target);
-    if (any_handler) {
-        (*any_handler)(event);
-        return true;
+    if (!handler) {
+        return false;
     }
-    return false;
+    (*handler)(event);
+    return true;
 }
 
 void EventQueue::add_event(Event&& event)
@@ -202,10 +216,16 @@ void EventQueue::add_event(Event&& event)
         dispatchEvent(event);
         Event::deleteData(event);
     }
-    else if (!is_ready_) {
-        m_pending.push(std::move(event));
-    } else {
+    else if (is_ready_) {
         add_event_to_buffer(std::move(event));
+    } else {
+        // the queue may become ready meanwhile, check again under the lock
+        std::lock_guard<std::mutex> lock(ready_mutex_);
+        if (is_ready_) {
+            add_event_to_buffer(std::move(event));
+        } else {
+            m_pending.push(std::move(event));
+        }
     }
 }
 
@@ -330,21 +350,6 @@ void EventQueue::remove_handlers(const EventTarget* target)
     target->event_queue_ = nullptr;
 }
 
-std::shared_ptr<EventQueue::EventHandler>
-    EventQueue::get_handler(EventType type, const EventTarget* target) const
-{
-    std::lock_guard<std::mutex> lock(mutex_);
-    auto index = m_handlers.find(target);
-    if (index != m_handlers.end()) {
-        const TypeHandlerTable& typeHandlers = index->second;
-        auto index2 = typeHandlers.find(type);
-        if (index2 != typeHandlers.end()) {
-            return index2->second;
-        }
-    }
-    return nullptr;
-}
-
 std::uint32_t EventQueue::save_event(Event&& event)
 {
     // choose id
@@ -357,6 +362,7 @@ std::uint32_t EventQueue::save_event(Event&& event)
     else {
         // make a new id
         id = static_cast<std::uint32_t>(m_events.size());
+        m_events.emplace_back();
     }
 
     // save data
@@ -366,15 +372,15 @@ std::uint32_t EventQueue::save_event(Event&& event)
 
 Event EventQueue::removeEvent(std::uint32_t eventID)
 {
-    // look up id
-    auto index = m_events.find(eventID);
-    if (index == m_events.end()) {
+    // look up id.  stored events are never UNKNOWN, free slots are
+    if (eventID >= m_events.size() ||
+        m_events[eventID].getType() == EventType::UNKNOWN) {
         return Event();
     }
 
-    // get data
-    Event event = std::move(index->second);
-    m_events.erase(index);
+    // get data, leaving an empty event that doesn't own the data
+    Event event = std::move(m_events[eventID]);
+    m_events[eventID] = Event();
 
     // save old id for reuse
     m_oldEventIDs.push_back(eventID);
@@ -388,6 +394,7 @@ EventQueue::hasTimerExpired(Event& event)
     // return true if there's a timer in the timer priority queue that
     // has expired.  if returning true then fill in event appropriately
     // and reset and reinsert the timer.
+    std::lock_guard<std::mutex> lock(mutex_);
     if (m_timerQueue.empty()) {
         return false;
     }
@@ -430,6 +437,7 @@ EventQueue::getNextTimerTimeout() const
     // return -1 if no timers, 0 if the top timer has expired, otherwise
     // the time until the top timer in the timer priority queue will
     // expire.
+    std::lock_guard<std::mutex> lock(mutex_);
     if (m_timerQueue.empty()) {
         return -1.0;
     }
@@ -449,8 +457,8 @@ EventQueue::waitForReady() const
 {
     std::unique_lock<std::mutex> lock(ready_mutex_);
 
-    if (!ready_cv_.wait_for(lock, std::chrono::seconds{10}, [this](){ return is_ready_; })) {
-        throw std::runtime_error("event queue is not ready within 5 sec");
+    if (!ready_cv_.wait_for(lock, std::chrono::seconds{10}, [this](){ return is_ready_.load(); })) {
+        throw std::runtime_error("event queue is not ready within 10 sec");
     }
 }
 

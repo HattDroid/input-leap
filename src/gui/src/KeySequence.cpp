@@ -227,9 +227,17 @@ QString KeySequence::keyToString(int key)
         i++;
     }
 
-    // a printable 7 bit character?
-     if (key < 0x80)
-         return QChar(key & 0x7f).toLower();
+    // a printable 7 bit character?  except those with a meaning in the
+    // config file (brackets and comma delimit arguments, '=' separates the
+    // actions, '#' starts a comment, '+' joins modifiers): written as they
+    // are they broke the hotkey line, so write them escaped like the rest
+    if (key < 0x80) {
+        if (key == '(' || key == ')' || key == ',' || key == '=' || key == '#' ||
+            key == '+') {
+            return QString("\\u%1").arg(key, 4, 16, QChar('0'));
+        }
+        return QChar(key & 0x7f).toLower();
+    }
 
     // a function key?
     if (key >= Qt::Key_F1 && key <= Qt::Key_F35)

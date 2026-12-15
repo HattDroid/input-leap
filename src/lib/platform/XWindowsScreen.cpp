@@ -102,8 +102,11 @@ XWindowsScreen::XWindowsScreen(
 	s_screen = this;
 
     // initializes Xlib support for concurrent threads.
-    if (m_impl->XInitThreads() == 0)
+    if (m_impl->XInitThreads() == 0) {
+        s_screen = nullptr;
+        delete m_impl;
         throw std::runtime_error("XInitThreads() returned zero");
+    }
 
 	// set the X I/O error handler so we catch the display disconnecting
     m_impl->XSetIOErrorHandler(&XWindowsScreen::ioErrorHandler);
@@ -123,9 +126,19 @@ XWindowsScreen::XWindowsScreen(
             LOG_WARN("Running against Xwayland. InputLeap will not work as expected");
 	}
 	catch (...) {
+        // the destructor won't run: undo everything done so far, so that
+        // a retry (the display isn't up yet, say) starts from scratch
+        delete m_keyState;
+        delete m_screensaver;
         if (m_display != nullptr) {
+            if (m_window != None) {
+                m_impl->XDestroyWindow(m_display, m_window);
+            }
             m_impl->XCloseDisplay(m_display);
 		}
+        m_impl->XSetIOErrorHandler(nullptr);
+        s_screen = nullptr;
+        delete m_impl;
 		throw;
     }
 
@@ -164,8 +177,9 @@ XWindowsScreen::XWindowsScreen(
 
 XWindowsScreen::~XWindowsScreen()
 {
+    // (no assert on the display: it is dropped on an X I/O error, see
+    // onError(), and the screen is destroyed after that)
     assert(s_screen != nullptr);
-    assert(m_display != nullptr);
 
     m_events->set_buffer(nullptr);
     m_events->remove_handler(EventType::SYSTEM, m_events->getSystemTarget());
@@ -295,7 +309,13 @@ bool XWindowsScreen::canLeave()
     // raise and show the window, required to grab mouse and keyboard
     m_impl->XMapRaised(m_display, m_window);
     // see if grabbing the mouse and keyboard, if primary, is possible
-    return !(m_isPrimary && !grabMouseAndKeyboard());
+    if (m_isPrimary && !grabMouseAndKeyboard()) {
+        // we stay on this screen: the full screen grab window was left
+        // mapped, taking every click and hiding the cursor
+        m_impl->XUnmapWindow(m_display, m_window);
+        return false;
+    }
+    return true;
 }
 
 void XWindowsScreen::leave()
@@ -432,7 +452,7 @@ void XWindowsScreen::setClipboardPngOnly(bool pngOnly)
 void
 XWindowsScreen::setOptions(const OptionsList& options)
 {
-    for (std::uint32_t i = 0, n = options.size(); i < n; i += 2) {
+    for (std::uint32_t i = 0, n = options.size(); i + 1 < n; i += 2) {
 		if (options[i] == kOptionXTestXineramaUnaware) {
 			m_xtestIsXineramaUnaware = (options[i + 1] != 0);
 			LOG_DEBUG1("XTest is Xinerama unaware %s", m_xtestIsXineramaUnaware ? "true" : "false");
@@ -828,43 +848,26 @@ void XWindowsScreen::fakeMouseRelativeMove(std::int32_t dx, std::int32_t dy) con
 
 void XWindowsScreen::fakeMouseWheel(std::int32_t xDelta, std::int32_t yDelta) const
 {
-    int numEvents;
-
-    if ((!xDelta && !yDelta) || (xDelta && yDelta)) {
-        // Invalid scrolling inputs
+    // 4,  5,    6,    7
+    // up, down, left, right.  a diagonal scroll (both deltas set, e.g.
+    // from a touchpad) used to be dropped entirely: do each axis.
+    int yEvents = (yDelta != 0) ? y_accumulateMouseScroll(yDelta) : 0;
+    int xEvents = (xDelta != 0) ? x_accumulateMouseScroll(xDelta) : 0;
+    if (yEvents == 0 && xEvents == 0) {
         return;
     }
 
-    // 4,  5,    6,    7
-    // up, down, left, right
-    unsigned int xButton;
-
-    if (yDelta) { // vertical scroll
-        numEvents = y_accumulateMouseScroll(yDelta);
-        if (numEvents >= 0) {
-            xButton = 4; // up
-        }
-        else {
-            xButton = 5; // down
-        }
+    // send as many clicks as necessary
+    unsigned int yButton = (yEvents >= 0) ? 4 : 5;
+    for (int i = std::abs(yEvents); i > 0; --i) {
+        m_impl->XTestFakeButtonEvent(m_display, yButton, True, CurrentTime);
+        m_impl->XTestFakeButtonEvent(m_display, yButton, False, CurrentTime);
     }
-    else { // horizontal scroll
-        numEvents = x_accumulateMouseScroll(xDelta);
-        if (numEvents >= 0) {
-            xButton = 7; // right
-        }
-        else {
-            xButton = 6; // left
-        }
-    }
-
-    numEvents = std::abs(numEvents);
-
-	// send as many clicks as necessary
-    for (; numEvents > 0; numEvents--) {
+    unsigned int xButton = (xEvents >= 0) ? 7 : 6;
+    for (int i = std::abs(xEvents); i > 0; --i) {
         m_impl->XTestFakeButtonEvent(m_display, xButton, True, CurrentTime);
         m_impl->XTestFakeButtonEvent(m_display, xButton, False, CurrentTime);
-	}
+    }
 
     m_impl->XFlush(m_display);
 }
@@ -1208,9 +1211,13 @@ XWindowsScreen::handle_system_event(const Event& event)
 	if (m_xi2detected) {
 		// Process RawMotion
         XGenericEventCookie *cookie = static_cast<XGenericEventCookie*>(&xevent->xcookie);
-            if (m_impl->XGetEventData(m_display, cookie) &&
-				cookie->type == GenericEvent &&
-				cookie->extension == xi_opcode) {
+        // the data is freed whatever the event: one of another extension
+        // was left allocated
+        const bool haveData = m_impl->XGetEventData(m_display, cookie);
+        if (haveData && (cookie->type != GenericEvent || cookie->extension != xi_opcode)) {
+            m_impl->XFreeEventData(m_display, cookie);
+        }
+        else if (haveData) {
 			if (cookie->evtype == XI_RawMotion) {
 				// Get current pointer's position
 				XMotionEvent xmotion;
@@ -1693,11 +1700,11 @@ XWindowsScreen::processClipboardRequest(Window requestor,
 void
 XWindowsScreen::destroyClipboardRequest(Window requestor)
 {
-	// check every clipboard until one returns success
+	// every clipboard: the window may have asked for both, and the replies
+	// left in the other one (possibly a whole image) were never freed
 	for (ClipboardID id = 0; id < kClipboardEnd; ++id) {
-        if (m_clipboard[id] != nullptr &&
-			m_clipboard[id]->destroyRequest(requestor)) {
-			break;
+        if (m_clipboard[id] != nullptr) {
+			m_clipboard[id]->destroyRequest(requestor);
 		}
 	}
 }
@@ -2004,11 +2011,12 @@ XWindowsScreen::refreshKeyboard(XEvent* event)
 		}
 	}
 
-	// keyboard mapping changed
+	// keyboard mapping changed: refresh Xlib's XKB copy first, then rebuild
+	// our key map in both cases (the old dangling 'else' skipped the rebuild
+	// on XkbMapNotify).  Only reached when the server reports a change.
 	if (m_xkb && event->type == m_xkbEventBase) {
         m_impl->XkbRefreshKeyboardMapping(reinterpret_cast<XkbMapNotifyEvent*>(event));
 	}
-	else
 	m_keyState->updateKeyMap();
 	m_keyState->updateKeyState();
 }

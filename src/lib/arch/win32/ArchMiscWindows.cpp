@@ -21,6 +21,9 @@
 #include "base/Log.h"
 #include "common/Version.h"
 
+#include <mutex>
+#include <vector>
+
 #include <Wtsapi32.h>
 #pragma warning(disable: 4099)
 #include <Userenv.h>
@@ -48,6 +51,10 @@ ArchMiscWindows::STES_t ArchMiscWindows::s_stes = nullptr;
 HICON ArchMiscWindows::s_largeIcon = nullptr;
 HICON ArchMiscWindows::s_smallIcon = nullptr;
 HINSTANCE ArchMiscWindows::s_instanceWin32 = nullptr;
+
+// the dialogs are added and removed by the task bar thread, which creates
+// them, while the main thread goes through them for every message
+static std::mutex s_dialogsMutex;
 
 void
 ArchMiscWindows::cleanup()
@@ -334,20 +341,32 @@ ArchMiscWindows::readValueInt(HKEY key, const TCHAR* name)
 void
 ArchMiscWindows::addDialog(HWND hwnd)
 {
+    std::lock_guard<std::mutex> lock(s_dialogsMutex);
     s_dialogs->insert(hwnd);
 }
 
 void
 ArchMiscWindows::removeDialog(HWND hwnd)
 {
+    std::lock_guard<std::mutex> lock(s_dialogsMutex);
     s_dialogs->erase(hwnd);
 }
 
 bool
 ArchMiscWindows::processDialog(MSG* msg)
 {
-    for (auto index = s_dialogs->begin(); index != s_dialogs->end(); ++index) {
-        if (IsDialogMessage(*index, msg)) {
+    // a copy: IsDialogMessage() may send messages to a dialog's thread,
+    // which could be waiting for the lock
+    std::vector<HWND> dialogs;
+    {
+        std::lock_guard<std::mutex> lock(s_dialogsMutex);
+        if (s_dialogs->empty()) {
+            return false;
+        }
+        dialogs.assign(s_dialogs->begin(), s_dialogs->end());
+    }
+    for (HWND dialog : dialogs) {
+        if (IsDialogMessage(dialog, msg)) {
             return true;
         }
     }
@@ -391,9 +410,10 @@ ArchMiscWindows::setThreadExecutionState(DWORD busyModes)
     if ((busyModes & kDISPLAY) != 0) {
         state |= ES_DISPLAY_REQUIRED;
     }
-    if (state != 0) {
-        state |= ES_CONTINUOUS;
-    }
+    // always continuous: a call without it is a one-off reset and leaves
+    // the previous continuous state in place, so removing the last busy
+    // state (e.g. a client being disabled) never let the system sleep again
+    state |= ES_CONTINUOUS;
 
     // do it
     s_stes(state);
@@ -483,6 +503,12 @@ ArchMiscWindows::getProcessEntry(PROCESSENTRY32& entry, DWORD processID)
             GetLastError());
         return FALSE;
     }
+
+    // (the snapshot was never closed)
+    struct SnapshotCloser {
+        HANDLE handle;
+        ~SnapshotCloser() { CloseHandle(handle); }
+    } closer{snapshot};
 
     entry.dwSize = sizeof(PROCESSENTRY32);
 

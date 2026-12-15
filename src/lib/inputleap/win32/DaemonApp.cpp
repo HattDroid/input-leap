@@ -295,7 +295,15 @@ DaemonApp::logFilename()
 {
     std::string logFilename = ARCH->setting("LogFilename");
     if (logFilename.empty())
-        logFilename = (inputleap::DataDirectories::global() / LOG_FILENAME).u8string();
+        return defaultLogFilename();
+    MSWindowsUtil::createDirectory(logFilename, true);
+    return logFilename;
+}
+
+std::string
+DaemonApp::defaultLogFilename()
+{
+    std::string logFilename = (inputleap::DataDirectories::global() / LOG_FILENAME).u8string();
     MSWindowsUtil::createDirectory(logFilename, true);
     return logFilename;
 }
@@ -337,7 +345,9 @@ void DaemonApp::handle_ipc_message(const Event& e)
 
                 delete[] argv;
 
-                std::string logLevel(argBase->m_logFilter);
+                // (a command without --debug has no level: a null pointer, which made
+                // the string constructor crash)
+                std::string logLevel(argBase->m_logFilter != nullptr ? argBase->m_logFilter : "");
                 if (!logLevel.empty()) {
                     try {
                         // change log level based on that in the command string
@@ -362,6 +372,9 @@ void DaemonApp::handle_ipc_message(const Event& e)
                         LOG_DEBUG("new command, elevate=%d command=%s", cm.elevate(), command.c_str());
                     } else {
                         m_watchdog->setFileLogOutputter(nullptr);
+                        // keep the service's own log going to its default
+                        // file: an empty name stopped it from logging at all
+                        logFilename = defaultLogFilename();
                     }
                     m_fileLogOutputter->setLogFilename(logFilename.c_str());
                 }

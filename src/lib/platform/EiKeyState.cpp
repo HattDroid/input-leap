@@ -59,8 +59,10 @@ void EiKeyState::init(int fd, size_t len)
     lseek(fd, 0, SEEK_SET);
     auto sz = read(fd, buffer.get(), len);
 
-    if ((size_t)sz < len) {
-        LOG_NOTE("Failed to create XKB context: %s", strerror(errno));
+    // (a failed read, -1, passed as a huge size: the keymap was compiled
+    // from an uninitialized buffer)
+    if (sz < 0 || static_cast<size_t>(sz) < len) {
+        LOG_NOTE("Failed to read the keymap: %s", sz < 0 ? strerror(errno) : "short read");
         return;
     }
 

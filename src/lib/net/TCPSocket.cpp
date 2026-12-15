@@ -151,7 +151,8 @@ std::uint32_t TCPSocket::read(void* buffer, std::uint32_t n)
 
 void TCPSocket::write(const void* buffer, std::uint32_t n)
 {
-    bool wasEmpty;
+    bool updateJob = false;
+    std::unique_ptr<ISocketMultiplexerJob> job;
     {
         std::lock_guard<std::mutex> lock(tcp_mutex_);
 
@@ -167,16 +168,35 @@ void TCPSocket::write(const void* buffer, std::uint32_t n)
         }
 
         // copy data to the output buffer
-        wasEmpty = (m_outputBuffer.getSize() == 0);
+        bool wasEmpty = (m_outputBuffer.getSize() == 0);
         m_outputBuffer.write(buffer, n);
 
         // there's data to write
         is_flushed_ = false;
+
+        if (wasEmpty) {
+            // nothing is queued, so send right away instead of waking the
+            // multiplexer thread to do it: this is what nearly every
+            // message, e.g. each mouse motion, does.  the socket is
+            // non-blocking: what it can't take now stays queued.
+            EJobResult result = kNew;
+            if (m_connected) {
+                result = writeAndHandleErrors();
+            }
+
+            // the multiplexer only needs to know if something is left to
+            // write or the socket's state changed
+            if (result == kBreak) {
+                updateJob = true;
+            } else if (m_outputBuffer.getSize() != 0 || !m_connected || !m_writable) {
+                updateJob = true;
+                job = newJob();
+            }
+        }
     }
 
-    // make sure we're waiting to write
-    if (wasEmpty) {
-        setJob(newJob());
+    if (updateJob) {
+        setJob(std::move(job));
     }
 }
 
@@ -317,14 +337,51 @@ TCPSocket::init()
     }
 }
 
+TCPSocket::EJobResult TCPSocket::writeAndHandleErrors()
+{
+    // note -- must have tcp_mutex_ locked on entry
+    try {
+        return doWrite();
+    }
+    catch (XArchNetworkShutdown&) {
+        // remote read end of stream hungup.  our output side
+        // has therefore shutdown.
+        onOutputShutdown();
+        sendEvent(EventType::STREAM_OUTPUT_SHUTDOWN);
+        if (!m_readable && m_inputBuffer.getSize() == 0) {
+            sendEvent(EventType::SOCKET_DISCONNECTED);
+            m_connected = false;
+        }
+    }
+    catch (XArchNetworkDisconnected&) {
+        // stream hungup
+        onDisconnected();
+        sendEvent(EventType::SOCKET_DISCONNECTED);
+    }
+    catch (XArchNetwork& e) {
+        // other write error
+        LOG_WARN("error writing socket: %s", e.what());
+        onDisconnected();
+        sendEvent(EventType::STREAM_OUTPUT_ERROR);
+        sendEvent(EventType::SOCKET_DISCONNECTED);
+    }
+    return kNew;
+}
+
 TCPSocket::EJobResult
 TCPSocket::doRead()
 {
-    std::uint8_t buffer[4096];
-    memset(buffer, 0, sizeof(buffer));
+    // a large transfer (a clipboard image) took a system call per 4 KiB
+    std::uint8_t buffer[16 * 1024];
     size_t bytesRead = 0;
 
     bytesRead = ARCH->readSocket(m_socket, buffer, sizeof(buffer));
+
+    if (bytesRead == IArchNetwork::kReadWouldBlock) {
+        // reported readable but nothing there (Winsock does that): still
+        // connected.  this used to be taken for a disconnection.
+        return kRetry;
+    }
 
     if (bytesRead > 0) {
         bool wasEmpty = (m_inputBuffer.getSize() == 0);
@@ -338,7 +395,7 @@ TCPSocket::doRead()
             }
 
             bytesRead = ARCH->readSocket(m_socket, buffer, sizeof(buffer));
-        } while (bytesRead > 0);
+        } while (bytesRead > 0 && bytesRead != IArchNetwork::kReadWouldBlock);
 
         // send input ready if input buffer was empty
         if (wasEmpty) {
@@ -552,34 +609,7 @@ MultiplexerJobStatus TCPSocket::serviceConnected(ISocketMultiplexerJob* job,
     EJobResult writeResult = kRetry;
     EJobResult readResult = kRetry;
     if (write) {
-        try {
-            writeResult = doWrite();
-        }
-        catch (XArchNetworkShutdown&) {
-            // remote read end of stream hungup.  our output side
-            // has therefore shutdown.
-            onOutputShutdown();
-            sendEvent(EventType::STREAM_OUTPUT_SHUTDOWN);
-            if (!m_readable && m_inputBuffer.getSize() == 0) {
-                sendEvent(EventType::SOCKET_DISCONNECTED);
-                m_connected = false;
-            }
-            writeResult = kNew;
-        }
-        catch (XArchNetworkDisconnected&) {
-            // stream hungup
-            onDisconnected();
-            sendEvent(EventType::SOCKET_DISCONNECTED);
-            writeResult = kNew;
-        }
-        catch (XArchNetwork& e) {
-            // other write error
-            LOG_WARN("error writing socket: %s", e.what());
-            onDisconnected();
-            sendEvent(EventType::STREAM_OUTPUT_ERROR);
-            sendEvent(EventType::SOCKET_DISCONNECTED);
-            writeResult = kNew;
-        }
+        writeResult = writeAndHandleErrors();
     }
 
     if (read && m_readable) {
@@ -593,8 +623,14 @@ MultiplexerJobStatus TCPSocket::serviceConnected(ISocketMultiplexerJob* job,
             readResult = kNew;
         }
         catch (XArchNetwork& e) {
-            // ignore other read error
+            // any other read error (a timed out or unreachable peer) is
+            // fatal too: it was only logged, so the socket stayed readable
+            // and was serviced again and again, and the dead connection
+            // was never noticed
             LOG_WARN("error reading socket: %s", e.what());
+            sendEvent(EventType::SOCKET_DISCONNECTED);
+            onDisconnected();
+            readResult = kNew;
         }
     }
 

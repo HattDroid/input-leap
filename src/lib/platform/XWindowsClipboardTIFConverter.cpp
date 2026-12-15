@@ -62,7 +62,8 @@ std::string XWindowsClipboardTIFConverter::fromIClipboard(const std::string& tif
 
 std::string XWindowsClipboardTIFConverter::toIClipboard(const std::string& tiffdata) const
 {
-    if (tiffdata.empty()) {
+    // shorter than the header that is checked: it was read past the end
+    if (tiffdata.size() < 4) {
         return {};
     }
 

@@ -192,16 +192,20 @@ BufferedLogOutputter::~BufferedLogOutputter()
     // do nothing
 }
 
-BufferedLogOutputter::const_iterator
-BufferedLogOutputter::begin() const
+std::string BufferedLogOutputter::getText() const
 {
-    return m_buffer.begin();
-}
-
-BufferedLogOutputter::const_iterator
-BufferedLogOutputter::end() const
-{
-    return m_buffer.end();
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::size_t size = 0;
+    for (const auto& line : m_buffer) {
+        size += line.size() + 1;
+    }
+    std::string text;
+    text.reserve(size);
+    for (const auto& line : m_buffer) {
+        text += line;
+        text += '\n';
+    }
+    return text;
 }
 
 void
@@ -214,6 +218,7 @@ void
 BufferedLogOutputter::close()
 {
     // remove all elements from the buffer
+    std::lock_guard<std::mutex> lock(mutex_);
     m_buffer.clear();
 }
 
@@ -226,6 +231,7 @@ BufferedLogOutputter::show(bool)
 bool
 BufferedLogOutputter::write(ELevel, const char* message)
 {
+    std::lock_guard<std::mutex> lock(mutex_);
     while (m_buffer.size() >= m_maxBufferSize) {
         m_buffer.pop_front();
     }
@@ -245,12 +251,17 @@ FileLogOutputter::FileLogOutputter(const char* logFile)
 
 FileLogOutputter::~FileLogOutputter()
 {
+    close();
 }
 
 void
 FileLogOutputter::setLogFilename(const char* logFile)
 {
     assert(logFile != nullptr);
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (stream_.is_open()) {
+        stream_.close();
+    }
     m_fileName = logFile;
 }
 
@@ -259,25 +270,43 @@ FileLogOutputter::write(ELevel level, const char *message)
 {
     (void) level;
 
-    bool moveFile = false;
-
-    std::ofstream m_handle;
-    inputleap::open_utf8_path(m_handle, m_fileName, std::fstream::app);
-    if (m_handle.is_open() && m_handle.fail() != true) {
-        m_handle << message << std::endl;
-
-        // when file size exceeds limits, move to 'old log' filename.
-        size_t p = m_handle.tellp();
-        if (p > (kFileSizeLimit * 1024)) {
-            moveFile = true;
+    // the file is kept open: it used to be opened and closed for every
+    // line, which is slow (more so on Windows) with many lines a second
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!stream_.is_open()) {
+        // the name is UTF-8: a plain conversion to a path reads it in the
+        // ANSI code page on Windows
+        inputleap::open_utf8_path(stream_, inputleap::fs::u8path(m_fileName), std::fstream::app);
+        if (!stream_.is_open() || stream_.fail()) {
+            stream_.close();
+            stream_.clear();
+            return true;
         }
     }
-    m_handle.close();
+
+    // flushed per line, as before, so the file is current
+    bool moveFile = false;
+    stream_ << message << std::endl;
+    if (stream_.fail()) {
+        // e.g. the disk is full: try opening it again with the next line
+        stream_.close();
+        stream_.clear();
+        return true;
+    }
+
+    // when file size exceeds limits, move to 'old log' filename.
+    std::streamoff p = stream_.tellp();
+    if (p > static_cast<std::streamoff>(kFileSizeLimit * 1024)) {
+        moveFile = true;
+    }
 
     if (moveFile) {
-        std::string oldLogFilename = inputleap::string::sprintf("%s.1", m_fileName.c_str());
-        remove(oldLogFilename.c_str());
-        rename(m_fileName.c_str(), oldLogFilename.c_str());
+        stream_.close();
+        auto path = inputleap::fs::u8path(m_fileName);
+        auto old_path = inputleap::fs::u8path(m_fileName + ".1");
+        std::error_code ec;
+        inputleap::fs::remove(old_path, ec);
+        inputleap::fs::rename(path, old_path, ec);
     }
 
     return true;
@@ -286,7 +315,13 @@ FileLogOutputter::write(ELevel level, const char *message)
 void FileLogOutputter::open(const char *title) { (void) title; }
 
 void
-FileLogOutputter::close() {}
+FileLogOutputter::close()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (stream_.is_open()) {
+        stream_.close();
+    }
+}
 
 void FileLogOutputter::show(bool showIfEmpty) { (void) showIfEmpty; }
 

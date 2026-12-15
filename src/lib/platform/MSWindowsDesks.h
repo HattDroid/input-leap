@@ -230,7 +230,8 @@ private:
 
     // communication with desk threads
     void waitForDesk() const;
-    void sendMessage(UINT, WPARAM, LPARAM) const;
+    // false if the message could not be delivered
+    bool sendMessage(UINT, WPARAM, LPARAM) const;
 
     // work around for messed up keyboard events from low-level hooks
     HWND getForegroundWindow() const;
@@ -270,7 +271,7 @@ private:
     EventQueueTimer* m_timer;
 
     // screen saver stuff
-    DWORD m_threadID;
+    DWORD m_threadID = 0;
     const IScreenSaver* m_screensaver;
     bool m_screensaverNotify;
 
