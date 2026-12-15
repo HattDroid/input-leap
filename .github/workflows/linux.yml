@@ -1,8 +1,10 @@
 name: Linux build
 
-# Release build (Debian/Ubuntu packages). Started by hand only: Actions -> Linux build -> Run workflow.
+# Release build (Debian/Ubuntu packages). Started by hand (Actions -> Linux build ->
+# Run workflow), or by the Release workflow when a version tag is pushed.
 on:
   workflow_dispatch:
+  workflow_call:
 
 env:
   B_BUILD_TYPE: Release
@@ -210,6 +212,9 @@ jobs:
         run: |
           cd qvkvm
           cp -r dist/debian debian
+          # the package version is the one in cmake/Version.cmake
+          VERSION=$(sed -n 's/^set(QVKVM_VERSION_\(MAJOR\|MINOR\|PATCH\) \([0-9]*\))$/\2/p' cmake/Version.cmake | paste -sd.)
+          sed -i "1s/([^)]*)/($VERSION)/" debian/changelog
           if [ "${{ matrix.wayland }}" = "dist" ]; then
             sed -i -e 's/-DQVKVM_BUILD_LIBEI=0/-DQVKVM_BUILD_LIBEI=1/g' debian/rules
           fi
@@ -221,6 +226,11 @@ jobs:
           fi
 
           debuild -us -uc
+
+          # one package per distribution, so their names must differ
+          for f in ../qvkvm_*_amd64.deb; do
+            mv "$f" "../qvkvm_${VERSION}_${{ matrix.name }}_amd64.deb"
+          done
 
       - name: Upload Artifacts
         if: env.B_BUILD_TYPE == 'Release'

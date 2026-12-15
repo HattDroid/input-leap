@@ -1,8 +1,10 @@
 name: Windows build
 
-# Release build (Windows installer and zip). Started by hand only: Actions -> Windows build -> Run workflow.
+# Release build (Windows installer and zip). Started by hand (Actions -> Windows build ->
+# Run workflow), or by the Release workflow when a version tag is pushed.
 on:
   workflow_dispatch:
+  workflow_call:
 
 env:
   B_BUILD_TYPE: Release
