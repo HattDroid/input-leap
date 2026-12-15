@@ -148,6 +148,8 @@ private:
     HWND createWindow(ATOM windowClass, const char* name) const;
     HWND createDropWindow(ATOM windowClass, const char* name) const;
     void destroyWindow(HWND) const;
+    // revokes and destroys the drop window and undoes OleInitialize
+    void destroyDragDrop();
 
     // convenience function to send events
 public: // HACK
@@ -347,7 +349,8 @@ private:
 
     mutable std::string m_dropTargetPath;
 
-    MSWindowsDropTarget* m_dropTarget;
+    MSWindowsDropTarget* m_dropTarget = nullptr;
+    bool m_oleInitialized = false;
     HWND m_dropWindow;
     const int m_dropWindowSize;
 

@@ -143,12 +143,14 @@ MSWindowsScreen::MSWindowsScreen(
         LOG_DEBUG("screen shape: %d,%d %dx%d %s", m_x, m_y, m_w, m_h, m_multimon ? "(multi-monitor)" : "");
         LOG_DEBUG("window is %p", static_cast<void*>(m_window));
 
-        OleInitialize(0);
+        m_oleInitialized = SUCCEEDED(OleInitialize(0));
         m_dropWindow = createDropWindow(m_class, "DropWindow");
         m_dropTarget = new MSWindowsDropTarget();
         RegisterDragDrop(m_dropWindow, m_dropTarget);
     }
     catch (...) {
+        // the drop window and OLE were left behind too
+        destroyDragDrop();
         delete m_keyState;
         delete m_desks;
         delete m_screensaver;
@@ -173,18 +175,34 @@ MSWindowsScreen::~MSWindowsScreen()
     disable();
     m_events->set_buffer(nullptr);
     m_events->remove_handler(EventType::SYSTEM, m_events->getSystemTarget());
+    // before the class is unregistered: the drop window uses it too, so
+    // the class could not be unregistered while it still existed
+    destroyDragDrop();
     delete m_keyState;
     delete m_desks;
     delete m_screensaver;
     destroyWindow(m_window);
     destroyClass(m_class);
 
-    RevokeDragDrop(m_dropWindow);
-    m_dropTarget->Release();
-    OleUninitialize();
-    destroyWindow(m_dropWindow);
-
     s_screen = nullptr;
+}
+
+void
+MSWindowsScreen::destroyDragDrop()
+{
+    if (m_dropWindow != nullptr) {
+        RevokeDragDrop(m_dropWindow);
+        destroyWindow(m_dropWindow);
+        m_dropWindow = nullptr;
+    }
+    if (m_dropTarget != nullptr) {
+        m_dropTarget->Release();
+        m_dropTarget = nullptr;
+    }
+    if (m_oleInitialized) {
+        OleUninitialize();
+        m_oleInitialized = false;
+    }
 }
 
 void
