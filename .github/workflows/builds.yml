@@ -72,7 +72,7 @@ jobs:
         run: |
           apt-get update -y
           apt-get install -y gpg wget
-          # InputLeap requires at least CMake 3.21.
+          # Quantum vKVM requires at least CMake 3.21.
           # This mirrors instructions at https://apt.kitware.com
           wget -O - https://apt.kitware.com/keys/kitware-archive-latest.asc 2>/dev/null \
             | gpg --dearmor - \
@@ -154,10 +154,10 @@ jobs:
                 libportal-dev
 
       # Code checkout steps
-      - name: Checkout input-leap
+      - name: Checkout qvkvm
         uses: actions/checkout@v4
         with:
-          path: input-leap
+          path: qvkvm
           submodules: recursive
           set-safe-directory: ${{ github.workspace }}
 
@@ -197,17 +197,17 @@ jobs:
           if [ "${{ env.B_BUILD_TYPE }}" = "Release" ]; then
             VERSION_DESC=release
           else
-            VERSION_DESC=$(git -C input-leap log --pretty=format:'git-%cs-%h' -1)
+            VERSION_DESC=$(git -C qvkvm log --pretty=format:'git-%cs-%h' -1)
           fi
-          cmake -DCMAKE_BUILD_TYPE="${B_BUILD_TYPE}" -S input-leap -B build \
+          cmake -DCMAKE_BUILD_TYPE="${B_BUILD_TYPE}" -S qvkvm -B build \
                 -DQT_DEFAULT_MAJOR_VERSION=${{ (matrix.os == 'ubuntu:20.04') && '5' || '6' }} \
                 -DCMAKE_CXX_FLAGS:STRING="-Wall -Wextra -Wno-unused-parameter" \
                 -DCMAKE_CXX_FLAGS_DEBUG:STRING="-g -Werror" \
                 -DCMAKE_UNITY_BUILD=1 \
-                -DINPUTLEAP_BUILD_LIBEI:BOOL=${{ (matrix.wayland != 'none') && '1' || '0' }} \
-                -DINPUTLEAP_BUILD_GULRAK_FILESYSTEM=${{ (matrix.os == 'ubuntu:20.04') && '1' || '0' }} \
-                -DINPUTLEAP_VERSION_DESC="$VERSION_DESC" \
-                -DCMAKE_INSTALL_PREFIX=input-leap-${{ matrix.name }}
+                -DQVKVM_BUILD_LIBEI:BOOL=${{ (matrix.wayland != 'none') && '1' || '0' }} \
+                -DQVKVM_BUILD_GULRAK_FILESYSTEM=${{ (matrix.os == 'ubuntu:20.04') && '1' || '0' }} \
+                -DQVKVM_VERSION_DESC="$VERSION_DESC" \
+                -DCMAKE_INSTALL_PREFIX=qvkvm-${{ matrix.name }}
           cmake --build build --parallel --target install
         env:
             VERBOSE: 1
@@ -221,29 +221,29 @@ jobs:
 
       - name: Create Artifacts
         if: env.B_BUILD_TYPE != 'Release'
-        run: tar -cf input-leap-${{matrix.name}}.tar.gz input-leap-${{matrix.name}}
+        run: tar -cf qvkvm-${{matrix.name}}.tar.gz qvkvm-${{matrix.name}}
 
       - name: Upload Artifacts
         if: env.B_BUILD_TYPE != 'Release'
         uses: actions/upload-artifact@v4
         with:
-          name: input-leap-${{matrix.name}}
-          path: input-leap-${{matrix.name}}.tar.gz
+          name: qvkvm-${{matrix.name}}
+          path: qvkvm-${{matrix.name}}.tar.gz
           if-no-files-found: error
 
       - name: Build Debian package
         if: env.B_BUILD_TYPE == 'Release'
         run: |
-          cd input-leap
+          cd qvkvm
           cp -r dist/debian debian
           if [ "${{ matrix.wayland }}" = "dist" ]; then
-            sed -i -e 's/-DINPUTLEAP_BUILD_LIBEI=0/-DINPUTLEAP_BUILD_LIBEI=1/g' debian/rules
+            sed -i -e 's/-DQVKVM_BUILD_LIBEI=0/-DQVKVM_BUILD_LIBEI=1/g' debian/rules
           fi
           if [ "${{ matrix.name }}" = "ubuntu-20-04" ]; then
             sed -i -e 's/QT_DEFAULT_MAJOR_VERSION=6/QT_DEFAULT_MAJOR_VERSION=5/g' debian/rules
           fi
           if [ "${{ env.B_BUILD_TYPE }}" = "Release" ]; then
-            sed -i -e 's/INPUTLEAP_VERSION_DESC=git/INPUTLEAP_VERSION_DESC=release/g' debian/rules
+            sed -i -e 's/QVKVM_VERSION_DESC=git/QVKVM_VERSION_DESC=release/g' debian/rules
           fi
 
           debuild -us -uc
@@ -252,8 +252,8 @@ jobs:
         if: env.B_BUILD_TYPE == 'Release'
         uses: actions/upload-artifact@v4
         with:
-          name: input-leap-deb-${{matrix.name}}
-          path: input-leap_*.deb
+          name: qvkvm-deb-${{matrix.name}}
+          path: qvkvm_*.deb
           if-no-files-found: error
 
   linux-rpm:
@@ -279,18 +279,18 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
-          path: input-leap
+          path: qvkvm
           submodules: recursive
           set-safe-directory: ${{ github.workspace }}
 
       - name: Install dependencies
         run: |
           # Replace foo >= x with "foo >= x", print only what follows ^BuildRequires
-          sed -n 's/\(\S\+ [<>=]\+ [0-9]\+.\?[0-9]\?\)/"\1"/;{s/^BuildRequires: //p}' input-leap/dist/rpm/input-leap.spec.in | xargs ${{ matrix.installer }}
+          sed -n 's/\(\S\+ [<>=]\+ [0-9]\+.\?[0-9]\?\)/"\1"/;{s/^BuildRequires: //p}' qvkvm/dist/rpm/qvkvm.spec.in | xargs ${{ matrix.installer }}
 
       - name: prep tree
         run: |
-          cmake -S input-leap -GNinja -B build -DCMAKE_UNITY_BUILD=1 -DINPUTLEAP_USE_EXTERNAL_GTEST=True
+          cmake -S qvkvm -GNinja -B build -DCMAKE_UNITY_BUILD=1 -DQVKVM_USE_EXTERNAL_GTEST=True
           ninja -C build package_source
 
       - name: create target directory
@@ -298,16 +298,16 @@ jobs:
 
       - name:  build SRPM package
         run: |
-          rpmbuild -D "_sourcedir $PWD/build" -D "_srcrpmdir ${PWD}/rpms" -bs build/rpm/input-leap.spec
+          rpmbuild -D "_sourcedir $PWD/build" -D "_srcrpmdir ${PWD}/rpms" -bs build/rpm/qvkvm.spec
 
       - name: build RPM package
         run: |
-          rpmbuild -D "_sourcedir $PWD/build" -D "_rpmdir $PWD/rpms" -bb build/rpm/input-leap.spec
+          rpmbuild -D "_sourcedir $PWD/build" -D "_rpmdir $PWD/rpms" -bb build/rpm/qvkvm.spec
 
       - name: Archive RPM package
         uses: actions/upload-artifact@v4
         with:
-          name: input-leap-rpms-${{ matrix.rpm_tag }}
+          name: qvkvm-rpms-${{ matrix.rpm_tag }}
           path: |
             rpms/**/*.rpm
 
@@ -383,19 +383,19 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          path: input-leap
+          path: qvkvm
           submodules: recursive
 
       - name: Setup the build
         run: |
-          cmake -DCMAKE_BUILD_TYPE="${B_BUILD_TYPE}" -S input-leap -B build -G Ninja \
+          cmake -DCMAKE_BUILD_TYPE="${B_BUILD_TYPE}" -S qvkvm -B build -G Ninja \
                 -DCMAKE_UNITY_BUILD=1 \
                 -DOpenSSL_ROOT=${{env.OpenSSL_Install_Path}} \
                 -DCMAKE_OSX_SYSROOT=$(xcode-select --print-path)/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk \
                 -DCMAKE_OSX_DEPLOYMENT_TARGET=${{matrix.min-macOS-version}} -DCMAKE_UNITY_BUILD=1 \
                 -DQT_DEFAULT_MAJOR_VERSION=$(echo ${{matrix.qt-version}} | cut -c -1) \
-                -DINPUTLEAP_VERSION_DESC=${{ (env.B_BUILD_TYPE == 'Release') && 'release' || 'git' }} \
-                -DINPUTLEAP_BUILD_GULRAK_FILESYSTEM=${{ matrix.qt-version == '5.15' && '1' || '0' }} \
+                -DQVKVM_VERSION_DESC=${{ (env.B_BUILD_TYPE == 'Release') && 'release' || 'git' }} \
+                -DQVKVM_BUILD_GULRAK_FILESYSTEM=${{ matrix.qt-version == '5.15' && '1' || '0' }} \
                 -DCMAKE_OSX_ARCHITECTURES="${{matrix.arch}}"
 
       - name: Run the build
@@ -411,13 +411,13 @@ jobs:
 
       - name: Archive debug app
         if: env.B_BUILD_TYPE != 'Release'
-        run: tar -czf InputLeap-${{matrix.name}}.tar.gz -C build/bundle InputLeap.app
+        run: tar -czf QuantumvKVM-${{matrix.name}}.tar.gz -C build/bundle QuantumvKVM.app
 
       - uses: actions/upload-artifact@v4
         if: env.B_BUILD_TYPE != 'Release'
         with:
           name: ${{ matrix.name }}-debug
-          path: ./InputLeap*.tar.gz
+          path: ./QuantumvKVM*.tar.gz
           if-no-files-found: error
 
   win-build:
@@ -440,7 +440,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          path: input-leap
+          path: qvkvm
           submodules: recursive
 
       - name: Download Bonjour SDK-like
@@ -469,11 +469,11 @@ jobs:
 
           cd build
 
-          cmake -S ..\input-leap -G "$env:CMAKE_GEN" -A x64 -D CMAKE_BUILD_TYPE=$B_BUILD_TYPE `
+          cmake -S ..\qvkvm -G "$env:CMAKE_GEN" -A x64 -D CMAKE_BUILD_TYPE=$B_BUILD_TYPE `
             -DQT_DEFAULT_MAJOR_VERSION=${{matrix.qt-major}} `
-            -DINPUTLEAP_VERSION_DESC=${{ (env.B_BUILD_TYPE == 'Release') && 'release' || 'git' }} `
-            -DINPUTLEAP_BUILD_GULRAK_FILESYSTEM=${{ matrix.qt-major == '5' && '1' || '0' }} `
-            -DDNSSD_LIB="$env:BONJOUR_SDK_HOME\Lib\x64\dnssd.lib" -D CMAKE_INSTALL_PREFIX=input-leap-install
+            -DQVKVM_VERSION_DESC=${{ (env.B_BUILD_TYPE == 'Release') && 'release' || 'git' }} `
+            -DQVKVM_BUILD_GULRAK_FILESYSTEM=${{ matrix.qt-major == '5' && '1' || '0' }} `
+            -DDNSSD_LIB="$env:BONJOUR_SDK_HOME\Lib\x64\dnssd.lib" -D CMAKE_INSTALL_PREFIX=qvkvm-install
         env:
           VS_PATH: ${{ matrix.os == 'windows-2019' && '%ProgramFiles(x86)%\Microsoft Visual Studio\2019' || '%ProgramFiles%\Microsoft Visual Studio\2022' }}
           CMAKE_GEN: ${{ matrix.os == 'windows-2019' && 'Visual Studio 16 2019' || 'Visual Studio 17 2022' }}
@@ -484,7 +484,7 @@ jobs:
           cmake --build build --config $env:B_BUILD_TYPE --target install
 
       - name: Create Archive
-        run: Compress-Archive -Path build\input-leap-install\* -DestinationPath ${{ env.B_BUILD_TYPE }}.zip
+        run: Compress-Archive -Path build\qvkvm-install\* -DestinationPath ${{ env.B_BUILD_TYPE }}.zip
 
       - uses: actions/upload-artifact@v4
         with:
@@ -495,7 +495,7 @@ jobs:
       - name: Build the Installer
         if: env.B_BUILD_TYPE == 'Release'
         run: |
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp .\build\installer-inno\input-leap.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp .\build\installer-inno\qvkvm.iss
 
       - uses: actions/upload-artifact@v4
         if: env.B_BUILD_TYPE == 'Release'
@@ -540,34 +540,6 @@ jobs:
           git submodule update --init --recursive
           mkdir build
           cd build
-          cmake -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_UNITY_BUILD=1 -DINPUTLEAP_BUILD_INSTALLER=OFF ..
+          cmake -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_UNITY_BUILD=1 -DQVKVM_BUILD_INSTALLER=OFF ..
           cmake --build . --parallel
 
-  flatpak:
-    runs-on: ubuntu-latest
-    container:
-      image: bilelmoussaoui/flatpak-github-actions:kde-6.7
-      options: --privileged
-    steps:
-      # submodules require git to be installed
-      - name: Check out repository
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - run: git config --global protocol.file.allow always
-
-      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
-        name: "Build"
-        with:
-          bundle: input-leap.flatpak
-          manifest-path: dist/flatpak/io.github.input_leap.input-leap.yaml
-          cache-key: flatpak-builder-${{ github.sha }}
-          upload-artifact: false
-
-      - uses: actions/upload-artifact@v4
-        if: env.B_BUILD_TYPE == 'Release'
-        with:
-          name: input-leap-flatpak-x86_64
-          path: input-leap.flatpak
-          if-no-files-found: error

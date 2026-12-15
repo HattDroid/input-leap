@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -19,15 +19,15 @@
 #include "client/Client.h"
 
 #include "client/ServerProxy.h"
-#include "inputleap/Screen.h"
-#include "inputleap/FileChunk.h"
-#include "inputleap/DropHelper.h"
-#include "inputleap/PacketStreamFilter.h"
-#include "inputleap/ProtocolUtil.h"
-#include "inputleap/protocol_types.h"
-#include "inputleap/Exceptions.h"
-#include "inputleap/StreamChunker.h"
-#include "inputleap/IPlatformScreen.h"
+#include "qvkvm/Screen.h"
+#include "qvkvm/FileChunk.h"
+#include "qvkvm/DropHelper.h"
+#include "qvkvm/PacketStreamFilter.h"
+#include "qvkvm/ProtocolUtil.h"
+#include "qvkvm/protocol_types.h"
+#include "qvkvm/Exceptions.h"
+#include "qvkvm/StreamChunker.h"
+#include "qvkvm/IPlatformScreen.h"
 #include "mt/Thread.h"
 #include "net/TCPSocket.h"
 #include "net/IDataSocket.h"
@@ -47,7 +47,7 @@
 #include <stdexcept>
 #include <fstream>
 
-namespace inputleap {
+namespace qvkvm {
 
 // ends a drag and drop thread and frees it: the Thread objects were never
 // deleted, and a thread could outlive the object it uses.  cancelling stops
@@ -67,7 +67,7 @@ static void finish_thread(Thread*& thread, bool cancel)
 
 Client::Client(IEventQueue* events, const std::string& name, const NetworkAddress& address,
                ISocketFactory* socketFactory,
-               inputleap::Screen* screen,
+               qvkvm::Screen* screen,
                ClientArgs const& args) :
     m_mock(false),
     m_name(name),
@@ -756,7 +756,7 @@ void Client::write_to_drop_dir_thread()
     LOG_DEBUG("starting write to drop dir thread");
 
     while (m_screen->isFakeDraggingStarted()) {
-        inputleap::this_thread_sleep(.1f);
+        qvkvm::this_thread_sleep(.1f);
     }
 
     DropHelper::writeToDir(m_screen->getDropTarget(), m_dragFileList,
@@ -812,4 +812,4 @@ void Client::sendDragInfo(std::uint32_t fileCount, std::string& info, size_t siz
     m_server->sendDragInfo(fileCount, info.c_str(), size);
 }
 
-} // namespace inputleap
+} // namespace qvkvm

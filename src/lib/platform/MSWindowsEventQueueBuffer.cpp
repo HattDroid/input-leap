@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2004 Chris Schoeneman
  *
@@ -24,7 +24,7 @@
 #include <VersionHelpers.h>
 #include <cmath>
 
-namespace inputleap {
+namespace qvkvm {
 
 MSWindowsEventQueueBuffer::MSWindowsEventQueueBuffer(IEventQueue* events) :
     m_events(events)
@@ -33,7 +33,7 @@ MSWindowsEventQueueBuffer::MSWindowsEventQueueBuffer(IEventQueue* events) :
     m_thread     = GetCurrentThreadId();
 
     // create a message type for custom events
-    m_userEvent = RegisterWindowMessage("INPUTLEAP_USER_EVENT");
+    m_userEvent = RegisterWindowMessage("QVKVM_USER_EVENT");
 
     // get message type for daemon quit
     m_daemonQuit = ArchMiscWindows::getDaemonQuitMessage();
@@ -133,4 +133,4 @@ MSWindowsEventQueueBuffer::isEmpty() const
     return (HIWORD(GetQueueStatus(m_os_supported_message_types)) == 0);
 }
 
-} // namespace inputleap
+} // namespace qvkvm

@@ -1,0 +1,103 @@
+#define MyAppName "Quantum vKVM"
+#define MyAppVersion "@QVKVM_VERSION_MAJOR@.@QVKVM_VERSION_MINOR@.@QVKVM_VERSION_PATCH@"
+#define MyAppTextVersion "@QVKVM_VERSION@"
+#define MyAppPublisher "Quantum vKVM contributors"
+#define MyAppURL "https://github.com/HattDroid/input-leap"
+#define MyAppCopyright "Copyright (C) Quantum vKVM contributors, InputLeap contributors"
+#define MyAppExeName "qvkvm.exe"
+#define MyAppServiceName "QuantumvKVM"
+#define MyAppServiceExe "qvkvmd.exe"
+#define MyAppServiceDesc "Manages the Quantum vKVM background processes."
+#define MyAppListenerDesc "Quantum vKVM Listener"
+
+[Setup]
+AppId={{41036EA6-3F7A-4803-8AE0-46912391EFCC}
+AppName={#MyAppName}
+AppVersion={#MyAppTextVersion}
+AppVerName={#MyAppName} {#MyAppTextVersion}
+AppPublisher={#MyAppPublisher}
+AppPublisherURL={#MyAppURL}
+AppSupportURL={#MyAppURL}
+AppUpdatesURL={#MyAppURL}
+DefaultDirName={pf}\{#MyAppName}
+DisableProgramGroupPage=yes
+LicenseFile=@CMAKE_CURRENT_SOURCE_DIR@/res/License.rtf
+OutputDir=@CMAKE_INSTALL_PREFIX@/../installer-inno/bin
+OutputBaseFilename=QuantumvKVMSetup-{#MyAppTextVersion}
+SetupIconFile=@CMAKE_CURRENT_SOURCE_DIR@/res/qvkvm.ico
+VersionInfoProductTextVersion={#MyAppTextVersion}
+VersionInfoProductVersion={#MyAppVersion}
+VersionInfoTextVersion={#MyAppTextVersion}
+VersionInfoVersion={#MyAppVersion}
+VersionInfoCopyright={#MyAppCopyright}
+
+Compression=lzma
+SolidCompression=yes
+ArchitecturesInstallIn64BitMode=x64
+UninstallDisplayIcon={app}\{#MyAppExeName}
+
+#include "scripts\lang\english.iss"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[Files]
+Source: "@CMAKE_INSTALL_PREFIX@/*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; NOTE: Don't use "Flags: ignoreversion" on any shared system files
+
+[Icons]
+Name: "{commonprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
+Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+
+[Run]
+; there's no "check if exists" or "insert if not exists" for netsh's firewall commands
+; to avoid duplicate entries remove the existing rule (fails if it doesn't exist) before adding.
+; The rule is tied to the server program, not to port 24800, so a port changed in the GUI is covered too.
+; An upgrade from InputLeap first removes its service, firewall rule and programs,
+; so the old and new background service never run together.
+Filename: {sys}\net.exe; Parameters: "stop InputLeap"; Flags: runhidden
+Filename: {sys}\sc.exe; Parameters: "delete InputLeap"; Flags: runhidden
+Filename: {sys}\taskkill.exe; Parameters: "/im input-leap.exe /f /t"; Flags: runhidden
+Filename: {sys}\netsh.exe; Parameters: "advfirewall firewall delete rule name=""InputLeap Listener"""; Flags: runhidden
+Filename: {cmd}; Parameters: "/c del /q ""{app}\input-leap.exe"" ""{app}\input-leaps.exe"" ""{app}\input-leapc.exe"" ""{app}\input-leapd.exe"""; Flags: runhidden
+Filename: {sys}\netsh.exe; Parameters: "advfirewall firewall delete rule name=""{#MyAppListenerDesc}"""; Flags: runhidden
+Filename: {sys}\netsh.exe; Parameters: "advfirewall firewall add rule name=""{#MyAppListenerDesc}"" program=""{app}\qvkvms.exe"" protocol=TCP dir=in action=allow"; Flags: runhidden
+Filename: {sys}\sc.exe; Parameters: "create {#MyAppServiceName} start= auto binPath= ""\""{app}\{#MyAppServiceExe}\"""""; Flags: runhidden
+Filename: {sys}\sc.exe; Parameters: "description {#MyAppServiceName} ""{#MyAppServiceDesc}"""; Flags: runhidden
+Filename: {sys}\sc.exe; Parameters: "start {#MyAppServiceName}"; Flags: runhidden
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+
+[InstallDelete]
+; shortcuts left by an InputLeap install
+Type: files; Name: "{commonprograms}\InputLeap.lnk"
+Type: files; Name: "{commondesktop}\InputLeap.lnk"
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{commonappdata}\QuantumvKVM"
+
+[UninstallRun]
+Filename: {sys}\taskkill; Parameters: "/im {#MyAppExeName} /f /t"; Flags: runhidden
+Filename: {sys}\net.exe; Parameters: "stop {#MyAppServiceName}"; Flags: runhidden
+Filename: {sys}\sc.exe; Parameters: "delete {#MyAppServiceName}"; Flags: runhidden
+Filename: {sys}\netsh.exe; Parameters: "advfirewall firewall delete rule name=""{#MyAppListenerDesc}"""; Flags: runhidden
+
+[CustomMessages]
+DependenciesDir="redist"
+
+; shared code for installing the products
+#include "scripts\products.iss"
+#include "scripts\products\stringversion.iss"
+#include "scripts\products\winversion.iss"
+#include "scripts\products\msiproduct.iss"
+#include "scripts\products\vcredist2017.iss"
+
+[Code]
+function InitializeSetup(): boolean;
+begin
+	// initialize windows version
+	initwinversion();
+
+	vcredist2017('14'); // min allowed version is 14.0
+
+	Result := true;
+end;

@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
  *
@@ -28,6 +28,7 @@
 #include "FingerprintAcceptDialog.h"
 #include "QUtility.h"
 #include "SslCertificate.h"
+#include "OldConfigImport.h"
 #include "base/String.h"
 #include "common/DataDirectories.h"
 #include "net/FingerprintDatabase.h"
@@ -59,13 +60,13 @@ namespace {
 
 static const QString allFilesFilter(QObject::tr("All files (*.*)"));
 #if defined(Q_OS_WIN)
-static const char APP_CONFIG_NAME[] = "input-leap.sgc";
-static const QString APP_CONFIG_FILTER(QObject::tr("InputLeap Configurations (*.sgc)"));
+static const char APP_CONFIG_NAME[] = "qvkvm.sgc";
+static const QString APP_CONFIG_FILTER(QObject::tr("Quantum vKVM Configurations (*.sgc)"));
 // Apple's own download page for Bonjour on Windows (Bonjour Print Services)
 static const char bonjourDownloadUrl[] = "https://support.apple.com/kb/DL999";
 #else
-static const char APP_CONFIG_NAME[] = "input-leap.conf";
-static const QString APP_CONFIG_FILTER(QObject::tr("InputLeap Configurations (*.conf)"));
+static const char APP_CONFIG_NAME[] = "qvkvm.conf";
+static const QString APP_CONFIG_FILTER(QObject::tr("Quantum vKVM Configurations (*.conf)"));
 #endif
 static const QString APP_CONFIG_OPEN_FILTER(APP_CONFIG_FILTER + ";;" + allFilesFilter);
 static const QString APP_CONFIG_SAVE_FILTER(APP_CONFIG_FILTER);
@@ -75,18 +76,18 @@ const char* icon_file_for_connection_state(AppConnectionState state)
 #if defined(Q_OS_MAC)
     switch (state) {
         default:
-        case AppConnectionState::DISCONNECTED: return ":/res/icons/128x128/input-leap-disconnected-mask.png";
-        case AppConnectionState::CONNECTING:   return ":/res/icons/128x128/input-leap-disconnected-mask.png";
-        case AppConnectionState::CONNECTED:    return ":/res/icons/128x128/input-leap-connected-mask.png";
-        case AppConnectionState::TRANSFERRING: return ":/res/icons/128x128/input-leap-transfering-mask.png";
+        case AppConnectionState::DISCONNECTED: return ":/res/icons/128x128/qvkvm-disconnected-mask.png";
+        case AppConnectionState::CONNECTING:   return ":/res/icons/128x128/qvkvm-disconnected-mask.png";
+        case AppConnectionState::CONNECTED:    return ":/res/icons/128x128/qvkvm-connected-mask.png";
+        case AppConnectionState::TRANSFERRING: return ":/res/icons/128x128/qvkvm-transfering-mask.png";
     }
 #else
     switch (state) {
         default:
-        case AppConnectionState::DISCONNECTED: return ":/res/icons/128x128/input-leap-disconnected.png";
-        case AppConnectionState::CONNECTING:   return ":/res/icons/128x128/input-leap-disconnected.png";
-        case AppConnectionState::CONNECTED:    return ":/res/icons/128x128/input-leap-connected.png";
-        case AppConnectionState::TRANSFERRING: return ":/res/icons/128x128/input-leap-transfering.png";
+        case AppConnectionState::DISCONNECTED: return ":/res/icons/128x128/qvkvm-disconnected.png";
+        case AppConnectionState::CONNECTING:   return ":/res/icons/128x128/qvkvm-disconnected.png";
+        case AppConnectionState::CONNECTED:    return ":/res/icons/128x128/qvkvm-connected.png";
+        case AppConnectionState::TRANSFERRING: return ":/res/icons/128x128/qvkvm-transfering.png";
     }
 #endif
 }
@@ -95,14 +96,14 @@ const char* icon_name_for_connection_state(AppConnectionState state)
 {
     switch (state) {
         default:
-        case AppConnectionState::DISCONNECTED: return "input-leap-disconnected";
-        case AppConnectionState::CONNECTING: return "input-leap-disconnected";
-        case AppConnectionState::CONNECTED: return "input-leap-connected";
-        case AppConnectionState::TRANSFERRING: return "input-leap-transfering";
+        case AppConnectionState::DISCONNECTED: return "qvkvm-disconnected";
+        case AppConnectionState::CONNECTING: return "qvkvm-disconnected";
+        case AppConnectionState::CONNECTED: return "qvkvm-connected";
+        case AppConnectionState::TRANSFERRING: return "qvkvm-transfering";
     }
 }
 
-static const char* APP_LARGE_ICON = ":/res/icons/256x256/input-leap.png";
+static const char* APP_LARGE_ICON = ":/res/icons/256x256/qvkvm.png";
 
 } // namespace
 
@@ -127,7 +128,7 @@ MainWindow::MainWindow(QSettings& settings, AppConfig& appConfig) :
     m_pLogWindow(new LogWindow(nullptr))
 {
     // explicitly unset DeleteOnClose so the window can be show and hidden
-    // repeatedly until InputLeap is finished
+    // repeatedly until Quantum vKVM is finished
     setAttribute(Qt::WA_DeleteOnClose, false);
     // mark the windows as sort of "dialog" window so that tiling window
     // managers will float it by default (X11)
@@ -148,7 +149,7 @@ MainWindow::MainWindow(QSettings& settings, AppConfig& appConfig) :
     connect(&m_IpcClient, &IpcClient::errorMessage, this, &MainWindow::appendLogError);
     connect(&m_IpcClient, &IpcClient::infoMessage, this, &MainWindow::appendLogInfo);
     // Stop or Quit may have stopped the service; Start starts it again
-    if (isServiceRunning("InputLeap")) {
+    if (isServiceRunning("QuantumvKVM")) {
         m_IpcClient.connectToHost();
     }
 #endif
@@ -226,8 +227,8 @@ void MainWindow::open()
     }
 
     // only start if user has previously started. this stops the gui from
-    // auto hiding before the user has configured InputLeap (which of course
-    // confuses first time users, who think InputLeap has crashed).
+    // auto hiding before the user has configured Quantum vKVM (which of course
+    // confuses first time users, who think Quantum vKVM has crashed).
     if (appConfig().startedBefore() && appConfig().getAutoStart()) {
         m_SuppressEmptyServerWarning = true;
         start_cmd_app();
@@ -257,7 +258,7 @@ void MainWindow::createTrayIcon()
 
     m_pTrayIcon = new QSystemTrayIcon(this);
     m_pTrayIcon->setContextMenu(m_pTrayIconMenu);
-    m_pTrayIcon->setToolTip("InputLeap");
+    m_pTrayIcon->setToolTip("Quantum vKVM");
 
     connect(m_pTrayIcon, &QSystemTrayIcon::activated, this, &MainWindow::trayActivated);
 
@@ -269,12 +270,13 @@ void MainWindow::createTrayIcon()
 void MainWindow::retranslateMenuBar()
 {
 #ifndef Q_OS_DARWIN
-    main_menu_->setTitle(tr("&InputLeap"));
+    main_menu_->setTitle(tr("&Quantum vKVM"));
     m_pMenuHelp->setTitle(tr("&Help"));
 #else
     m_pMenuHelp->setTitle(tr("&File"));
     main_menu_->setTitle(tr("&Window"));
 #endif
+    import_action_->setText(tr("&Import from InputLeap or Barrier..."));
 
 }
 
@@ -283,6 +285,8 @@ void MainWindow::createMenuBar()
     m_pMenuBar = new QMenuBar(this);
     main_menu_ = new QMenu("", m_pMenuBar);
     m_pMenuHelp = new QMenu("", m_pMenuBar);
+    import_action_ = new QAction(this);
+    connect(import_action_, &QAction::triggered, this, &MainWindow::import_old_settings);
     retranslateMenuBar();
 
 #ifndef Q_OS_DARWIN
@@ -295,6 +299,7 @@ void MainWindow::createMenuBar()
 
     main_menu_->addAction(ui_->m_pActionShowLog);
     main_menu_->addAction(ui_->m_pActionSettings);
+    main_menu_->addAction(import_action_);
     main_menu_->addAction(ui_->m_pActionMinimize);
     main_menu_->addSeparator();
 
@@ -474,9 +479,9 @@ void MainWindow::checkConnected(const QString& line)
 
         if (!appConfig().startedBefore() && isVisible()) {
                 QMessageBox::information(
-                    this, "InputLeap",
-                    tr("InputLeap is now connected. You can close the "
-                    "config window and InputLeap will remain connected in "
+                    this, "Quantum vKVM",
+                    tr("Quantum vKVM is now connected. You can close the "
+                    "config window and Quantum vKVM will remain connected in "
                     "the background."));
 
             appConfig().setStartedBefore(true);
@@ -511,31 +516,31 @@ void MainWindow::checkFingerprint(const QString& line)
     auto match2 = fingerprintRegex.cap(2).toStdString();
 #endif
 
-    inputleap::FingerprintData fingerprint_sha1 = {
-        inputleap::fingerprint_type_to_string(inputleap::FingerprintType::SHA1),
-        inputleap::string::from_hex(match1)
+    qvkvm::FingerprintData fingerprint_sha1 = {
+        qvkvm::fingerprint_type_to_string(qvkvm::FingerprintType::SHA1),
+        qvkvm::string::from_hex(match1)
     };
 
-    inputleap::FingerprintData fingerprint_sha256 = {
-        inputleap::fingerprint_type_to_string(inputleap::FingerprintType::SHA256),
-        inputleap::string::from_hex(match2)
+    qvkvm::FingerprintData fingerprint_sha256 = {
+        qvkvm::fingerprint_type_to_string(qvkvm::FingerprintType::SHA256),
+        qvkvm::string::from_hex(match2)
     };
 
     bool is_client = app_role() == AppRole::Client;
 
     auto db_path = is_client
-            ? inputleap::DataDirectories::trusted_servers_ssl_fingerprints_path()
-            : inputleap::DataDirectories::trusted_clients_ssl_fingerprints_path();
+            ? qvkvm::DataDirectories::trusted_servers_ssl_fingerprints_path()
+            : qvkvm::DataDirectories::trusted_clients_ssl_fingerprints_path();
 
     auto db_dir = db_path.parent_path();
-    if (!inputleap::fs::exists(db_dir)) {
-        inputleap::fs::create_directories(db_dir);
+    if (!qvkvm::fs::exists(db_dir)) {
+        qvkvm::fs::create_directories(db_dir);
     }
 
     // We compare only SHA256 fingerprints, but show both SHA1 and SHA256 so that the users can
-    // still verify fingerprints on old InputLeap servers. This way the only time when we are
+    // still verify fingerprints on old Quantum vKVM servers. This way the only time when we are
     // exposed to SHA1 vulnerabilities is when the user is reconnecting again.
-    inputleap::FingerprintDatabase db;
+    qvkvm::FingerprintDatabase db;
     db.read(db_path);
     if (db.is_trusted(fingerprint_sha256)) {
         return;
@@ -615,9 +620,9 @@ void MainWindow::start_cmd_app()
         // is switched; this is because we may need to elevate or not
         // based on which desk the user is in (login always needs
         // elevation, where as default desk does not).
-        // Note that this is only enabled when InputLeap is set to elevate
+        // Note that this is only enabled when Quantum vKVM is set to elevate
         // 'as needed' (e.g. on a UAC dialog popup) in order to prevent
-        // unnecessary restarts when InputLeap was started elevated or
+        // unnecessary restarts when Quantum vKVM was started elevated or
         // when it is not allowed to elevate. In these cases restarting
         // the server is fruitless.
         if (appConfig().elevateMode() == ElevateAsNeeded) {
@@ -643,7 +648,7 @@ void MainWindow::start_cmd_app()
     // launched the process (e.g. when launched with elevation). setting the
     // profile dir on launch ensures it uses the same profile dir is used
     // no matter how its relaunched.
-    args << "--profile-dir" << QString::fromStdString("\"" + inputleap::DataDirectories::profile().u8string() + "\"");
+    args << "--profile-dir" << QString::fromStdString("\"" + qvkvm::DataDirectories::profile().u8string() + "\"");
 #endif
 
     if ((app_role() == AppRole::Client && !clientArgs(args, app))
@@ -720,8 +725,8 @@ bool MainWindow::clientArgs(QStringList& args, QString& app)
     if (!QFile::exists(app))
     {
         show();
-        QMessageBox::warning(this, tr("InputLeap client not found"),
-                             tr("The executable for the InputLeap client does not exist."));
+        QMessageBox::warning(this, tr("Quantum vKVM client not found"),
+                             tr("The executable for the Quantum vKVM client does not exist."));
         return false;
     }
 
@@ -752,7 +757,7 @@ bool MainWindow::clientArgs(QStringList& args, QString& app)
         show();
         if (!m_SuppressEmptyServerWarning) {
             QMessageBox::warning(this, tr("Hostname is empty"),
-                             tr("Please fill in a hostname for the InputLeap client to connect to."));
+                             tr("Please fill in a hostname for the Quantum vKVM client to connect to."));
         }
         return false;
     }
@@ -779,7 +784,7 @@ QString MainWindow::configFilename()
         if (!m_pTempConfigFile->open())
         {
             QMessageBox::critical(this, tr("Cannot write configuration file"),
-                                  tr("The temporary configuration file required to start InputLeap can not be written."));
+                                  tr("The temporary configuration file required to start Quantum vKVM can not be written."));
             return "";
         }
 
@@ -793,7 +798,7 @@ QString MainWindow::configFilename()
         if (!QFile::exists(ui_->m_pLineEditConfigFile->text()))
         {
             if (QMessageBox::warning(this, tr("Configuration filename invalid"),
-                tr("You have not filled in a valid configuration file for the InputLeap server. "
+                tr("You have not filled in a valid configuration file for the Quantum vKVM server. "
                         "Do you want to browse for the configuration file now?"), QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes
                     || !on_m_pButtonBrowseConfigFile_clicked())
                 return "";
@@ -834,8 +839,8 @@ bool MainWindow::serverArgs(QStringList& args, QString& app)
     if (!QFile::exists(app))
     {
         show();
-        QMessageBox::warning(this, tr("InputLeap server not found"),
-                             tr("The executable for the InputLeap server does not exist."));
+        QMessageBox::warning(this, tr("Quantum vKVM server not found"),
+                             tr("The executable for the Quantum vKVM server does not exist."));
         return false;
     }
 
@@ -909,11 +914,11 @@ void MainWindow::stop_cmd_app_and_service()
 #if defined(Q_OS_WIN)
     // the empty command sent by stop_cmd_app() makes the service start
     // nothing when it runs again; make sure it got there, then stop it
-    if (appConfig().processMode() == Service && isServiceRunning("InputLeap")) {
+    if (appConfig().processMode() == Service && isServiceRunning("QuantumvKVM")) {
         m_IpcClient.flush(1000);
         m_IpcClient.disconnectFromHost();
         if (controlService(false)) {
-            appendLogInfo("stopped the InputLeap service");
+            appendLogInfo("stopped the Quantum vKVM service");
         }
     }
 #endif
@@ -923,6 +928,31 @@ void MainWindow::quit_app()
 {
     stop_cmd_app_and_service();
     QCoreApplication::quit();
+}
+
+void MainWindow::import_old_settings()
+{
+    const auto sources = find_old_configs();
+    if (sources.isEmpty()) {
+        QMessageBox::information(this, tr("Import settings"),
+                                 tr("No InputLeap or Barrier settings were found on this computer."));
+        return;
+    }
+
+    const auto choice = ask_old_config_source(this, sources,
+        tr("Importing replaces your current settings, certificate and trusted computers. "
+           "Quantum vKVM restarts to do it."));
+    if (choice.name.isEmpty()) {
+        return;
+    }
+
+    // the settings are still saved on the way out, so the import itself runs
+    // at the next start, before they are read
+    settings().setValue(kPendingImportKey, choice.name);
+    settings().setValue(kPendingImportDeleteKey, choice.delete_old);
+    settings().sync();
+    restart_requested_ = true;
+    quit_app();
 }
 
 void MainWindow::stopService()
@@ -938,7 +968,7 @@ void MainWindow::stopDesktop()
         return;
     }
 
-    appendLogInfo("stopping InputLeap desktop process");
+    appendLogInfo("stopping Quantum vKVM desktop process");
 
     if (cmd_app_process_->isOpen()) {
 #if SYSAPI_UNIX
@@ -1024,17 +1054,17 @@ void MainWindow::set_connection_state(AppConnectionState state)
             ui_->m_pLabelPadlock->hide();
         }
 
-        setStatus(tr("InputLeap is running."));
+        setStatus(tr("Quantum vKVM is running."));
 
         break;
     }
     case AppConnectionState::CONNECTING:
         ui_->m_pLabelPadlock->hide();
-        setStatus(tr("InputLeap is starting."));
+        setStatus(tr("Quantum vKVM is starting."));
         break;
     case AppConnectionState::DISCONNECTED:
         ui_->m_pLabelPadlock->hide();
-        setStatus(tr("InputLeap is not running."));
+        setStatus(tr("Quantum vKVM is not running."));
         break;
     case AppConnectionState::TRANSFERRING:
         break;
@@ -1170,7 +1200,7 @@ void MainWindow::updateZeroconfService()
 void MainWindow::serverDetected(const QString name)
 {
     if (ui_->m_pComboServerList->findText(name) == -1) {
-        // Note: the first added item triggers startInputLeap
+        // Note: the first added item triggers startQuantumvKVM
         ui_->m_pComboServerList->addItem(name);
     }
 
@@ -1196,12 +1226,12 @@ void MainWindow::updateSSLFingerprint()
         return;
     }
 
-    auto local_path = inputleap::DataDirectories::local_ssl_fingerprints_path();
-    if (!inputleap::fs::exists(local_path)) {
+    auto local_path = qvkvm::DataDirectories::local_ssl_fingerprints_path();
+    if (!qvkvm::fs::exists(local_path)) {
         return;
     }
 
-    inputleap::FingerprintDatabase db;
+    qvkvm::FingerprintDatabase db;
     db.read(local_path);
     if (db.fingerprints().size() != 2) {
         return;
@@ -1209,18 +1239,18 @@ void MainWindow::updateSSLFingerprint()
 
     for (const auto& fingerprint : db.fingerprints()) {
         if (fingerprint.algorithm == "sha1") {
-            auto fingerprint_str = inputleap::format_ssl_fingerprint(fingerprint.data);
+            auto fingerprint_str = qvkvm::format_ssl_fingerprint(fingerprint.data);
             ui_->label_sha1_fingerprint_full->setText(QString::fromStdString(fingerprint_str));
             continue;
         }
 
         if (fingerprint.algorithm == "sha256") {
-            auto fingerprint_str = inputleap::format_ssl_fingerprint(fingerprint.data);
+            auto fingerprint_str = qvkvm::format_ssl_fingerprint(fingerprint.data);
             fingerprint_str.resize(40);
             fingerprint_str += " ...";
 
-            auto fingerprint_str_cols = inputleap::format_ssl_fingerprint_columns(fingerprint.data);
-            auto fingerprint_randomart = inputleap::create_fingerprint_randomart(fingerprint.data);
+            auto fingerprint_str_cols = qvkvm::format_ssl_fingerprint_columns(fingerprint.data);
+            auto fingerprint_randomart = qvkvm::create_fingerprint_randomart(fingerprint.data);
 
             ui_->m_pLabelLocalFingerprint->setText(QString::fromStdString(fingerprint_str));
             ui_->label_sha256_fingerprint_full->setText(QString::fromStdString(fingerprint_str_cols));
@@ -1253,7 +1283,7 @@ void MainWindow::on_m_pGroupServer_toggled(bool on)
 
 bool MainWindow::on_m_pButtonBrowseConfigFile_clicked()
 {
-    QString fileName = QFileDialog::getOpenFileName(this, tr("Browse for a InputLeap config file"), QString(), APP_CONFIG_OPEN_FILTER);
+    QString fileName = QFileDialog::getOpenFileName(this, tr("Browse for a Quantum vKVM config file"), QString(), APP_CONFIG_OPEN_FILTER);
 
     if (!fileName.isEmpty())
     {
@@ -1345,10 +1375,10 @@ bool MainWindow::controlService(bool start)
                        QString::number(GetLastError()));
         return false;
     }
-    SC_HANDLE service = OpenServiceW(manager, L"InputLeap",
+    SC_HANDLE service = OpenServiceW(manager, L"QuantumvKVM",
                                      SERVICE_START | SERVICE_STOP | SERVICE_QUERY_STATUS);
     if (service == nullptr) {
-        appendLogError("failed to open the InputLeap service, error: " +
+        appendLogError("failed to open the Quantum vKVM service, error: " +
                        QString::number(GetLastError()));
         CloseServiceHandle(manager);
         return false;
@@ -1379,7 +1409,7 @@ bool MainWindow::controlService(bool start)
             GetLastError() == ERROR_SERVICE_NOT_ACTIVE;
     }
     if (!done) {
-        appendLogError(QString("failed to %1 the InputLeap service, error: %2")
+        appendLogError(QString("failed to %1 the Quantum vKVM service, error: %2")
                        .arg(start ? "start" : "stop").arg(GetLastError()));
     }
 
@@ -1390,15 +1420,15 @@ bool MainWindow::controlService(bool start)
 
 bool MainWindow::ensureServiceRunning()
 {
-    if (!isServiceRunning("InputLeap")) {
+    if (!isServiceRunning("QuantumvKVM")) {
         if (!controlService(true)) {
             return false;
         }
-        appendLogInfo("started the InputLeap service");
+        appendLogInfo("started the Quantum vKVM service");
     }
     m_IpcClient.connectToHost();
     if (!m_IpcClient.waitForConnected(5000)) {
-        appendLogError("could not connect to the InputLeap service");
+        appendLogError("could not connect to the Quantum vKVM service");
         return false;
     }
     return true;
@@ -1461,13 +1491,13 @@ void MainWindow::downloadBonjour()
     appendLogInfo(QString("opening Bonjour download page: %1").arg(bonjourDownloadUrl));
     if (!QDesktopServices::openUrl(QUrl(bonjourDownloadUrl))) {
         QMessageBox::warning(
-            this, tr("InputLeap"),
+            this, tr("Quantum vKVM"),
             tr("Failed to open the Bonjour download page.\n\n"
                "Please download and install Bonjour from:\n%1").arg(bonjourDownloadUrl));
         return;
     }
     QMessageBox::information(
-        this, tr("InputLeap"),
+        this, tr("Quantum vKVM"),
         tr("Bonjour can be downloaded from Apple's website, which has been "
            "opened in your browser.\n\n"
            "Once it is installed, enable auto config again."));
@@ -1478,7 +1508,7 @@ void MainWindow::promptAutoConfig()
 {
     if (!isBonjourRunning()) {
         int r = QMessageBox::question(
-            this, tr("InputLeap"),
+            this, tr("Quantum vKVM"),
             tr("Do you want to enable auto config and install Bonjour?\n\n"
                "This feature helps you establish the connection."),
             QMessageBox::Yes | QMessageBox::No);
@@ -1508,7 +1538,7 @@ void MainWindow::on_m_pCheckBoxAutoConfig_toggled(bool checked)
     if (!isBonjourRunning() && checked) {
         if (!m_SuppressAutoConfigWarning) {
             int r = QMessageBox::information(
-                this, tr("InputLeap"),
+                this, tr("Quantum vKVM"),
                 tr("Auto config feature requires Bonjour.\n\n"
                    "Do you want to install Bonjour?"),
                 QMessageBox::Yes | QMessageBox::No);

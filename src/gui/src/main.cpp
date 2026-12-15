@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
  *
@@ -19,15 +19,17 @@
 #define TRAY_RETRY_COUNT 5
 #define TRAY_RETRY_WAIT 2000
 
-#include "QInputLeapApplication.h"
+#include "QuantumvKVMApplication.h"
 #include "MainWindow.h"
 #include "AppConfig.h"
 #include "SetupWizard.h"
+#include "OldConfigImport.h"
 
 #include <QtCore>
 #include <QtGui>
 #include <QSettings>
 #include <QMessageBox>
+#include <QProcess>
 
 #if defined(Q_OS_MAC)
 #include <Carbon/Carbon.h>
@@ -52,14 +54,6 @@ int waitForTray();
 bool checkMacAssistiveDevices();
 #endif
 
-void copy_qsettings(const QSettings &src, QSettings &dst)
-{
-    const auto keys = src.allKeys();
-    for (const auto& key : keys) {
-        dst.setValue(key, src.value(key));
-    }
-}
-
 int main(int argc, char* argv[])
 {
 #if (defined(WINAPI_XWINDOWS) || \
@@ -71,8 +65,8 @@ int main(int argc, char* argv[])
         // We're running on X11, all good.
         // Continue running.
     } else if (platformType == "wayland") {
-        QMessageBox::information(nullptr, "Input Leap",
-                                 "You are using Wayland. Input Leap supports Wayland via `libei` "
+        QMessageBox::information(nullptr, "Quantum vKVM",
+                                 "You are using Wayland. Quantum vKVM supports Wayland via `libei` "
                                  "but not all desktop environment/window managers support our "
                                  "implementation at this time. Therefore, your mileage may vary.");
     }
@@ -82,14 +76,14 @@ int main(int argc, char* argv[])
     /* Workaround for QTBUG-40332 - "High ping when QNetworkAccessManager is instantiated" */
     ::setenv ("QT_BEARER_POLL_TIMEOUT", "-1", 1);
 #endif
-    QCoreApplication::setOrganizationName("InputLeap");
+    QCoreApplication::setOrganizationName("QuantumvKVM");
 	QCoreApplication::setOrganizationDomain("github.com");
-    QCoreApplication::setApplicationName("InputLeap");
+    QCoreApplication::setApplicationName("QuantumvKVM");
 
-    QInputLeapApplication app(argc, argv);
+    QuantumvKVMApplication app(argc, argv);
 
 #if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
-    app.setDesktopFileName(QStringLiteral("io.github.input_leap.input-leap"));
+    app.setDesktopFileName(QStringLiteral("io.github.hattdroid.qvkvm"));
 #endif
 
 #if defined(Q_OS_MAC)
@@ -98,10 +92,10 @@ int main(int argc, char* argv[])
         // Unfortunately, there's no user-friendly way to allow assistive access
         // to applications that are not in default paths (/Applications),
         // especially if an identically named application already exists in
-        // /Applications). Thus we require InputLeap to reside in the /Applications
+        // /Applications). Thus we require Quantum vKVM to reside in the /Applications
         // folder
-        QMessageBox::information(nullptr, "InputLeap",
-                                 "Please drag InputLeap to the Applications folder, "
+        QMessageBox::information(nullptr, "Quantum vKVM",
+                                 "Please drag Quantum vKVM to the Applications folder, "
                                  "and open it from there.");
 		return 1;
 	}
@@ -116,11 +110,29 @@ int main(int argc, char* argv[])
 
 	QApplication::setQuitOnLastWindowClosed(false);
 
+    int result = 0;
+    bool restart = false;
+    {
 	QSettings settings;
-    if (settings.allKeys().empty()) {
-        // if there are no settings, attempt to copy from old Barrier settings location
-        QSettings fallback_settings{"Debauchee", "Barrier"};
-        copy_qsettings(fallback_settings, settings);
+    // importing replaces the settings, so it runs before anything reads them
+    const QString pending_import = settings.value(kPendingImportKey).toString();
+    if (!pending_import.isEmpty()) {
+        const bool delete_old = settings.value(kPendingImportDeleteKey, false).toBool();
+        settings.remove(kPendingImportKey);
+        settings.remove(kPendingImportDeleteKey);
+        import_old_config(pending_import, delete_old, settings);
+    } else if (settings.allKeys().empty()) {
+        // first start: offer the settings of an InputLeap or Barrier install
+        const auto sources = find_old_configs();
+        if (!sources.isEmpty()) {
+            const auto choice = ask_old_config_source(nullptr, sources,
+                QCoreApplication::translate("OldConfigImport",
+                    "Settings from an earlier program were found. Import its settings, "
+                    "certificate and trusted computers?"));
+            if (!choice.name.isEmpty()) {
+                import_old_config(choice.name, choice.delete_old, settings);
+            }
+        }
     }
 
 	AppConfig appConfig (&settings);
@@ -145,8 +157,17 @@ int main(int argc, char* argv[])
 	{
 		mainWindow.open();
 	}
-    QObject::connect(&mainWindow, &MainWindow::requestLanguageChange, &app, &QInputLeapApplication::switchTranslator);
-	return app.exec();
+    QObject::connect(&mainWindow, &MainWindow::requestLanguageChange, &app, &QuantumvKVMApplication::switchTranslator);
+	result = app.exec();
+    restart = mainWindow.restart_requested();
+    }
+
+    // started only now, after the settings were saved for the last time, so
+    // the new instance runs the pending import on what this one left behind
+    if (restart) {
+        QProcess::startDetached(QCoreApplication::applicationFilePath(), QStringList());
+    }
+    return result;
 }
 
 int waitForTray()
@@ -180,7 +201,7 @@ bool checkMacAssistiveDevices()
 	// new in mavericks, applications are trusted individually
 	// with use of the accessibility api. this call will show a
 	// prompt which can show the security/privacy/accessibility
-    // tab, with a list of allowed applications. InputLeap should
+    // tab, with a list of allowed applications. Quantum vKVM should
 	// show up there automatically, but will be unchecked.
 
 	if (AXIsProcessTrusted()) {
@@ -201,10 +222,10 @@ bool checkMacAssistiveDevices()
 	bool result = AXAPIEnabled();
 	if (!result) {
 		QMessageBox::information(
-            nullptr, "InputLeap",
+            nullptr, "Quantum vKVM",
 			"Please enable access to assistive devices "
 			"System Preferences -> Security & Privacy -> "
-            "Privacy -> Accessibility, then re-open InputLeap.");
+            "Privacy -> Accessibility, then re-open Quantum vKVM.");
 	}
 	return result;
 

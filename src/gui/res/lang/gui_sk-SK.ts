@@ -5,8 +5,8 @@
     <name>AboutDialog</name>
     <message>
         <location filename="res/AboutDialog.ui" line="38"/>
-        <source>About InputLeap</source>
-        <translation>O InputLeap</translation>
+        <source>About Quantum vKVM</source>
+        <translation>O Quantum vKVM</translation>
     </message>
     <message>
         <location filename="res/AboutDialog.ui" line="53"/>
@@ -14,7 +14,7 @@
 Keyboard and mouse sharing application. Cross platform and open source.&lt;br /&gt;&lt;br /&gt;
 Copyright © 2012-2016 Symless Ltd.&lt;br /&gt;
 Copyright © 2002-2012 Chris Schoeneman, Nick Bolton, Volker Lanz.&lt;br /&gt;&lt;br /&gt;
-InputLeap is released under the GNU General Public License (GPLv2).&lt;br /&gt;&lt;br /&gt;
+Quantum vKVM is released under the GNU General Public License (GPLv2).&lt;br /&gt;&lt;br /&gt;
 InputLeap is based on CosmoSynergy by Richard Lee and Adam Feder.&lt;br /&gt;
 The InputLeap GUI is based on QSynergy by Volker Lanz.&lt;br /&gt;&lt;br /&gt;
 Visit our website for help and info (symless.com).
@@ -23,7 +23,7 @@ Visit our website for help and info (symless.com).
 Keyboard and mouse sharing application. Cross platform and open source.&lt;br /&gt;&lt;br /&gt;
 Copyright © 2012-2016 Symless Ltd.&lt;br /&gt;
 Copyright © 2002-2012 Chris Schoeneman, Nick Bolton, Volker Lanz.&lt;br /&gt;&lt;br /&gt;
-InputLeap is released under the GNU General Public License (GPLv2).&lt;br /&gt;&lt;br /&gt;
+Quantum vKVM is released under the GNU General Public License (GPLv2).&lt;br /&gt;&lt;br /&gt;
 InputLeap is based on CosmoSynergy by Richard Lee and Adam Feder.&lt;br /&gt;
 The InputLeap GUI is based on QSynergy by Volker Lanz.&lt;br /&gt;&lt;br /&gt;
 Visit our website for help and info (symless.com).
@@ -32,9 +32,9 @@ Visit our website for help and info (symless.com).
 Aplikácia na zdieľanie klávesnice a myši. Podporuje viacero platforiem a má otvorený zdrojový kód.&lt;br /&gt;&lt;br /&gt;
 Autorské práva © 2012-2016 Symless Ltd.&lt;br /&gt;
 Autorské práva © 2002-2012 Chris Schoeneman, Nick Bolton, Volker Lanz.&lt;br /&gt;&lt;br /&gt;
-InputLeap je vydaný pod licenciou GNU General Public License (GPLv2).&lt;br /&gt;&lt;br /&gt;
-Základom pre InputLeap je CosmoSynergy od Richarda Lee-a a Adama Federa.&lt;br /&gt;
-InputLeap GUI je postavené na QSynergy od Volkera Lanza.&lt;br /&gt;&lt;br /&gt;
+Quantum vKVM je vydaný pod licenciou GNU General Public License (GPLv2).&lt;br /&gt;&lt;br /&gt;
+Základom pre Quantum vKVM je CosmoSynergy od Richarda Lee-a a Adama Federa.&lt;br /&gt;
+Quantum vKVM GUI je postavené na QSynergy od Volkera Lanza.&lt;br /&gt;&lt;br /&gt;
 Pre pomoc a ďalšie informácie navštívte našu webovú stránku (symless.com).
 &lt;/p&gt;</translation>
     </message>
@@ -214,7 +214,7 @@ Pre pomoc a ďalšie informácie navštívte našu webovú stránku (symless.com
         <location filename="src/MainWindow.cpp" line="364"/>
         <source>&lt;p&gt;Your version of InputLeap is out of date. Version &lt;b&gt;%1&lt;/b&gt; is now available to &lt;a href=&quot;%2&quot;&gt;download&lt;/a&gt;.&lt;/p&gt;</source>
         <oldsource>&lt;p&gt;Version %1 is now available, &lt;a href=&quot;%2&quot;&gt;visit website&lt;/a&gt;.&lt;/p&gt;</oldsource>
-        <translation>&lt;p&gt;Vaša verzia InputLeap nie je aktuálna. Na &lt;a href=&quot;%2&quot;&gt;stiahnutie&lt;/a&gt; je k dispozícii verzia &lt;b&gt;%1&lt;/b&gt;.&lt;/p&gt;</translation>
+        <translation>&lt;p&gt;Vaša verzia Quantum vKVM nie je aktuálna. Na &lt;a href=&quot;%2&quot;&gt;stiahnutie&lt;/a&gt; je k dispozícii verzia &lt;b&gt;%1&lt;/b&gt;.&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="577"/>
@@ -228,13 +228,13 @@ Pre pomoc a ďalšie informácie navštívte našu webovú stránku (symless.com
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="596"/>
-        <source>InputLeap client not found</source>
-        <translation>Nepodarilo sa nájsť klienta InputLeap</translation>
+        <source>Quantum vKVM client not found</source>
+        <translation>Nepodarilo sa nájsť klienta Quantum vKVM</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="597"/>
-        <source>The executable for the InputLeap client does not exist.</source>
-        <translation>Spustiteľný súbor klienta InputLeap neexistuje.</translation>
+        <source>The executable for the Quantum vKVM client does not exist.</source>
+        <translation>Spustiteľný súbor klienta Quantum vKVM neexistuje.</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="625"/>
@@ -243,8 +243,8 @@ Pre pomoc a ďalšie informácie navštívte našu webovú stránku (symless.com
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="626"/>
-        <source>Please fill in a hostname for the InputLeap client to connect to.</source>
-        <translation>Prosím, vyplňte názov hostiteľa, ku ktorému sa klient InputLeap má pripojiť.</translation>
+        <source>Please fill in a hostname for the Quantum vKVM client to connect to.</source>
+        <translation>Prosím, vyplňte názov hostiteľa, ku ktorému sa klient Quantum vKVM má pripojiť.</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="646"/>
@@ -253,8 +253,8 @@ Pre pomoc a ďalšie informácie navštívte našu webovú stránku (symless.com
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="646"/>
-        <source>The temporary configuration file required to start InputLeap can not be written.</source>
-        <translation>Nepodarilo sa zapísať do dočasného súboru, ktorý je potrebný pre spustenie InputLeap.</translation>
+        <source>The temporary configuration file required to start Quantum vKVM can not be written.</source>
+        <translation>Nepodarilo sa zapísať do dočasného súboru, ktorý je potrebný pre spustenie Quantum vKVM.</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="659"/>
@@ -263,28 +263,28 @@ Pre pomoc a ďalšie informácie navštívte našu webovú stránku (symless.com
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="660"/>
-        <source>You have not filled in a valid configuration file for the InputLeap server. Do you want to browse for the configuration file now?</source>
-        <translation>Nezadali ste platný konfiguračný súbor pre server InputLeap. Želáte si teraz vybrať súbor s konfiguráciou?</translation>
+        <source>You have not filled in a valid configuration file for the Quantum vKVM server. Do you want to browse for the configuration file now?</source>
+        <translation>Nezadali ste platný konfiguračný súbor pre server Quantum vKVM. Želáte si teraz vybrať súbor s konfiguráciou?</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="688"/>
-        <source>InputLeap server not found</source>
-        <translation>Server InputLeap nebol nájdený</translation>
+        <source>Quantum vKVM server not found</source>
+        <translation>Server Quantum vKVM nebol nájdený</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="689"/>
-        <source>The executable for the InputLeap server does not exist.</source>
-        <translation>Spustiteľný súbor servera InputLeap neexistuje.</translation>
+        <source>The executable for the Quantum vKVM server does not exist.</source>
+        <translation>Spustiteľný súbor servera Quantum vKVM neexistuje.</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="764"/>
-        <source>InputLeap terminated with an error</source>
-        <translation>InputLeap skončil s chybou</translation>
+        <source>Quantum vKVM terminated with an error</source>
+        <translation>Quantum vKVM skončil s chybou</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="764"/>
-        <source>InputLeap terminated unexpectedly with an exit code of %1.&lt;br&gt;&lt;br&gt;Please see the log output for details.</source>
-        <translation>InputLeap bolo neočakávane ukončený s chybovým kódom %1.&lt;br&gt;&lt;br&gt;Podrobnosti nájdete v súbore s protokolom.</translation>
+        <source>Quantum vKVM terminated unexpectedly with an exit code of %1.&lt;br&gt;&lt;br&gt;Please see the log output for details.</source>
+        <translation>Quantum vKVM bolo neočakávane ukončený s chybovým kódom %1.&lt;br&gt;&lt;br&gt;Podrobnosti nájdete v súbore s protokolom.</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="783"/>
@@ -336,18 +336,18 @@ Do you want to install Bonjour?</source>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="815"/>
-        <source>InputLeap is starting.</source>
-        <translation>InputLeap sa spúšťa.</translation>
+        <source>Quantum vKVM is starting.</source>
+        <translation>Quantum vKVM sa spúšťa.</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="809"/>
-        <source>InputLeap is running.</source>
-        <translation>InputLeap je spustený.</translation>
+        <source>Quantum vKVM is running.</source>
+        <translation>Quantum vKVM je spustený.</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="819"/>
-        <source>InputLeap is not running.</source>
-        <translation>InputLeap nie je spustený.</translation>
+        <source>Quantum vKVM is not running.</source>
+        <translation>Quantum vKVM nie je spustený.</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="870"/>
@@ -358,18 +358,18 @@ Do you want to install Bonjour?</source>
         <location filename="src/MainWindow.cpp" line="1146"/>
         <location filename="src/MainWindow.cpp" line="1225"/>
         <location filename="src/MainWindow.cpp" line="1269"/>
-        <source>InputLeap</source>
-        <translation>InputLeap</translation>
+        <source>Quantum vKVM</source>
+        <translation>Quantum vKVM</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="987"/>
-        <source>Browse for a InputLeap config file</source>
-        <translation>Vybrať súbor s konfiguráciou InputLeap</translation>
+        <source>Browse for a Quantum vKVM config file</source>
+        <translation>Vybrať súbor s konfiguráciou Quantum vKVM</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="408"/>
-        <source>InputLeap is now connected, You can close the config window. InputLeap will remain connected in the background.</source>
-        <translation>InputLeap je pripojený, môžete zavrieť okno s nastaveniami. InputLeap zostane bežať na pozadí.</translation>
+        <source>Quantum vKVM is now connected, You can close the config window. Quantum vKVM will remain connected in the background.</source>
+        <translation>Quantum vKVM je pripojený, môžete zavrieť okno s nastaveniami. Quantum vKVM zostane bežať na pozadí.</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="434"/>
@@ -413,8 +413,8 @@ Ak chcete automaticky dôverovať tomuto otlačku pri ďalších spojeniach, kli
     <name>MainWindow</name>
     <message>
         <location filename="res/MainWindow.ui" line="26"/>
-        <source>InputLeap</source>
-        <translation>InputLeap</translation>
+        <source>Quantum vKVM</source>
+        <translation>Quantum vKVM</translation>
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="90"/>
@@ -499,8 +499,8 @@ Ak chcete automaticky dôverovať tomuto otlačku pri ďalších spojeniach, kli
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="390"/>
-        <source>&amp;About InputLeap...</source>
-        <translation>&amp;O InputLeap...</translation>
+        <source>&amp;About Quantum vKVM...</source>
+        <translation>&amp;O Quantum vKVM...</translation>
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="398"/>
@@ -620,8 +620,8 @@ Ak chcete automaticky dôverovať tomuto otlačku pri ďalších spojeniach, kli
     <name>PluginWizardPage</name>
     <message>
         <location filename="res/PluginWizardPage.ui" line="14"/>
-        <source>Setup InputLeap</source>
-        <translation>Nastaviť InputLeap</translation>
+        <source>Setup Quantum vKVM</source>
+        <translation>Nastaviť Quantum vKVM</translation>
     </message>
     <message>
         <location filename="res/PluginWizardPage.ui" line="101"/>
@@ -674,13 +674,13 @@ Ak chcete automaticky dôverovať tomuto otlačku pri ďalších spojeniach, kli
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="60"/>
-        <source>InputLeap Configurations (*.sgc)</source>
-        <translation>Konfiguračné súbory InputLeap (*.sgc)</translation>
+        <source>Quantum vKVM Configurations (*.sgc)</source>
+        <translation>Konfiguračné súbory Quantum vKVM (*.sgc)</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="67"/>
-        <source>InputLeap Configurations (*.conf)</source>
-        <translation>Konfiguračné súbory InputLeap (*.conf)</translation>
+        <source>Quantum vKVM Configurations (*.conf)</source>
+        <translation>Konfiguračné súbory Quantum vKVM (*.conf)</translation>
     </message>
     <message>
         <location filename="src/main.cpp" line="119"/>
@@ -913,8 +913,8 @@ Ak chcete automaticky dôverovať tomuto otlačku pri ďalších spojeniach, kli
     </message>
     <message>
         <location filename="res/ServerConfigDialog.ui" line="60"/>
-        <source>Configure the layout of your InputLeap server configuration.</source>
-        <translation>Nastaviť rozloženie konfigurácie vášho servera InputLeap.</translation>
+        <source>Configure the layout of your Quantum vKVM server configuration.</source>
+        <translation>Nastaviť rozloženie konfigurácie vášho servera Quantum vKVM.</translation>
     </message>
     <message>
         <location filename="res/ServerConfigDialog.ui" line="73"/>
@@ -1072,17 +1072,17 @@ Dvojitým kliknutím na obrazovku upravíte jej nastavenia.</translation>
     </message>
     <message>
         <location filename="src/SettingsDialog.cpp" line="151"/>
-        <source>Elevate InputLeap</source>
-        <translation>Zvýšiť stupeň oprávnení pre InputLeap</translation>
+        <source>Elevate Quantum vKVM</source>
+        <translation>Zvýšiť stupeň oprávnení pre Quantum vKVM</translation>
     </message>
     <message>
         <location filename="src/SettingsDialog.cpp" line="152"/>
-        <source>Are you sure you want to Elevate InputLeap?
+        <source>Are you sure you want to Elevate Quantum vKVM?
 
-This allows InputLeap to interact with elevated processes and the UAC dialog, but can cause problems with non-elevated processes. Elevate InputLeap only if you really need to.</source>
-        <translation>Naozaj chcete zvýšiť stupeň oprávnení pre InputLeap?
+This allows Quantum vKVM to interact with elevated processes and the UAC dialog, but can cause problems with non-elevated processes. Elevate Quantum vKVM only if you really need to.</source>
+        <translation>Naozaj chcete zvýšiť stupeň oprávnení pre Quantum vKVM?
 
-Toto umožní InputLeap pracovať s procesmi, ktoré majú takisto vyšší stupeň oprávnení a s oknom riadenia používateľských účtov (UAC), ale môže to tiež spôsobiť problémy aplikáciam s bežnými oprávneniami. Túto možnosť by ste mali použiť iba, ak ju skutočne potrebujete.</translation>
+Toto umožní Quantum vKVM pracovať s procesmi, ktoré majú takisto vyšší stupeň oprávnení a s oknom riadenia používateľských účtov (UAC), ale môže to tiež spôsobiť problémy aplikáciam s bežnými oprávneniami. Túto možnosť by ste mali použiť iba, ak ju skutočne potrebujete.</translation>
     </message>
 </context>
 <context>
@@ -1197,8 +1197,8 @@ Toto umožní InputLeap pracovať s procesmi, ktoré majú takisto vyšší stup
     <name>SetupWizard</name>
     <message>
         <location filename="src/SetupWizard.cpp" line="72"/>
-        <source>Setup InputLeap</source>
-        <translation>Nastaviť InputLeap</translation>
+        <source>Setup Quantum vKVM</source>
+        <translation>Nastaviť Quantum vKVM</translation>
     </message>
     <message>
         <location filename="src/SetupWizard.cpp" line="113"/>
@@ -1215,8 +1215,8 @@ Toto umožní InputLeap pracovať s procesmi, ktoré majú takisto vyšší stup
     <name>SetupWizard</name>
     <message>
         <location filename="res/SetupWizard.ui" line="26"/>
-        <source>Setup InputLeap</source>
-        <translation>Nastaviť InputLeap</translation>
+        <source>Setup Quantum vKVM</source>
+        <translation>Nastaviť Quantum vKVM</translation>
     </message>
     <message>
         <location filename="res/SetupWizard.ui" line="30"/>
@@ -1225,13 +1225,13 @@ Toto umožní InputLeap pracovať s procesmi, ktoré majú takisto vyšší stup
     </message>
     <message>
         <location filename="res/SetupWizard.ui" line="39"/>
-        <source>Thanks for installing InputLeap!</source>
-        <translation>Ďakujeme, že ste sa rozhodli nainštalovať InputLeap!</translation>
+        <source>Thanks for installing Quantum vKVM!</source>
+        <translation>Ďakujeme, že ste sa rozhodli nainštalovať Quantum vKVM!</translation>
     </message>
     <message>
         <location filename="res/SetupWizard.ui" line="114"/>
-        <source>InputLeap lets you easily share your mouse and keyboard between multiple computers on your desk, and it&apos;s Free and Open Source. Just move your mouse off the edge of one computer&apos;s screen on to another. You can even share all of your clipboards. All you need is a network connection. InputLeap is cross-platform (works on Windows, Mac OS X and Linux).</source>
-        <translation>InputLeap vám umožní ľahko zdieľať myš a klávesnicu medzi viacerými počítačmi, je zadarmo a má otvorený zdrojový kód. Stačí len presunúť kurzor myši mimo okraj obrazovky jedného počítača a presuniete sa na druhý počítač. Môžete dokonca zdieľať všetky vaše schránky. Všetko, čo potrebujete, je pripojenie k sieti. InputLeap podporuje viacero platforiem (funguje vo Windowse, Mac OS X a Linuxe).</translation>
+        <source>Quantum vKVM lets you easily share your mouse and keyboard between multiple computers on your desk, and it&apos;s Free and Open Source. Just move your mouse off the edge of one computer&apos;s screen on to another. You can even share all of your clipboards. All you need is a network connection. Quantum vKVM is cross-platform (works on Windows, Mac OS X and Linux).</source>
+        <translation>Quantum vKVM vám umožní ľahko zdieľať myš a klávesnicu medzi viacerými počítačmi, je zadarmo a má otvorený zdrojový kód. Stačí len presunúť kurzor myši mimo okraj obrazovky jedného počítača a presuniete sa na druhý počítač. Môžete dokonca zdieľať všetky vaše schránky. Všetko, čo potrebujete, je pripojenie k sieti. Quantum vKVM podporuje viacero platforiem (funguje vo Windowse, Mac OS X a Linuxe).</translation>
     </message>
     <message>
         <location filename="res/SetupWizard.ui" line="125"/>
@@ -1431,8 +1431,8 @@ Odpoveď servera:
     </message>
     <message>
         <location filename="src/ZeroconfService.cpp" line="140"/>
-        <source>InputLeap</source>
-        <translation>InputLeap</translation>
+        <source>Quantum vKVM</source>
+        <translation>Quantum vKVM</translation>
     </message>
     <message>
         <location filename="src/ZeroconfService.cpp" line="141"/>

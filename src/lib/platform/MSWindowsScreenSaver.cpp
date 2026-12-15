@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -32,7 +32,7 @@
 #define SPI_GETSCREENSAVERRUNNING 114
 #endif
 
-namespace inputleap {
+namespace qvkvm {
 
 static const TCHAR* g_isSecureNT = "ScreenSaverIsSecure";
 static const TCHAR* g_isSecure9x = "ScreenSaveUsePassword";
@@ -271,7 +271,7 @@ void MSWindowsScreenSaver::watch_desktop_thread()
         Thread::testCancel();
 
         // wait a bit
-        inputleap::this_thread_sleep(0.2);
+        qvkvm::this_thread_sleep(0.2);
 
         BOOL running;
         SystemParametersInfo(SPI_GETSCREENSAVERRUNNING, 0, &running, 0);
@@ -360,4 +360,4 @@ MSWindowsScreenSaver::isSecure(bool* wasSecureFlagAnInt) const
     return result;
 }
 
-} // namespace inputleap
+} // namespace qvkvm

@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2005 Chris Schoeneman
  *
@@ -19,14 +19,14 @@
 #include "server/InputFilter.h"
 #include "server/Server.h"
 #include "server/PrimaryClient.h"
-#include "inputleap/KeyMap.h"
+#include "qvkvm/KeyMap.h"
 #include "base/EventQueue.h"
 #include "base/Log.h"
 
 #include <cstdlib>
 #include <cstring>
 
-namespace inputleap {
+namespace qvkvm {
 
 // -----------------------------------------------------------------------------
 // Input Filter Condition Classes
@@ -92,8 +92,8 @@ InputFilter::KeystrokeCondition::clone() const
 
 std::string InputFilter::KeystrokeCondition::format() const
 {
-    return inputleap::string::sprintf("keystroke(%s)",
-                            inputleap::KeyMap::formatKey(m_key, m_mask).c_str());
+    return qvkvm::string::sprintf("keystroke(%s)",
+                            qvkvm::KeyMap::formatKey(m_key, m_mask).c_str());
 }
 
 InputFilter::EFilterStatus
@@ -171,11 +171,11 @@ InputFilter::MouseButtonCondition::clone() const
 
 std::string InputFilter::MouseButtonCondition::format() const
 {
-    std::string key = inputleap::KeyMap::formatKey(kKeyNone, m_mask);
+    std::string key = qvkvm::KeyMap::formatKey(kKeyNone, m_mask);
     if (!key.empty()) {
         key += "+";
     }
-    return inputleap::string::sprintf("mousebutton(%s%d)", key.c_str(), m_button);
+    return qvkvm::string::sprintf("mousebutton(%s%d)", key.c_str(), m_button);
 }
 
 InputFilter::EFilterStatus
@@ -227,7 +227,7 @@ InputFilter::ScreenConnectedCondition::clone() const
 
 std::string InputFilter::ScreenConnectedCondition::format() const
 {
-    return inputleap::string::sprintf("connect(%s)", m_screen.c_str());
+    return qvkvm::string::sprintf("connect(%s)", m_screen.c_str());
 }
 
 InputFilter::EFilterStatus
@@ -277,7 +277,7 @@ std::string InputFilter::LockCursorToScreenAction::format() const
 {
     static const char* s_mode[] = { "off", "on", "toggle" };
 
-    return inputleap::string::sprintf("lockCursorToScreen(%s)", s_mode[m_mode]);
+    return qvkvm::string::sprintf("lockCursorToScreen(%s)", s_mode[m_mode]);
 }
 
 void
@@ -314,7 +314,7 @@ InputFilter::SwitchToScreenAction::clone() const
 
 std::string InputFilter::SwitchToScreenAction::format() const
 {
-    return inputleap::string::sprintf("switchToScreen(%s)", m_screen.c_str());
+    return qvkvm::string::sprintf("switchToScreen(%s)", m_screen.c_str());
 }
 
 void
@@ -343,7 +343,7 @@ InputFilter::ToggleScreenAction::clone() const
 
 std::string InputFilter::ToggleScreenAction::format() const
 {
-    return inputleap::string::sprintf("toggleScreen");
+    return qvkvm::string::sprintf("toggleScreen");
 }
 
 void
@@ -380,7 +380,7 @@ std::string InputFilter::SwitchInDirectionAction::format() const
         "down"
     };
 
-    return inputleap::string::sprintf("switchInDirection(%s)", s_names[m_direction]);
+    return qvkvm::string::sprintf("switchInDirection(%s)", s_names[m_direction]);
 }
 
 void
@@ -429,10 +429,10 @@ std::string InputFilter::KeyboardBroadcastAction::format() const
     static const char* s_name = "keyboardBroadcast";
 
     if (m_screens.empty() || m_screens[0] == '*') {
-        return inputleap::string::sprintf("%s(%s)", s_name, s_mode[m_mode]);
+        return qvkvm::string::sprintf("%s(%s)", s_name, s_mode[m_mode]);
     }
     else {
-        return inputleap::string::sprintf("%s(%s,%.*s)", s_name, s_mode[m_mode],
+        return qvkvm::string::sprintf("%s(%s,%.*s)", s_name, s_mode[m_mode],
                             static_cast<int>(m_screens.size()) - 2,
                             m_screens.c_str() + 1);
     }
@@ -479,18 +479,18 @@ std::string InputFilter::KeystrokeAction::format() const
     const char* type = formatName();
 
     if (info_.screens_.empty()) {
-        return inputleap::string::sprintf("%s(%s)", type,
-                            inputleap::KeyMap::formatKey(info_.m_key, info_.m_mask).c_str());
+        return qvkvm::string::sprintf("%s(%s)", type,
+                            qvkvm::KeyMap::formatKey(info_.m_key, info_.m_mask).c_str());
     }
     else if (info_.screens_ == "*") {
-        return inputleap::string::sprintf("%s(%s,*)", type,
-                            inputleap::KeyMap::formatKey(info_.m_key, info_.m_mask).c_str());
+        return qvkvm::string::sprintf("%s(%s,*)", type,
+                            qvkvm::KeyMap::formatKey(info_.m_key, info_.m_mask).c_str());
     }
     else {
         // the screens are stored as ":a:b:"; written as "a:b", the way they
         // are read and as keyboardBroadcast writes them
-        return inputleap::string::sprintf("%s(%s,%.*s)", type,
-                            inputleap::KeyMap::formatKey(info_.m_key, info_.m_mask).c_str(),
+        return qvkvm::string::sprintf("%s(%s,%.*s)", type,
+                            qvkvm::KeyMap::formatKey(info_.m_key, info_.m_mask).c_str(),
                             static_cast<int>(info_.screens_.size()) - 2,
                             info_.screens_.c_str() + 1);
     }
@@ -541,8 +541,8 @@ std::string InputFilter::MouseButtonAction::format() const
 {
     const char* type = formatName();
 
-    std::string key = inputleap::KeyMap::formatKey(kKeyNone, button_info_.m_mask);
-    return inputleap::string::sprintf("%s(%s%s%d)", type,
+    std::string key = qvkvm::KeyMap::formatKey(kKeyNone, button_info_.m_mask);
+    return qvkvm::string::sprintf("%s(%s%s%d)", type,
                             key.c_str(), key.empty() ? "" : "+",
                             button_info_.m_button);
 }
@@ -968,4 +968,4 @@ bool are_rules_equal(const std::vector<InputFilter::Rule>& rules1,
     return list1 == list2;
 }
 
-} // namespace inputleap
+} // namespace qvkvm

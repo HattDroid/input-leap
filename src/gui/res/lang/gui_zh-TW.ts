@@ -3,8 +3,8 @@
     <name>AboutDialog</name>
     <message>
         <location filename="res/AboutDialog.ui" line="38"/>
-        <source>About InputLeap</source>
-        <translation type="finished">關於InputLeap...</translation>
+        <source>About Quantum vKVM</source>
+        <translation type="finished">關於Quantum vKVM...</translation>
     </message>
     <message utf8="true">
         <location filename="res/AboutDialog.ui" line="53"/>
@@ -12,7 +12,7 @@
 Keyboard and mouse sharing application. Cross platform and open source.&lt;br /&gt;&lt;br /&gt;
 Copyright © 2012-2016 Symless Ltd.&lt;br /&gt;
 Copyright © 2002-2012 Chris Schoeneman, Nick Bolton, Volker Lanz.&lt;br /&gt;&lt;br /&gt;
-InputLeap is released under the GNU General Public License (GPLv2).&lt;br /&gt;&lt;br /&gt;
+Quantum vKVM is released under the GNU General Public License (GPLv2).&lt;br /&gt;&lt;br /&gt;
 InputLeap is based on CosmoSynergy by Richard Lee and Adam Feder.&lt;br /&gt;
 The InputLeap GUI is based on QSynergy by Volker Lanz.&lt;br /&gt;&lt;br /&gt;
 Visit our website for help and info (symless.com).
@@ -21,7 +21,7 @@ Visit our website for help and info (symless.com).
 Keyboard and mouse sharing application. Cross platform and open source.&lt;br /&gt;&lt;br /&gt;
 Copyright © 2012-2016 Symless Ltd.&lt;br /&gt;
 Copyright © 2002-2012 Chris Schoeneman, Nick Bolton, Volker Lanz.&lt;br /&gt;&lt;br /&gt;
-InputLeap is released under the GNU General Public License (GPLv2).&lt;br /&gt;&lt;br /&gt;
+Quantum vKVM is released under the GNU General Public License (GPLv2).&lt;br /&gt;&lt;br /&gt;
 InputLeap is based on CosmoSynergy by Richard Lee and Adam Feder.&lt;br /&gt;
 The InputLeap GUI is based on QSynergy by Volker Lanz.&lt;br /&gt;&lt;br /&gt;
 Visit our website for help and info (symless.com).
@@ -204,7 +204,7 @@ Visit our website for help and info (symless.com).
         <location filename="src/MainWindow.cpp" line="364"/>
         <source>&lt;p&gt;Your version of InputLeap is out of date. Version &lt;b&gt;%1&lt;/b&gt; is now available to &lt;a href=&quot;%2&quot;&gt;download&lt;/a&gt;.&lt;/p&gt;</source>
         <oldsource>&lt;p&gt;Version %1 is now available, &lt;a href=&quot;%2&quot;&gt;visit website&lt;/a&gt;.&lt;/p&gt;</oldsource>
-        <translation type="finished">&lt;p&gt;你的InputLeap版本已經太舊， 版本 &lt;b&gt;%1&lt;/b&gt;已經可以至 &lt;a href=&quot;%2&quot;&gt;下載&lt;/a&gt;。&lt;/p&gt;</translation>
+        <translation type="finished">&lt;p&gt;你的Quantum vKVM版本已經太舊， 版本 &lt;b&gt;%1&lt;/b&gt;已經可以至 &lt;a href=&quot;%2&quot;&gt;下載&lt;/a&gt;。&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="577"/>
@@ -218,13 +218,13 @@ Visit our website for help and info (symless.com).
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="596"/>
-        <source>InputLeap client not found</source>
-        <translation type="finished">找不到InputLeap客戶端</translation>
+        <source>Quantum vKVM client not found</source>
+        <translation type="finished">找不到Quantum vKVM客戶端</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="597"/>
-        <source>The executable for the InputLeap client does not exist.</source>
-        <translation type="finished">InputLeap客戶端執行檔不存在。</translation>
+        <source>The executable for the Quantum vKVM client does not exist.</source>
+        <translation type="finished">Quantum vKVM客戶端執行檔不存在。</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="625"/>
@@ -233,8 +233,8 @@ Visit our website for help and info (symless.com).
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="626"/>
-        <source>Please fill in a hostname for the InputLeap client to connect to.</source>
-        <translation type="finished">請輸入InputLeap客戶端要連接的電腦名稱。</translation>
+        <source>Please fill in a hostname for the Quantum vKVM client to connect to.</source>
+        <translation type="finished">請輸入Quantum vKVM客戶端要連接的電腦名稱。</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="646"/>
@@ -243,8 +243,8 @@ Visit our website for help and info (symless.com).
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="646"/>
-        <source>The temporary configuration file required to start InputLeap can not be written.</source>
-        <translation type="finished">無法寫入用以啟動InputLeap的暫存設定檔</translation>
+        <source>The temporary configuration file required to start Quantum vKVM can not be written.</source>
+        <translation type="finished">無法寫入用以啟動Quantum vKVM的暫存設定檔</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="659"/>
@@ -253,28 +253,28 @@ Visit our website for help and info (symless.com).
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="660"/>
-        <source>You have not filled in a valid configuration file for the InputLeap server. Do you want to browse for the configuration file now?</source>
-        <translation type="finished">你沒有輸入有效的InputLeap伺服器設定檔，你需要現在瀏覽設定檔嗎？</translation>
+        <source>You have not filled in a valid configuration file for the Quantum vKVM server. Do you want to browse for the configuration file now?</source>
+        <translation type="finished">你沒有輸入有效的Quantum vKVM伺服器設定檔，你需要現在瀏覽設定檔嗎？</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="688"/>
-        <source>InputLeap server not found</source>
-        <translation type="finished">找不到InputLeap伺服器</translation>
+        <source>Quantum vKVM server not found</source>
+        <translation type="finished">找不到Quantum vKVM伺服器</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="689"/>
-        <source>The executable for the InputLeap server does not exist.</source>
-        <translation type="finished">InputLeap伺服器執行檔不存在。</translation>
+        <source>The executable for the Quantum vKVM server does not exist.</source>
+        <translation type="finished">Quantum vKVM伺服器執行檔不存在。</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="764"/>
-        <source>InputLeap terminated with an error</source>
-        <translation type="finished">InputLeap遇到錯誤，停止運作</translation>
+        <source>Quantum vKVM terminated with an error</source>
+        <translation type="finished">Quantum vKVM遇到錯誤，停止運作</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="764"/>
-        <source>InputLeap terminated unexpectedly with an exit code of %1.&lt;br&gt;&lt;br&gt;Please see the log output for details.</source>
-        <translation type="finished">InputLeap遇到錯誤，停止運作，錯誤碼 %1&lt;br&gt;&lt;br&gt;詳細情況可參考記錄日誌。</translation>
+        <source>Quantum vKVM terminated unexpectedly with an exit code of %1.&lt;br&gt;&lt;br&gt;Please see the log output for details.</source>
+        <translation type="finished">Quantum vKVM遇到錯誤，停止運作，錯誤碼 %1&lt;br&gt;&lt;br&gt;詳細情況可參考記錄日誌。</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="783"/>
@@ -322,18 +322,18 @@ Do you want to install Bonjour?</source>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="815"/>
-        <source>InputLeap is starting.</source>
-        <translation type="finished">InputLeap正在啟動中。</translation>
+        <source>Quantum vKVM is starting.</source>
+        <translation type="finished">Quantum vKVM正在啟動中。</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="809"/>
-        <source>InputLeap is running.</source>
-        <translation type="finished">InputLeap正在運作中。</translation>
+        <source>Quantum vKVM is running.</source>
+        <translation type="finished">Quantum vKVM正在運作中。</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="819"/>
-        <source>InputLeap is not running.</source>
-        <translation type="finished">InputLeap不在運作中。</translation>
+        <source>Quantum vKVM is not running.</source>
+        <translation type="finished">Quantum vKVM不在運作中。</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="870"/>
@@ -344,17 +344,17 @@ Do you want to install Bonjour?</source>
         <location filename="src/MainWindow.cpp" line="1146"/>
         <location filename="src/MainWindow.cpp" line="1225"/>
         <location filename="src/MainWindow.cpp" line="1269"/>
-        <source>InputLeap</source>
-        <translation type="finished">InputLeap</translation>
+        <source>Quantum vKVM</source>
+        <translation type="finished">Quantum vKVM</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="987"/>
-        <source>Browse for a InputLeap config file</source>
+        <source>Browse for a Quantum vKVM config file</source>
         <translation type="finished">瀏覽以選擇設定檔</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="408"/>
-        <source>InputLeap is now connected, You can close the config window. InputLeap will remain connected in the background.</source>
+        <source>Quantum vKVM is now connected, You can close the config window. Quantum vKVM will remain connected in the background.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -393,8 +393,8 @@ To automatically trust this fingerprint for future connections, click Yes. To re
     <name>MainWindow</name>
     <message>
         <location filename="res/MainWindow.ui" line="26"/>
-        <source>InputLeap</source>
-        <translation type="finished">InputLeap</translation>
+        <source>Quantum vKVM</source>
+        <translation type="finished">Quantum vKVM</translation>
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="90"/>
@@ -479,8 +479,8 @@ To automatically trust this fingerprint for future connections, click Yes. To re
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="390"/>
-        <source>&amp;About InputLeap...</source>
-        <translation type="finished">關於InputLeap...</translation>
+        <source>&amp;About Quantum vKVM...</source>
+        <translation type="finished">關於Quantum vKVM...</translation>
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="398"/>
@@ -599,8 +599,8 @@ To automatically trust this fingerprint for future connections, click Yes. To re
     <name>PluginWizardPage</name>
     <message>
         <location filename="res/PluginWizardPage.ui" line="14"/>
-        <source>Setup InputLeap</source>
-        <translation type="finished">設定InputLeap</translation>
+        <source>Setup Quantum vKVM</source>
+        <translation type="finished">設定Quantum vKVM</translation>
     </message>
     <message>
         <location filename="res/PluginWizardPage.ui" line="101"/>
@@ -653,13 +653,13 @@ To automatically trust this fingerprint for future connections, click Yes. To re
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="60"/>
-        <source>InputLeap Configurations (*.sgc)</source>
-        <translation type="finished">InputLeap 設定檔 (*.sgc)</translation>
+        <source>Quantum vKVM Configurations (*.sgc)</source>
+        <translation type="finished">Quantum vKVM 設定檔 (*.sgc)</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="67"/>
-        <source>InputLeap Configurations (*.conf)</source>
-        <translation type="finished">InputLeap 設定檔 (*.conf)</translation>
+        <source>Quantum vKVM Configurations (*.conf)</source>
+        <translation type="finished">Quantum vKVM 設定檔 (*.conf)</translation>
     </message>
     <message>
         <location filename="src/main.cpp" line="119"/>
@@ -892,8 +892,8 @@ To automatically trust this fingerprint for future connections, click Yes. To re
     </message>
     <message>
         <location filename="res/ServerConfigDialog.ui" line="60"/>
-        <source>Configure the layout of your InputLeap server configuration.</source>
-        <translation type="finished">設定InputLeap伺服器設定佈局</translation>
+        <source>Configure the layout of your Quantum vKVM server configuration.</source>
+        <translation type="finished">設定Quantum vKVM伺服器設定佈局</translation>
     </message>
     <message>
         <location filename="res/ServerConfigDialog.ui" line="73"/>
@@ -1051,16 +1051,16 @@ Double click on a screen to edit its settings.</source>
     </message>
     <message>
         <location filename="src/SettingsDialog.cpp" line="151"/>
-        <source>Elevate InputLeap</source>
-        <translation type="finished">以管理員身份使用 InputLeap</translation>
+        <source>Elevate Quantum vKVM</source>
+        <translation type="finished">以管理員身份使用 Quantum vKVM</translation>
     </message>
     <message>
         <location filename="src/SettingsDialog.cpp" line="152"/>
-        <source>Are you sure you want to Elevate InputLeap?
+        <source>Are you sure you want to Elevate Quantum vKVM?
 
-This allows InputLeap to interact with elevated processes and the UAC dialog, but can cause problems with non-elevated processes. Elevate InputLeap only if you really need to.</source>
-        <translation type="finished">你是否肯定以管理員身份使用 InputLeap ?
-這將會容許 InputLeap 接觸系統程序及 UAC 使用者帳戶控制，但可能會與非管理員身份執行的程式發生問題。請認真考慮。</translation>
+This allows Quantum vKVM to interact with elevated processes and the UAC dialog, but can cause problems with non-elevated processes. Elevate Quantum vKVM only if you really need to.</source>
+        <translation type="finished">你是否肯定以管理員身份使用 Quantum vKVM ?
+這將會容許 Quantum vKVM 接觸系統程序及 UAC 使用者帳戶控制，但可能會與非管理員身份執行的程式發生問題。請認真考慮。</translation>
     </message>
 </context>
 <context>
@@ -1175,8 +1175,8 @@ This allows InputLeap to interact with elevated processes and the UAC dialog, bu
     <name>SetupWizard</name>
     <message>
         <location filename="src/SetupWizard.cpp" line="72"/>
-        <source>Setup InputLeap</source>
-        <translation type="finished">設定InputLeap</translation>
+        <source>Setup Quantum vKVM</source>
+        <translation type="finished">設定Quantum vKVM</translation>
     </message>
     <message>
         <location filename="src/SetupWizard.cpp" line="113"/>
@@ -1193,8 +1193,8 @@ This allows InputLeap to interact with elevated processes and the UAC dialog, bu
     <name>SetupWizard</name>
     <message>
         <location filename="res/SetupWizard.ui" line="26"/>
-        <source>Setup InputLeap</source>
-        <translation type="finished">設定InputLeap</translation>
+        <source>Setup Quantum vKVM</source>
+        <translation type="finished">設定Quantum vKVM</translation>
     </message>
     <message>
         <location filename="res/SetupWizard.ui" line="30"/>
@@ -1203,13 +1203,13 @@ This allows InputLeap to interact with elevated processes and the UAC dialog, bu
     </message>
     <message>
         <location filename="res/SetupWizard.ui" line="39"/>
-        <source>Thanks for installing InputLeap!</source>
-        <translation type="finished">感謝您安裝InputLeap!</translation>
+        <source>Thanks for installing Quantum vKVM!</source>
+        <translation type="finished">感謝您安裝Quantum vKVM!</translation>
     </message>
     <message>
         <location filename="res/SetupWizard.ui" line="114"/>
-        <source>InputLeap lets you easily share your mouse and keyboard between multiple computers on your desk, and it's Free and Open Source. Just move your mouse off the edge of one computer's screen on to another. You can even share all of your clipboards. All you need is a network connection. InputLeap is cross-platform (works on Windows, Mac OS X and Linux).</source>
-        <translation type="finished">InputLeap是能讓您於多台電腦之間共享一組鍵盤與滑鼠的自由、開源軟體。您只須將滑鼠移出電腦螢幕邊緣就能遊走於不同電腦之間，甚至能共用每台電腦的系統剪貼簿。這些功能僅需依靠一條網路線連結，而且InputLeap是跨平台的（可於Windows、Mac OS X及Linux上執行）。</translation>
+        <source>Quantum vKVM lets you easily share your mouse and keyboard between multiple computers on your desk, and it's Free and Open Source. Just move your mouse off the edge of one computer's screen on to another. You can even share all of your clipboards. All you need is a network connection. Quantum vKVM is cross-platform (works on Windows, Mac OS X and Linux).</source>
+        <translation type="finished">Quantum vKVM是能讓您於多台電腦之間共享一組鍵盤與滑鼠的自由、開源軟體。您只須將滑鼠移出電腦螢幕邊緣就能遊走於不同電腦之間，甚至能共用每台電腦的系統剪貼簿。這些功能僅需依靠一條網路線連結，而且Quantum vKVM是跨平台的（可於Windows、Mac OS X及Linux上執行）。</translation>
     </message>
     <message>
         <location filename="res/SetupWizard.ui" line="125"/>
@@ -1393,8 +1393,8 @@ Server response:
     </message>
     <message>
         <location filename="src/ZeroconfService.cpp" line="140"/>
-        <source>InputLeap</source>
-        <translation type="finished">InputLeap</translation>
+        <source>Quantum vKVM</source>
+        <translation type="finished">Quantum vKVM</translation>
     </message>
     <message>
         <location filename="src/ZeroconfService.cpp" line="141"/>

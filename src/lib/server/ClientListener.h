@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2004 Chris Schoeneman
  *
@@ -29,7 +29,7 @@
 #include <memory>
 #include <set>
 
-namespace inputleap {
+namespace qvkvm {
 
 class ClientProxy;
 class ClientProxyUnknown;
@@ -91,4 +91,4 @@ private:
     UniquePtrContainer<IDataSocket> client_sockets_;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

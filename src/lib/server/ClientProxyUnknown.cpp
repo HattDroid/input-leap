@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2004 Chris Schoeneman
  *
@@ -22,17 +22,17 @@
 #include "base/ELevel.h"
 #include "server/Server.h"
 #include "server/ClientProxy1_6.h"
-#include "inputleap/protocol_types.h"
-#include "inputleap/ProtocolUtil.h"
-#include "inputleap/Exceptions.h"
+#include "qvkvm/protocol_types.h"
+#include "qvkvm/ProtocolUtil.h"
+#include "qvkvm/Exceptions.h"
 #include "io/IStream.h"
 #include "io/XIO.h"
 #include "base/Log.h"
 #include "base/IEventQueue.h"
 
-namespace inputleap {
+namespace qvkvm {
 
-ClientProxyUnknown::ClientProxyUnknown(std::unique_ptr<inputleap::IStream> stream,
+ClientProxyUnknown::ClientProxyUnknown(std::unique_ptr<qvkvm::IStream> stream,
                                        double timeout, Server* server, IEventQueue* events) :
     stream_(std::move(stream)),
     m_proxy(nullptr),
@@ -251,4 +251,4 @@ void ClientProxyUnknown::handle_ready()
     sendSuccess();
 }
 
-} // namespace inputleap
+} // namespace qvkvm

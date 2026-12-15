@@ -1,5 +1,5 @@
 /*
-    InputLeap -- mouse and keyboard sharing utility
+    Quantum vKVM -- mouse and keyboard sharing utility
     Copyright (C) InputLeap contributors
 
     This package is free software; you can redistribute it and/or
@@ -21,7 +21,7 @@
 #include <algorithm>
 #include <fstream>
 
-namespace inputleap {
+namespace qvkvm {
 
 void FingerprintDatabase::read(const fs::path& path)
 {
@@ -138,4 +138,4 @@ std::string FingerprintDatabase::to_db_line(const FingerprintData& fingerprint)
     return "v2:" + fingerprint.algorithm + ":" + string::to_hex(fingerprint.data, 2);
 }
 
-} // namespace inputleap
+} // namespace qvkvm

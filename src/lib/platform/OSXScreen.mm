@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2004 Chris Schoeneman
  *
@@ -28,9 +28,9 @@
 #include "platform/OSXDragSimulator.h"
 #include "platform/OSXMediaKeySupport.h"
 #include "platform/OSXPasteboardPeeker.h"
-#include "inputleap/Clipboard.h"
-#include "inputleap/KeyMap.h"
-#include "inputleap/ClientApp.h"
+#include "qvkvm/Clipboard.h"
+#include "qvkvm/KeyMap.h"
+#include "qvkvm/ClientApp.h"
 #include "mt/Thread.h"
 #include "arch/XArch.h"
 #include "base/Log.h"
@@ -43,12 +43,12 @@
 #include <IOKit/hidsystem/event_status_driver.h>
 #include <AppKit/NSEvent.h>
 
-namespace inputleap {
+namespace qvkvm {
 
 // This isn't in any Apple SDK that I know of as of yet.
-constexpr int INPUT_LEAP_EVENT_MOUSE_SCROLL = 11;
-constexpr int INPUT_LEAP_MOUSE_SCROLL_AXIS_X = 'saxx';
-constexpr int INPUT_LEAP_MOUSE_SCROLL_AXIS_Y = 'saxy';
+constexpr int QVKVM_EVENT_MOUSE_SCROLL = 11;
+constexpr int QVKVM_MOUSE_SCROLL_AXIS_X = 'saxx';
+constexpr int QVKVM_MOUSE_SCROLL_AXIS_Y = 'saxy';
 
 enum {
 	kCarbonLoopWaitTimeout = 10
@@ -286,7 +286,7 @@ void OSXScreen::getCursorCenter(std::int32_t& x, std::int32_t& y) const
 
 std::uint32_t OSXScreen::registerHotKey(KeyID key, KeyModifierMask mask)
 {
-    // get mac virtual key and modifier mask matching InputLeap key and mask
+    // get mac virtual key and modifier mask matching Quantum vKVM key and mask
 	std::uint32_t macKey, macMask;
     if (!m_keyState->map_hot_key_to_mac(key, mask, macKey, macMask)) {
 		LOG_DEBUG("could not map hotkey id=%04x mask=%04x", key, mask);
@@ -328,13 +328,13 @@ std::uint32_t OSXScreen::registerHotKey(KeyID key, KeyModifierMask mask)
 	if (!okay) {
 		m_oldHotKeyIDs.push_back(id);
 		m_hotKeyToIDMap.erase(HotKeyItem(macKey, macMask));
-		LOG_WARN("failed to register hotkey %s (id=%04x mask=%04x)", inputleap::KeyMap::formatKey(key, mask).c_str(), key, mask);
+		LOG_WARN("failed to register hotkey %s (id=%04x mask=%04x)", qvkvm::KeyMap::formatKey(key, mask).c_str(), key, mask);
 		return 0;
 	}
 
 	m_hotKeys.insert(std::make_pair(id, HotKeyItem(ref, macKey, macMask)));
 
-	LOG_DEBUG("registered hotkey %s (id=%04x mask=%04x) as id=%d", inputleap::KeyMap::formatKey(key, mask).c_str(), key, mask, id);
+	LOG_DEBUG("registered hotkey %s (id=%04x mask=%04x) as id=%d", qvkvm::KeyMap::formatKey(key, mask).c_str(), key, mask, id);
 	return id;
 }
 
@@ -506,14 +506,14 @@ OSXScreen::fakeMouseButton(ButtonID id, bool press)
     // This will allow for higher than triple click but the quartz documentation
     // does not specify that this should be limited to triple click
     if (press) {
-        if ((inputleap::current_time_seconds() - m_lastClickTime) <= clickTime && diff <= maxDiff) {
+        if ((qvkvm::current_time_seconds() - m_lastClickTime) <= clickTime && diff <= maxDiff) {
             m_clickState++;
         }
         else {
             m_clickState = 1;
         }
 
-        m_lastClickTime = inputleap::current_time_seconds();
+        m_lastClickTime = qvkvm::current_time_seconds();
     }
 
     if (m_clickState == 1) {
@@ -556,9 +556,9 @@ void OSXScreen::get_drop_target_thread()
     char* cstr = nullptr;
 
 	// wait for 5 secs for the drop destinaiton string to be filled.
-    std::uint32_t timeout = inputleap::current_time_seconds() + 5;
+    std::uint32_t timeout = qvkvm::current_time_seconds() + 5;
 
-    while (inputleap::current_time_seconds() < timeout) {
+    while (qvkvm::current_time_seconds() < timeout) {
 		CFStringRef cfstr = getCocoaDropTarget();
 		cstr = CFStringRefToUTF8String(cfstr);
 		CFRelease(cfstr);
@@ -566,7 +566,7 @@ void OSXScreen::get_drop_target_thread()
         if (cstr != nullptr) {
 			break;
 		}
-		inputleap::this_thread_sleep(.1f);
+		qvkvm::this_thread_sleep(.1f);
 	}
 
     if (cstr != nullptr) {
@@ -816,7 +816,7 @@ OSXScreen::enter()
 		}
 
 		// IOKit API for declaring a power management assertion
-		IOPMAssertionDeclareUserActivity(CFSTR("Input Leap - entering screen"), kIOPMUserActiveLocal, &assertionID);
+		IOPMAssertionDeclareUserActivity(CFSTR("Quantum vKVM - entering screen"), kIOPMUserActiveLocal, &assertionID);
 
 		avoidSupression();
 	}
@@ -962,19 +962,19 @@ void OSXScreen::handle_system_event(const Event& event)
 	switch (eventClass) {
 	case kEventClassMouse:
 		switch (GetEventKind(*carbonEvent)) {
-        case INPUT_LEAP_EVENT_MOUSE_SCROLL:
+        case QVKVM_EVENT_MOUSE_SCROLL:
 		{
 			OSStatus r;
 			long xScroll;
 			long yScroll;
 
 			// get scroll amount
-            r = GetEventParameter(*carbonEvent, INPUT_LEAP_MOUSE_SCROLL_AXIS_X,
+            r = GetEventParameter(*carbonEvent, QVKVM_MOUSE_SCROLL_AXIS_X,
                                   typeSInt32, nullptr, sizeof(xScroll), nullptr, &xScroll);
 			if (r != noErr) {
 				xScroll = 0;
 			}
-            r = GetEventParameter(*carbonEvent, INPUT_LEAP_MOUSE_SCROLL_AXIS_Y,
+            r = GetEventParameter(*carbonEvent, QVKVM_MOUSE_SCROLL_AXIS_Y,
                                   typeSInt32, nullptr, sizeof(yScroll), nullptr, &yScroll);
 			if (r != noErr) {
 				yScroll = 0;
@@ -1813,7 +1813,7 @@ OSXScreen::HotKeyItem::operator<(const HotKeyItem& x) const
 }
 
 // Quartz event tap support for the secondary display. This makes sure that we
-// will show the cursor if a local event comes in while InputLeap has the cursor
+// will show the cursor if a local event comes in while Quantum vKVM has the cursor
 // off the screen.
 CGEventRef
 OSXScreen::handleCGInputEventSecondary(
@@ -2081,4 +2081,4 @@ avoidHesitatingCursor()
 
 #pragma GCC diagnostic error "-Wdeprecated-declarations"
 
-} // namespace inputleap
+} // namespace qvkvm

@@ -1,145 +1,85 @@
-# Input Leap
+# Quantum vKVM
 
-<!-- add badges: flatpak, snap, GitHub Actions -->
+Quantum vKVM is an AI-maintained version of [InputLeap](https://github.com/input-leap/input-leap).
+It aims to fix all of InputLeap's bugs and optimise everything it can, while
+keeping it simple: one keyboard and mouse, several computers.
 
-### Contact info:
+It works like a software KVM switch. Move the mouse off the edge of one screen
+and it continues on the next computer, with the keyboard and clipboard
+following it.
 
-- `#inputleap` on LiberaChat IRC network, for support with Input Leap.
-- `#inputleap-dev` on LiberaChat IRC network, for discussing development of Input Leap.
+## Relationship to InputLeap
 
-### What is it?
+- Same network protocol and configuration file format, so it still talks to
+  InputLeap peers.
+- Its own names: the programs are `qvkvm` (GUI), `qvkvms` (server), `qvkvmc`
+  (client) and `qvkvmd` (Windows service); settings and data live under
+  `QuantumvKVM`. On first start it offers to import an InputLeap or Barrier
+  setup (settings, certificate and trusted computers), and you can do it later
+  from the menu. See [doc/importing-old-settings.md](doc/importing-old-settings.md).
+  The Windows installer replaces the InputLeap service.
+- What's different is the code: reliability fixes (clipboard, stuck modifier
+  keys, drag and drop, disconnects, leaks, threading), lower memory and CPU use,
+  and dead code removed.
 
-Input Leap is software that mimics the functionality of a KVM switch, which
-historically would allow you to use a single keyboard and mouse to control
-multiple computers by physically turning a dial on the box to switch the machine
-you're controlling at any given moment. Input Leap does this in software, allowing
-you to tell it which machine to control by moving your mouse to the edge of the
-screen, or by using a keypress to switch focus to a different system.
+The code is reviewed and changed with an AI assistant, and every build is tested
+on real machines before it's marked good.
 
-At the moment, Input Leap is not compatible with Synergy.
+## Platforms
 
-Input Leap needs to be installed on all machines that will share keyboard and
-mouse.
+| Platform | Status |
+| --- | --- |
+| Windows 10 / 11 (64-bit) | Tested |
+| Linux, X11 | Tested |
+| Linux, Wayland (via `libei` / portal) | Supported; clipboard sharing not available |
+| macOS | Code kept from InputLeap, not tested here |
 
-### What's different?
+## Usage
 
-Whereas Synergy has moved beyond its goals from the 1.x era, Input Leap aims to
-maintain that simplicity. Input Leap will let you use your keyboard and mouse
-from one computer to control one or more other computers.
+1. Install and run Quantum vKVM on every computer that will share the keyboard
+   and mouse.
+2. On the computer with the keyboard and mouse, choose **Server**.
+3. Click **Configure server** and drag a screen onto the grid for each client.
+   Each screen name must exactly match (case-sensitive) the name shown in that
+   client's window.
+4. On each client, choose **Client**, enter the server's IP address (or use
+   auto configuration), and click **Start**.
 
-Clipboard sharing is supported (**Note:** Not currently supported on Linux/Wayland).
+The status line on each machine shows when it's running and connected.
 
-That's it.
+- Scroll Lock on the server keeps the mouse on the current screen.
+- To start with a saved configuration from the command line, use
+  `qvkvms --config <path>`.
+- Example configurations are in [`doc/`](doc/).
 
-### Project goals
+## Building
 
-Hassle-free reliability. We are users, too. Input Leap was created so that we could
-solve the issues we had with Synergy and then share these fixes with other
-users.
+You need CMake 3.21 or newer, a C++17 compiler, Qt 6 (or Qt 5), and OpenSSL.
+On Linux you also need the X11 development libraries (Xtst, Xinerama, Xrandr,
+ICE, SM) and Avahi's `dns_sd` compatibility library. For Wayland you also need
+`libei` and `libportal`.
 
-Compatibility. We use more than one operating system and you probably do, too.
-Windows, macOS, Linux, FreeBSD... Input Leap should "just work".
+```sh
+git submodule update --init --recursive
+cmake -B build -DCMAKE_BUILD_TYPE=Release   # add -DQVKVM_BUILD_LIBEI=ON for Wayland
+cmake --build build --parallel
+```
 
-Communication. Everything we do is in the open. Our issue tracker will let you
-see if others are having the same problem you're having and will allow you to
-add additional information. You will also be able to see when progress is made
-and how the issue gets resolved.
+`clean_build.sh` (Linux) and `clean_build.ps1` (Windows) do the same from a
+fresh build directory. The GitHub Actions workflows build Windows installers
+and Linux packages, and run the tests.
 
-### Usage
+## Reporting bugs
 
-1. Install and run Input Leap on each machine that will be sharing.
-2. On the machine with the keyboard and mouse, make it the server.
-3. Click the "Configure server" button and drag a new screen onto the grid for
-    each client machine.
-4. Ensure the "screen name" matches exactly (case-sensitive) for each configured
-    screen -- the clients' Input Leap windows will tell you their screen names
-    (just above the server IP).
-5. On the client(s), put in the server machine's IP address (or use Bonjour/auto
-    configuration when prompted) and "start" them.
+Please open an issue on [the issue tracker](https://github.com/HattDroid/input-leap/issues)
+and fill in the template. A log at DEBUG level or higher from both sides makes
+problems much easier to fix.
 
-You should see `Input Leap is running` on both server and clients.
+## Licence and credits
 
-You should now be able to move the mouse between all the screens as if they were
-the same machine.
+Quantum vKVM is released under the GNU General Public License v2. See
+[LICENSE](LICENSE).
 
-Note that if the keyboard's Scroll Lock is active then this will prevent the
-mouse from switching screens.
-
-To find information about configuring Input Leap look at the
-[wiki](https://github.com/input-leap/input-leap/wiki)
-
-### Contact & support
-
-Please be aware that the *only* way to draw our attention to a bug is to create
-a new issue in [the issue tracker](https://github.com/input-leap/input-leap/issues).
-
-Always follow the template, it's there for a reason. Failure to do so will
-inevitably result in a delay in the issue being fixed!
-
-Please also see the IRC channels at the top of the README for other methods of
-support.
-
-### Contributions
-
-At this time we are looking for developers to help fix the issues found in the
-issue tracker.
-
-Submit pull requests once you've polished up your patch and we'll review and
-possibly merge it.
-
-Most pull requests will need to include a release note.
-
-See `doc/newsfragments/README.md` for documentation of how to do that.
-
-## Distro specific packages
-
-While not a comprehensive list, [repology](https://repology.org/project/input-leap/versions) provides a decent list of distro
-specific packages.
-
-[![Packaging status](https://repology.org/badge/vertical-allrepos/input-leap.svg)](https://repology.org/project/input-leap/versions)
-
-<!-- TODO: Move the FAQ to the wiki, link here. Keep the README short and simple. -->
-
-## FAQ - Frequently Asked Questions
-
-**Q: Input Leap vs. barrier?**
-
-> A: Input Leap is a fork of barrier, by **barrier's active maintainers**. See [issue #1414](https://github.com/input-leap/input-leap/issues/1414)
->    for more details. Currently, barrier is considered unmaintained.
-
-**Q: Does drag and drop work on linux?**
-
-> A: No *(see [#855](https://github.com/input-leap/input-leap/issues/855) if you'd like to change that)*
-
-**Q: What OSes are supported?**
-
-> A: The [most recent release](https://github.com/input-leap/input-leap/releases/latest) of Input Leap is known to work on:
->  - Windows 10, and 11
->  - macOS *(previously known as OS X or Mac OS X)*
->    - 10.12 and newer
->  - Linux
->  - FreeBSD
->  - OpenBSD
-
-**Q: Are 32-bit versions of Windows supported?**
-
-> A: No
-
-__Q: Is it possible to use Input Leap on Mac OS X / OS X versions prior to 10.12?__
-
-> A: No
-
-**Q: How do I load my configuration on startup?**
-
-> A: Start the binary with the argument `--config <path_to_saved_configuration>`
-
-
-**Q: Are there any other significant limitations with the current version of Input Leap?**
-
-> A: Currently:
->    - Input Leap currently has limited UTF-8 support; issues have been reported with processing various languages.
->      - *(see [#860](https://github.com/input-leap/input-leap/issues/860))*
->    - Clipboard sharing is not currently supported on Linux/Wayland.
->    - AltGr key combinations when Server is linux and client is Windows don't usually work out of the box. See [#100](https://github.com/input-leap/input-leap/issues/100) for a workaround
->
-> The complete list of open issues can be found in the ['Issues' tab on GitHub](https://github.com/input-leap/input-leap/issues?q=is%3Aissue+is%3Aopen). Help is always appreciated.
+It is built on the work of the InputLeap developers, the Debauchee Open Source
+Group (barrier), Symless (Synergy), and Chris Schoeneman, Nick Bolton and
+Volker Lanz.

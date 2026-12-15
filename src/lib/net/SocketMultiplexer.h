@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2004 Chris Schoeneman
  *
@@ -26,7 +26,7 @@
 #include <mutex>
 #include <vector>
 
-namespace inputleap {
+namespace qvkvm {
 
 class Thread;
 
@@ -83,4 +83,4 @@ private:
     Thread* m_thread = nullptr;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

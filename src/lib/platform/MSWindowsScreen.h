@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2018 Debauchee Open Source Group
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
@@ -21,9 +21,9 @@
 
 #include "base/Fwd.h"
 #include "platform/MSWindowsHook.h"
-#include "inputleap/PlatformScreen.h"
-#include "inputleap/option_types.h"
-#include "inputleap/DragInformation.h"
+#include "qvkvm/PlatformScreen.h"
+#include "qvkvm/option_types.h"
+#include "qvkvm/DragInformation.h"
 #include "platform/synwinhk.h"
 #include <atomic>
 #include <map>
@@ -32,7 +32,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 
-namespace inputleap {
+namespace qvkvm {
 
 class MSWindowsDesks;
 class MSWindowsKeyState;
@@ -359,4 +359,4 @@ private:
     PrimaryKeyDownList m_primaryKeyDownList;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

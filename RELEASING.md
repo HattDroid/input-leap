@@ -1,8 +1,8 @@
 Creating a release
 ==================
 
-This document is documentation intended for maintainers of InputLeap.
-It documents the release process of InputLeap.
+This document is documentation intended for maintainers of Quantum vKVM.
+It documents the release process of Quantum vKVM.
 
 Step 1: Setup environment variables
 -----------------------------------
@@ -35,12 +35,12 @@ Pull the merge commit created on the `master` branch during the step 2.
 Edit the following files and update the version numbers:
 
  - `cmake/Version.cmake`
- - `doc/input-leapc.1`
- - `doc/input-leaps.1`
+ - `doc/qvkvmc.1`
+ - `doc/qvkvms.1`
  - `.github/ISSUE_TEMPLATE/bug_report.yml`
  - `dist/debian/changelog`
 
-Commit to the release branch with the following message `InputLeap x.y.z`.
+Commit to the release branch with the following message `Quantum vKVM x.y.z`.
 
 Create a tag:
 

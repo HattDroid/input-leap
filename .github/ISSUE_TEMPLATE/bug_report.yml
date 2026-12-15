@@ -25,7 +25,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: What version of Input Leap are you running?
+      description: What version of Quantum vKVM are you running?
       options:
         - v3.0.0
         - v3.0.1
@@ -38,15 +38,15 @@ body:
     id: git-commit-if
     attributes:
       label: Git commit hash (if applicable)
-      description: "When building Input Leap from Git, what commit hash did you checkout from?"
+      description: "When building Quantum vKVM from Git, what commit hash did you checkout from?"
       placeholder: b0c0b42b
     validations:
       required: false
   - type: textarea
     id: pkg-mgr-origin
     attributes:
-      label: If applicable, where did you install Input Leap from?
-      description: This includes Snaps, Flatpaks, and self-built executables.
+      label: If applicable, where did you install Quantum vKVM from?
+      description: This includes distro packages, installers, and self-built executables.
     validations:
       required: true
   - type: dropdown

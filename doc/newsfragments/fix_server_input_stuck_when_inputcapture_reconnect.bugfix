@@ -1,1 +1,1 @@
-Fix InputLeap server inputs stuck when EIS reconnect to client after invalid EIS protocol.
+Fix Quantum vKVM server inputs stuck when EIS reconnect to client after invalid EIS protocol.

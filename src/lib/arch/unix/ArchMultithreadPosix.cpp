@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -44,7 +44,7 @@ setSignalSet(sigset_t* sigset)
     sigaddset(sigset, SIGUSR2);
 }
 
-namespace inputleap {
+namespace qvkvm {
 
 namespace {
 
@@ -371,7 +371,7 @@ ArchMultithreadPosix::wait(ArchThread target, double timeout)
 
         // wait and repeat test if there's a timeout
         if (timeout != 0.0) {
-            const double start = inputleap::current_time_seconds();
+            const double start = qvkvm::current_time_seconds();
             do {
                 // woken when a thread exits: a wait used to take up to
                 // 50 ms longer than the thread.  the timeout is for
@@ -390,7 +390,7 @@ ArchMultithreadPosix::wait(ArchThread target, double timeout)
                 }
 
                 // repeat wait and test until timed out
-            } while (timeout < 0.0 || (inputleap::current_time_seconds() - start) <= timeout);
+            } while (timeout < 0.0 || (qvkvm::current_time_seconds() - start) <= timeout);
         }
 
         closeThread(target);
@@ -510,7 +510,7 @@ ArchMultithreadPosix::insert(ArchThreadImpl* thread)
 
     // set thread id.  note that we don't worry about m_nextID
     // wrapping back to 0 and duplicating thread ID's since the
-    // likelihood of InputLeap running that long is vanishingly
+    // likelihood of Quantum vKVM running that long is vanishingly
     // small.
     thread->m_id = ++m_nextID;
 
@@ -700,4 +700,4 @@ ArchMultithreadPosix::threadSignalHandler(void*)
     return nullptr;
 }
 
-} // namespace inputleap
+} // namespace qvkvm

@@ -1,4 +1,4 @@
-/*  InputLeap -- mouse and keyboard sharing utility
+/*  Quantum vKVM -- mouse and keyboard sharing utility
     Copyright (C) InputLeap contributors
 
     This package is free software; you can redistribute it and/or
@@ -18,13 +18,13 @@
 
 #include "base/Fwd.h"
 #include "platform/EiScreen.h"
-#include "inputleap/KeyState.h"
+#include "qvkvm/KeyState.h"
 
 struct xkb_context;
 struct xkb_keymap;
 struct xkb_state;
 
-namespace inputleap {
+namespace qvkvm {
 
 /// A key state for Ei
 class EiKeyState : public KeyState {
@@ -59,4 +59,4 @@ private:
     xkb_state* xkb_state_ = nullptr;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

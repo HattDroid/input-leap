@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -36,7 +36,7 @@
 // can cause busy waiting.
 //
 
-namespace inputleap {
+namespace qvkvm {
 
 class ArchThreadImpl {
 public:
@@ -567,4 +567,4 @@ ArchMultithreadWindows::doThreadFunc(ArchThread thread)
     finishThread(thread);
 }
 
-} // namespace inputleap
+} // namespace qvkvm

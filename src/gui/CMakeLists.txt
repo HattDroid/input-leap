@@ -38,7 +38,8 @@ set(GUI_SOURCE_FILES
     src/main.cpp
     src/MainWindow.cpp
     src/NewScreenWidget.cpp
-    src/QInputLeapApplication.cpp
+    src/OldConfigImport.cpp
+    src/QuantumvKVMApplication.cpp
     src/QUtility.cpp
     src/Screen.cpp
     src/ScreenSettingsDialog.cpp
@@ -74,7 +75,8 @@ set(GUI_HEADER_FILES
     src/LogWindow.h
     src/MainWindow.h
     src/NewScreenWidget.h
-    src/QInputLeapApplication.h
+    src/OldConfigImport.h
+    src/QuantumvKVMApplication.h
     src/QUtility.h
     src/Screen.h
     src/ScreenSettingsDialog.h
@@ -169,23 +171,23 @@ endif()
 set_source_files_properties("src/DisplayIsValid.cpp" PROPERTIES SKIP_UNITY_BUILD_INCLUSION TRUE)
 
 if (WIN32)
-    set (GUI_RC_FILES res/win/InputLeap.rc)
-    set_property(SOURCE res/win/InputLeap.rc PROPERTY COMPILE_FLAGS /nologo)
+    set (GUI_RC_FILES res/win/QuantumvKVM.rc)
+    set_property(SOURCE res/win/QuantumvKVM.rc PROPERTY COMPILE_FLAGS /nologo)
 endif()
 
-add_executable (input-leap WIN32
+add_executable (qvkvm WIN32
     ${GUI_COMMON_SOURCE_FILES}
     ${GUI_COMMON_HEADER_FILES}
     ${GUI_SOURCE_FILES}
     ${GUI_HEADER_FILES}
     ${GUI_UI_FILES}
     ${GUI_RC_FILES}
-    res/InputLeap.qrc
+    res/QuantumvKVM.qrc
 )
 
 include_directories (./src)
 
-target_link_libraries(input-leap
+target_link_libraries(qvkvm
     net
     arch
     base
@@ -195,33 +197,33 @@ target_link_libraries(input-leap
     Qt${QT_DEFAULT_MAJOR_VERSION}::Network
 )
 
-target_link_libraries(input-leap OpenSSL::SSL OpenSSL::Crypto)
+target_link_libraries(qvkvm OpenSSL::SSL OpenSSL::Crypto)
 
-target_compile_definitions (input-leap PRIVATE -DINPUTLEAP_VERSION_STAGE="${INPUTLEAP_VERSION_STAGE}")
-target_compile_definitions (input-leap PRIVATE -DINPUTLEAP_REVISION="${INPUTLEAP_REVISION}")
+target_compile_definitions (qvkvm PRIVATE -DQVKVM_VERSION_STAGE="${QVKVM_VERSION_STAGE}")
+target_compile_definitions (qvkvm PRIVATE -DQVKVM_REVISION="${QVKVM_REVISION}")
 
 if (BUILD_MSWINDOWS)
     include_directories ($ENV{BONJOUR_SDK_HOME}/Include)
     find_library (DNSSD_LIB dnssd.lib
                   HINTS ENV BONJOUR_SDK_HOME
                   PATH_SUFFIXES "Lib/x64")
-    set_target_properties (input-leap PROPERTIES LINK_FLAGS "/NODEFAULTLIB:LIBCMT")
-    target_link_libraries (input-leap ${DNSSD_LIB})
+    set_target_properties (qvkvm PROPERTIES LINK_FLAGS "/NODEFAULTLIB:LIBCMT")
+    target_link_libraries (qvkvm ${DNSSD_LIB})
 endif()
 if (BUILD_CARBON)
     find_library(APPSERVICES_LIB ApplicationServices)
-    target_link_libraries(input-leap ${APPSERVICES_LIB})
+    target_link_libraries(qvkvm ${APPSERVICES_LIB})
 endif()
 if (BUILD_XWINDOWS OR BUILD_LIBEI)
-    target_link_libraries (input-leap dns_sd Threads::Threads)
+    target_link_libraries (qvkvm dns_sd Threads::Threads)
 endif()
 
-target_link_libraries (input-leap common)
+target_link_libraries (qvkvm common)
 
 if (${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
-    install(TARGETS input-leap DESTINATION ${INPUTLEAP_BUNDLE_BINARY_DIR})
+    install(TARGETS qvkvm DESTINATION ${QVKVM_BUNDLE_BINARY_DIR})
 elseif (${CMAKE_SYSTEM_NAME} MATCHES "Linux" OR ${CMAKE_SYSTEM_NAME} MATCHES "BSD")
-    install (TARGETS input-leap DESTINATION bin)
+    install (TARGETS qvkvm DESTINATION bin)
 elseif(WIN32)
     set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
     if(${CMAKE_BUILD_TYPE} MATCHES "Debug")
@@ -230,12 +232,12 @@ elseif(WIN32)
     set(CMAKE_INSTALL_UCRT_LIBRARIES TRUE)
     include(InstallRequiredSystemLibraries)
     add_custom_command(
-        TARGET input-leap POST_BUILD
+        TARGET qvkvm POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E remove_directory "${CMAKE_BINARY_DIR}/qtDeploy"
         COMMAND ${QT_DEPLOY_TOOL} --no-compiler-runtime --no-system-d3d-compiler
-            --dir "${CMAKE_BINARY_DIR}/qtDeploy" $<TARGET_FILE:input-leap>
+            --dir "${CMAKE_BINARY_DIR}/qtDeploy" $<TARGET_FILE:qvkvm>
     )
-    install(TARGETS input-leap DESTINATION .)
+    install(TARGETS qvkvm DESTINATION .)
     install(
         DIRECTORY ${CMAKE_BINARY_DIR}/qtDeploy/
         DESTINATION .
@@ -243,7 +245,7 @@ elseif(WIN32)
     )
 endif()
 
-if(INPUTLEAP_BUILD_TESTS)
+if(QVKVM_BUILD_TESTS)
     set(GUI_TEST_SOURCE_FILES
         test/KeySequenceTests.cpp
         test/HotkeyTests.cpp

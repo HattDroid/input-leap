@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -19,14 +19,14 @@
 #pragma once
 
 #include "server/Config.h"
-#include "inputleap/clipboard_types.h"
-#include "inputleap/Clipboard.h"
-#include "inputleap/key_types.h"
-#include "inputleap/mouse_types.h"
-#include "inputleap/Fwd.h"
-#include "inputleap/INode.h"
-#include "inputleap/DragInformation.h"
-#include "inputleap/ServerArgs.h"
+#include "qvkvm/clipboard_types.h"
+#include "qvkvm/Clipboard.h"
+#include "qvkvm/key_types.h"
+#include "qvkvm/mouse_types.h"
+#include "qvkvm/Fwd.h"
+#include "qvkvm/INode.h"
+#include "qvkvm/DragInformation.h"
+#include "qvkvm/ServerArgs.h"
 #include "base/Fwd.h"
 #include "base/Event.h"
 #include "base/EventTarget.h"
@@ -39,7 +39,7 @@
 #include <thread>
 #include <vector>
 
-namespace inputleap {
+namespace qvkvm {
 
 class BaseClientProxy;
 class PrimaryClient;
@@ -47,7 +47,7 @@ class InputFilter;
 class Thread;
 class ClientListener;
 
-/// This class implements the top-level server algorithms for InputLeap.
+/// This class implements the top-level server algorithms for Quantum vKVM.
 class Server : public INode, public EventTarget {
 public:
     //! Lock cursor to screen data
@@ -125,10 +125,10 @@ public:
     ownership of \p primaryClient.
     */
     Server(Config& config, PrimaryClient* primaryClient,
-        inputleap::Screen* screen, IEventQueue* events, ServerArgs const& args);
+        qvkvm::Screen* screen, IEventQueue* events, ServerArgs const& args);
     ~Server();
 
-#ifdef INPUTLEAP_TEST_ENV
+#ifdef QVKVM_TEST_ENV
     Server() : m_mock(true), m_config(nullptr) { }
     void setActive(BaseClientProxy* active) { m_active = active; }
 #endif
@@ -494,7 +494,7 @@ private:
     bool m_lockedToScreen;
 
     // server screen
-    inputleap::Screen* m_screen;
+    qvkvm::Screen* m_screen;
 
     IEventQueue* m_events;
 
@@ -546,4 +546,4 @@ private:
     ServerArgs m_args;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

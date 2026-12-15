@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2004 Chris Schoeneman
  *
@@ -28,7 +28,7 @@
 #include <cassert>
 #include <chrono>
 
-namespace inputleap {
+namespace qvkvm {
 
 SocketMultiplexer::SocketMultiplexer()
 {
@@ -178,4 +178,4 @@ void SocketMultiplexer::service_thread()
     }
 }
 
-} // namespace inputleap
+} // namespace qvkvm

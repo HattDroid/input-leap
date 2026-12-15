@@ -1,0 +1,75 @@
+# Importing settings from InputLeap or Barrier
+
+Quantum vKVM keeps its own settings and never changes another program's files
+on its own. It can import an InputLeap or Barrier install when you choose to:
+
+- **On first start**, if one is found, it asks whether to import it.
+- **Any time later**, from the main menu: *Import from InputLeap or Barrier...*
+  Quantum vKVM restarts to do the import.
+
+An import copies:
+
+- the GUI settings: screen name, server or client mode, server address, server
+  layout, hotkeys, and the other options;
+- the SSL certificate, so computers that already trust this one keep trusting it;
+- the trusted fingerprints, meaning the servers and clients you already accepted.
+
+It **replaces** the current Quantum vKVM settings, certificate and trusted
+fingerprints.
+
+If you tick *Delete the old files and settings after importing them*, a warning
+lists exactly what will be deleted, and you must confirm it. The old files are
+deleted only if the whole import worked. After that, the old program, if still
+installed, starts with no settings, a new certificate and no trusted computers.
+This can't be undone, so back these up first if you might need them.
+
+## What it looks for
+
+`~` is your home folder. On Linux, `$XDG_CONFIG_HOME` (default `~/.config`) and
+`$XDG_DATA_HOME` (default `~/.local/share`) are used when they are set.
+
+### InputLeap
+
+| System | Settings | Folder (certificate, fingerprints) |
+| --- | --- | --- |
+| Linux | `~/.config/InputLeap/InputLeap.conf` | `~/.config/InputLeap/` and, from versions before 3.0, `~/.local/share/InputLeap/` |
+| Windows | Registry `HKEY_CURRENT_USER\Software\InputLeap\InputLeap` | `%LOCALAPPDATA%\InputLeap\` |
+| macOS | `~/Library/Preferences/com.InputLeap.InputLeap.plist` | `~/Library/Application Support/InputLeap/` |
+
+### Barrier
+
+| System | Settings | Folder (certificate, fingerprints) |
+| --- | --- | --- |
+| Linux | `~/.config/Debauchee/Barrier.conf` | `~/.local/share/barrier/` and `~/.config/barrier/` |
+| Windows | Registry `HKEY_CURRENT_USER\Software\Debauchee\Barrier` | `%LOCALAPPDATA%\Barrier\` |
+| macOS | `~/Library/Preferences/com.Debauchee.Barrier.plist` | `~/Library/Application Support/barrier/` |
+
+### Inside each folder
+
+- `SSL/InputLeap.pem` (InputLeap) or `SSL/Barrier.pem` (Barrier): the certificate
+- `SSL/Fingerprints/Local.txt`: this computer's own fingerprint
+- `SSL/Fingerprints/TrustedServers.txt`: servers this client accepted
+- `SSL/Fingerprints/TrustedClients.txt`: clients this server accepted
+
+Deleting removes each **whole folder** listed above, including anything else in
+it, such as log files. On Linux this also covers InputLeap's settings file.
+Settings are removed from the registry on Windows, or the settings file is
+deleted on Linux and macOS.
+
+## What it never imports or deletes
+
+- A server configuration file you saved yourself (*Use existing configuration*).
+  The import keeps pointing to it where it is.
+- Windows service data in `%PROGRAMDATA%\InputLeap\` and `%PROGRAMDATA%\Barrier\`.
+- Log files you placed elsewhere.
+
+## Where Quantum vKVM keeps its own
+
+| System | Settings | Folder |
+| --- | --- | --- |
+| Linux | `~/.config/QuantumvKVM/QuantumvKVM.conf` | `~/.config/QuantumvKVM/` |
+| Windows | Registry `HKEY_CURRENT_USER\Software\QuantumvKVM\QuantumvKVM` | `%LOCALAPPDATA%\QuantumvKVM\` |
+| macOS | `~/Library/Preferences/com.QuantumvKVM.QuantumvKVM.plist` | `~/Library/Application Support/QuantumvKVM/` |
+
+The certificate is `SSL/QuantumvKVM.pem`; the fingerprints use the same file
+names as above.

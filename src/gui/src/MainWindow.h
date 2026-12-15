@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
  *
@@ -18,7 +18,7 @@
 
 #pragma once
 
-#include "inputleap/AppRole.h"
+#include "qvkvm/AppRole.h"
 #include "AppConnectionState.h"
 
 #include <QMainWindow>
@@ -52,7 +52,7 @@ class QTemporaryFile;
 class QMessageBox;
 
 class LogDialog;
-class QInputLeapApplication;
+class QuantumvKVMApplication;
 class SetupWizard;
 class ZeroconfService;
 class SslCertificate;
@@ -65,7 +65,7 @@ class MainWindow : public QMainWindow
 {
     Q_OBJECT
 
-    friend class QInputLeapApplication;
+    friend class QuantumvKVMApplication;
     friend class SetupWizard;
 
     public:
@@ -130,6 +130,11 @@ public slots:
         void appendProcessOutput(QByteArray& partial_line, const QByteArray& data);
         void flushProcessOutput();
         void showLogWindow();
+        void import_old_settings();
+
+    public:
+        // true when the user quit to restart for an import
+        bool restart_requested() const { return restart_requested_; }
 
     protected:
         QSettings& settings() { return m_Settings; }
@@ -153,7 +158,7 @@ public slots:
         void retranslateMenuBar();
 #if defined(Q_OS_WIN)
         bool isServiceRunning(QString name);
-        // start or stop the InputLeap service; true if done
+        // start or stop the Quantum vKVM service; true if done
         bool controlService(bool start);
         // start the service if needed and connect to it
         bool ensureServiceRunning();
@@ -189,6 +194,8 @@ public slots:
         QMenuBar* m_pMenuBar;
         QMenu* main_menu_;
         QMenu* m_pMenuHelp;
+        QAction* import_action_ = nullptr;
+        bool restart_requested_ = false;
         ZeroconfService* m_pZeroconfService;
         QMutex m_UpdateZeroconfMutex;
         bool m_SuppressAutoConfigWarning;

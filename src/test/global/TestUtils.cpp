@@ -1,5 +1,5 @@
 /*
-    InputLeap -- mouse and keyboard sharing utility
+    Quantum vKVM -- mouse and keyboard sharing utility
     Copyright (C) InputLeap contributors
 
     This package is free software; you can redistribute it and/or
@@ -18,7 +18,7 @@
 #include "TestUtils.h"
 #include <random>
 
-namespace inputleap {
+namespace qvkvm {
 
 std::vector<std::uint8_t> generate_pseudo_random_bytes(std::size_t seed, std::size_t size)
 {
@@ -34,4 +34,4 @@ std::vector<std::uint8_t> generate_pseudo_random_bytes(std::size_t seed, std::si
     return bytes;
 }
 
-} // namespace inputleap
+} // namespace qvkvm

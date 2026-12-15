@@ -1,4 +1,4 @@
-/*  InputLeap -- mouse and keyboard sharing utility
+/*  Quantum vKVM -- mouse and keyboard sharing utility
     Copyright (C) InputLeap contributors
 
     This package is free software; you can redistribute it and/or
@@ -18,55 +18,58 @@
 
 #include <system_error>
 
-namespace inputleap {
+namespace qvkvm {
 
-// copying an old profile is best effort: these used the throwing
-// filesystem calls, so e.g. an unreadable old profile threw out of
-// DataDirectories::profile() and stopped the program
-
-void maybe_copy_old_profile_cert(const fs::path& old_profile_path,
-                                 const fs::path& curr_profile_path)
+fs::path DataDirectories::old_profile(OldApp app)
 {
-    (void) old_profile_path;
     std::error_code ec;
-    auto old_cert_path = curr_profile_path / "SSL" / "Barrier.pem";
-    auto new_cert_path = curr_profile_path / "SSL" / "InputLeap.pem";
-    if (fs::is_regular_file(old_cert_path, ec) && !fs::exists(new_cert_path, ec)) {
-        fs::rename(old_cert_path, new_cert_path, ec);
+    for (const auto& dir : old_profile_dirs(app)) {
+        if (fs::is_directory(dir / "SSL", ec)) {
+            return dir;
+        }
     }
+    return {};
 }
 
-void maybe_copy_old_profile_ssl(const fs::path& old_profile_path,
-                                const fs::path& curr_profile_path)
+bool DataDirectories::remove_old_profiles(OldApp app)
 {
-    std::error_code ec;
-    if (fs::exists(curr_profile_path / "SSL", ec) || ec) {
-        return;
+    bool ok = true;
+    for (const auto& dir : old_profile_dirs(app)) {
+        std::error_code ec;
+        fs::remove_all(dir, ec);
+        if (ec) {
+            ok = false;
+        }
     }
-    if (!fs::is_directory(old_profile_path / "SSL", ec)) {
-        return;
-    }
-    fs::copy(old_profile_path / "SSL", curr_profile_path / "SSL", fs::copy_options::recursive, ec);
-    maybe_copy_old_profile_cert(old_profile_path, curr_profile_path);
+    return ok;
 }
 
-void DataDirectories::maybe_copy_old_profile(const fs::path& old_profile_path,
-                                             const fs::path& curr_profile_path)
+bool DataDirectories::import_old_ssl(OldApp app)
 {
-    std::error_code ec;
-    if (fs::exists(curr_profile_path, ec)) {
-        maybe_copy_old_profile_ssl(old_profile_path, curr_profile_path);
-        return;
+    auto old_dir = old_profile(app);
+    if (old_dir.empty()) {
+        return false;
     }
+
+    // best effort with error codes: a failed import must not stop the program
+    std::error_code ec;
+    auto ssl_dir = profile() / "SSL";
+    fs::create_directories(ssl_dir, ec);
+    fs::copy(old_dir / "SSL", ssl_dir,
+             fs::copy_options::recursive | fs::copy_options::overwrite_existing, ec);
     if (ec) {
-        return;
+        return false;
     }
 
-    if (!fs::is_directory(old_profile_path, ec)) {
-        return;
+    // the old fingerprint files match the old certificate, so it replaces ours
+    auto old_cert = ssl_dir / (app == OldApp::InputLeap ? "InputLeap.pem" : "Barrier.pem");
+    if (fs::is_regular_file(old_cert, ec)) {
+        fs::rename(old_cert, ssl_certificate_path(), ec);
+        if (ec) {
+            return false;
+        }
     }
-    fs::copy(old_profile_path, curr_profile_path, fs::copy_options::recursive, ec);
-    maybe_copy_old_profile_cert(old_profile_path, curr_profile_path);
+    return true;
 }
 
-} // namespace inputleap
+} // namespace qvkvm

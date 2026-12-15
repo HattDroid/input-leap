@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2012 Nick Bolton
  *
@@ -25,7 +25,7 @@
 
 #include <string>
 
-namespace inputleap {
+namespace qvkvm {
 
 class IStream;
 class IpcMessage;
@@ -35,7 +35,7 @@ class IpcServerProxy : public EventTarget {
     friend class IpcClient;
 
 public:
-    IpcServerProxy(inputleap::IStream& stream, IEventQueue* events);
+    IpcServerProxy(qvkvm::IStream& stream, IEventQueue* events);
     virtual ~IpcServerProxy();
 
 private:
@@ -45,10 +45,10 @@ private:
     void disconnect();
 
 private:
-    inputleap::IStream& m_stream;
+    qvkvm::IStream& m_stream;
     IEventQueue* m_events;
     // received bytes not yet making a whole message
     std::string read_buffer_;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

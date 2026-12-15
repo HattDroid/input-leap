@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -19,10 +19,10 @@
 #pragma once
 
 #include "server/BaseClientProxy.h"
-#include "inputleap/Fwd.h"
-#include "inputleap/protocol_types.h"
+#include "qvkvm/Fwd.h"
+#include "qvkvm/protocol_types.h"
 
-namespace inputleap {
+namespace qvkvm {
 
 class IStream;
 
@@ -37,10 +37,10 @@ public:
     /*!
     \c name is the name of the server and \p screen is primary screen.
     */
-    PrimaryClient(const std::string& name, inputleap::Screen* screen);
+    PrimaryClient(const std::string& name, qvkvm::Screen* screen);
     ~PrimaryClient();
 
-#ifdef INPUTLEAP_TEST_ENV
+#ifdef QVKVM_TEST_ENV
     PrimaryClient() : BaseClientProxy("") { }
 #endif
 
@@ -154,9 +154,9 @@ public:
 
     bool isPrimary() const override{ return true; }
 private:
-    inputleap::Screen* m_screen;
+    qvkvm::Screen* m_screen;
     bool m_clipboardDirty[kClipboardEnd];
     std::int32_t m_fakeInputCount;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

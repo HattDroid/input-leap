@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Quantum vKVM
+Comment=Keyboard and mouse sharing solution
+Exec=qvkvm
+Icon=io.github.hattdroid.qvkvm
+Terminal=false
+Categories=Network
+Keywords=keyboard;mouse;sharing;network;share;

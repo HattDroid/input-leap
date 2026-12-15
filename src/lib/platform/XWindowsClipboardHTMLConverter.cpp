@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2004 Chris Schoeneman
  *
@@ -20,7 +20,7 @@
 
 #include "base/Unicode.h"
 
-namespace inputleap {
+namespace qvkvm {
 
 XWindowsClipboardHTMLConverter::XWindowsClipboardHTMLConverter(
                 Display* display, const char* name) :
@@ -72,4 +72,4 @@ std::string XWindowsClipboardHTMLConverter::toIClipboard(const std::string& data
     }
 }
 
-} // namespace inputleap
+} // namespace qvkvm

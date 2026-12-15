@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2009 Chris Schoeneman
  *
@@ -23,8 +23,8 @@
 #include "ipc/IpcServer.h"
 #include "ipc/IpcMessage.h"
 #include "ipc/Ipc.h"
-#include "inputleap/App.h"
-#include "inputleap/ArgsBase.h"
+#include "qvkvm/App.h"
+#include "qvkvm/ArgsBase.h"
 #include "mt/Thread.h"
 #include "arch/win32/ArchDaemonWindows.h"
 #include "arch/win32/XArchWindows.h"
@@ -38,7 +38,7 @@
 #include <UserEnv.h>
 #include <Shellapi.h>
 
-namespace inputleap {
+namespace qvkvm {
 
 #define MAXIMUM_WAIT_TIME 3
 enum {
@@ -159,7 +159,7 @@ MSWindowsWatchdog::getUserToken(LPSECURITY_ATTRIBUTES security)
 {
     // always elevate if we are at the vista/7 login screen. we could also
     // elevate for the uac dialog (consent.exe) but this would be pointless,
-    // since InputLeap would re-launch as non-elevated after the desk switch,
+    // since Quantum vKVM would re-launch as non-elevated after the desk switch,
     // and so would be unusable with the new elevated process taking focus.
     if (m_elevateProcess || m_autoElevated) {
         LOG_DEBUG("getting elevated token, %s",
@@ -173,7 +173,7 @@ MSWindowsWatchdog::getUserToken(LPSECURITY_ATTRIBUTES security)
             throw std::runtime_error(error_code_to_string_windows(GetLastError()));
         }
         // the process handle was leaked on every start
-        auto close_process = inputleap::finally([process]() { CloseHandle(process); });
+        auto close_process = qvkvm::finally([process]() { CloseHandle(process); });
 
         return duplicateProcessToken(process, security);
     } else {
@@ -220,7 +220,7 @@ void MSWindowsWatchdog::main_loop()
                 // increasing backoff period, maximum of 10 seconds.
                 int timeout = (m_processFailures * 2) < 10 ? (m_processFailures * 2) : 10;
                 LOG_INFO("backing off, wait=%ds, failures=%d", timeout, m_processFailures);
-                inputleap::this_thread_sleep(timeout);
+                qvkvm::this_thread_sleep(timeout);
             }
 
             if (!getCommand().empty() && ((m_processFailures != 0) || m_session.hasChanged() || m_commandChanged)) {
@@ -253,7 +253,7 @@ void MSWindowsWatchdog::main_loop()
             }
 
             // if the sas event failed, wait by sleeping.
-            inputleap::this_thread_sleep(1);
+            qvkvm::this_thread_sleep(1);
 
         }
         catch (std::exception& e) {
@@ -348,7 +348,7 @@ MSWindowsWatchdog::startProcess()
     }
     else {
         // wait for program to fail.
-        inputleap::this_thread_sleep(1);
+        qvkvm::this_thread_sleep(1);
         if (!isProcessActive()) {
             throw XMSWindowsWatchdogError("process immediately stopped");
         }
@@ -478,7 +478,7 @@ void MSWindowsWatchdog::output_loop()
         // assume the process has gone away? slow down
         // the reads until another one turns up.
         if (!success || bytesRead == 0) {
-            inputleap::this_thread_sleep(1);
+            qvkvm::this_thread_sleep(1);
         }
         else {
             buffer[bytesRead] = '\0';
@@ -511,9 +511,9 @@ MSWindowsWatchdog::shutdownProcess(HANDLE handle, DWORD pid, int timeout)
     }
     else {
         // if timeout reached, kill forcefully.
-        // calling TerminateProcess on InputLeap is very bad!
+        // calling TerminateProcess on Quantum vKVM is very bad!
         // it causes the hook DLL to stay loaded in some apps,
-        // making it impossible to start InputLeap again.
+        // making it impossible to start Quantum vKVM again.
         LOG_WARN("shutdown timed out after %d secs, forcefully terminating", timeout);
         TerminateProcess(handle, kExitSuccess);
     }
@@ -540,7 +540,7 @@ MSWindowsWatchdog::shutdownExistingProcesses()
         throw std::runtime_error(error_code_to_string_windows(GetLastError()));
     }
     // closed on every way out, errors included
-    auto close_snapshot = inputleap::finally([snapshot]() { CloseHandle(snapshot); });
+    auto close_snapshot = qvkvm::finally([snapshot]() { CloseHandle(snapshot); });
 
     PROCESSENTRY32 entry;
     entry.dwSize = sizeof(PROCESSENTRY32);
@@ -558,8 +558,8 @@ MSWindowsWatchdog::shutdownExistingProcesses()
         // make sure we're not checking the system process
         if (entry.th32ProcessID != 0) {
 
-            if (_stricmp(entry.szExeFile, "input-leapc.exe") == 0 ||
-                _stricmp(entry.szExeFile, "input-leaps.exe") == 0) {
+            if (_stricmp(entry.szExeFile, "qvkvmc.exe") == 0 ||
+                _stricmp(entry.szExeFile, "qvkvms.exe") == 0) {
 
                 HANDLE handle = OpenProcess(PROCESS_ALL_ACCESS, FALSE, entry.th32ProcessID);
                 if (handle != nullptr) {
@@ -589,4 +589,4 @@ MSWindowsWatchdog::shutdownExistingProcesses()
     m_processRunning = false;
 }
 
-} // namespace inputleap
+} // namespace qvkvm

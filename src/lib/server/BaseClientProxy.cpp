@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2006 Chris Schoeneman
  *
@@ -17,9 +17,9 @@
  */
 
 #include "server/BaseClientProxy.h"
-#include "inputleap/Clipboard.h"
+#include "qvkvm/Clipboard.h"
 
-namespace inputleap {
+namespace qvkvm {
 
 BaseClientProxy::BaseClientProxy(const std::string& name) :
     m_name(name),
@@ -58,4 +58,4 @@ std::string BaseClientProxy::getName() const
     return m_name;
 }
 
-} // namespace inputleap
+} // namespace qvkvm

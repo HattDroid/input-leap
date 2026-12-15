@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
  *
@@ -250,6 +250,6 @@ QString KeySequence::keyToString(int key)
 #else
         return QString("\\u%1").arg(QChar(key).toLower().unicode(), 4, 16, QChar('0'));
 #endif
-    // give up, InputLeap probably won't handle this
+    // give up, Quantum vKVM probably won't handle this
     return "";
 }

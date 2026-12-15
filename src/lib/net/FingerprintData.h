@@ -1,5 +1,5 @@
 /*
-    InputLeap -- mouse and keyboard sharing utility
+    Quantum vKVM -- mouse and keyboard sharing utility
     Copyright (C) InputLeap contributors
 
     This package is free software; you can redistribute it and/or
@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 
-namespace inputleap {
+namespace qvkvm {
 
 enum FingerprintType {
     INVALID,
@@ -41,4 +41,4 @@ struct FingerprintData {
 const char* fingerprint_type_to_string(FingerprintType type);
 FingerprintType fingerprint_type_from_string(const std::string& type);
 
-} // namespace inputleap
+} // namespace qvkvm

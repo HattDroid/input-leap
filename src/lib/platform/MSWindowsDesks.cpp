@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2018 Debauchee Open Source Group
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2004 Chris Schoeneman
@@ -20,8 +20,8 @@
 #include "platform/MSWindowsDesks.h"
 
 #include "platform/MSWindowsScreen.h"
-#include "inputleap/IScreenSaver.h"
-#include "inputleap/XScreen.h"
+#include "qvkvm/IScreenSaver.h"
+#include "qvkvm/XScreen.h"
 #include "mt/Thread.h"
 #include "arch/win32/ArchMiscWindows.h"
 #include "base/Log.h"
@@ -31,7 +31,7 @@
 #include <malloc.h>
 #include <VersionHelpers.h>
 
-namespace inputleap {
+namespace qvkvm {
 
 // these are only defined when WINVER >= 0x0500
 #if !defined(SPI_GETMOUSESPEED)
@@ -67,29 +67,29 @@ namespace inputleap {
 #endif
 
 // <unused>; <unused>
-#define INPUTLEAP_MSG_SWITCH INPUTLEAP_HOOK_LAST_MSG + 1
+#define QVKVM_MSG_SWITCH QVKVM_HOOK_LAST_MSG + 1
 // <unused>; <unused>
-#define INPUTLEAP_MSG_ENTER INPUTLEAP_HOOK_LAST_MSG + 2
+#define QVKVM_MSG_ENTER QVKVM_HOOK_LAST_MSG + 2
 // <unused>; <unused>
-#define INPUTLEAP_MSG_LEAVE INPUTLEAP_HOOK_LAST_MSG + 3
+#define QVKVM_MSG_LEAVE QVKVM_HOOK_LAST_MSG + 3
 // wParam = flags, HIBYTE(lParam) = virtual key, LOBYTE(lParam) = scan code
-#define INPUTLEAP_MSG_FAKE_KEY INPUTLEAP_HOOK_LAST_MSG + 4
+#define QVKVM_MSG_FAKE_KEY QVKVM_HOOK_LAST_MSG + 4
  // flags, XBUTTON id
-#define INPUTLEAP_MSG_FAKE_BUTTON INPUTLEAP_HOOK_LAST_MSG + 5
+#define QVKVM_MSG_FAKE_BUTTON QVKVM_HOOK_LAST_MSG + 5
 // x; y
-#define INPUTLEAP_MSG_FAKE_MOVE INPUTLEAP_HOOK_LAST_MSG + 6
+#define QVKVM_MSG_FAKE_MOVE QVKVM_HOOK_LAST_MSG + 6
 // xDelta; yDelta
-#define INPUTLEAP_MSG_FAKE_WHEEL INPUTLEAP_HOOK_LAST_MSG + 7
+#define QVKVM_MSG_FAKE_WHEEL QVKVM_HOOK_LAST_MSG + 7
 // POINT*; <unused>
-#define INPUTLEAP_MSG_CURSOR_POS INPUTLEAP_HOOK_LAST_MSG + 8
+#define QVKVM_MSG_CURSOR_POS QVKVM_HOOK_LAST_MSG + 8
 // IKeyState*; <unused>
-#define INPUTLEAP_MSG_SYNC_KEYS INPUTLEAP_HOOK_LAST_MSG + 9
+#define QVKVM_MSG_SYNC_KEYS QVKVM_HOOK_LAST_MSG + 9
 // install; <unused>
-#define INPUTLEAP_MSG_SCREENSAVER INPUTLEAP_HOOK_LAST_MSG + 10
+#define QVKVM_MSG_SCREENSAVER QVKVM_HOOK_LAST_MSG + 10
 // dx; dy
-#define INPUTLEAP_MSG_FAKE_REL_MOVE INPUTLEAP_HOOK_LAST_MSG + 11
+#define QVKVM_MSG_FAKE_REL_MOVE QVKVM_HOOK_LAST_MSG + 11
 // enable; <unused>
-#define INPUTLEAP_MSG_FAKE_INPUT INPUTLEAP_HOOK_LAST_MSG + 12
+#define QVKVM_MSG_FAKE_INPUT QVKVM_HOOK_LAST_MSG + 12
 
 //
 // MSWindowsDesks
@@ -165,13 +165,13 @@ MSWindowsDesks::disable()
 void
 MSWindowsDesks::enter()
 {
-    sendMessage(INPUTLEAP_MSG_ENTER, 0, 0);
+    sendMessage(QVKVM_MSG_ENTER, 0, 0);
 }
 
 void
 MSWindowsDesks::leave(HKL keyLayout)
 {
-    sendMessage(INPUTLEAP_MSG_LEAVE, (WPARAM)keyLayout, 0);
+    sendMessage(QVKVM_MSG_LEAVE, (WPARAM)keyLayout, 0);
 }
 
 void
@@ -194,7 +194,7 @@ MSWindowsDesks::setOptions(const OptionsList& options)
 void
 MSWindowsDesks::updateKeys()
 {
-    sendMessage(INPUTLEAP_MSG_SYNC_KEYS, 0, 0);
+    sendMessage(QVKVM_MSG_SYNC_KEYS, 0, 0);
 }
 
 void MSWindowsDesks::setShape(std::int32_t x, std::int32_t y, std::int32_t width,
@@ -215,20 +215,20 @@ MSWindowsDesks::installScreensaverHooks(bool install)
 {
     if (m_isPrimary && m_screensaverNotify != install) {
         m_screensaverNotify = install;
-        sendMessage(INPUTLEAP_MSG_SCREENSAVER, install, 0);
+        sendMessage(QVKVM_MSG_SCREENSAVER, install, 0);
     }
 }
 
 void
 MSWindowsDesks::fakeInputBegin()
 {
-    sendMessage(INPUTLEAP_MSG_FAKE_INPUT, 1, 0);
+    sendMessage(QVKVM_MSG_FAKE_INPUT, 1, 0);
 }
 
 void
 MSWindowsDesks::fakeInputEnd()
 {
-    sendMessage(INPUTLEAP_MSG_FAKE_INPUT, 0, 0);
+    sendMessage(QVKVM_MSG_FAKE_INPUT, 0, 0);
 }
 
 void MSWindowsDesks::getCursorPos(std::int32_t& x, std::int32_t& y) const
@@ -237,7 +237,7 @@ void MSWindowsDesks::getCursorPos(std::int32_t& x, std::int32_t& y) const
     // desk, or the message failed) this was left uninitialized: a random
     // position, which could e.g. switch screens.  ask from here instead.
     POINT pos;
-    if (!sendMessage(INPUTLEAP_MSG_CURSOR_POS, reinterpret_cast<WPARAM>(&pos), 0) &&
+    if (!sendMessage(QVKVM_MSG_CURSOR_POS, reinterpret_cast<WPARAM>(&pos), 0) &&
         !GetCursorPos(&pos)) {
         pos.x = m_xCenter;
         pos.y = m_yCenter;
@@ -259,7 +259,7 @@ MSWindowsDesks::fakeKeyEvent(
     if (!press) {
         flags |= KEYEVENTF_KEYUP;
     }
-    sendMessage(INPUTLEAP_MSG_FAKE_KEY, flags,
+    sendMessage(QVKVM_MSG_FAKE_KEY, flags,
                             MAKEWORD(static_cast<BYTE>(button & 0xffu),
                                 static_cast<BYTE>(virtualKey & 0xffu)));
 }
@@ -314,26 +314,26 @@ MSWindowsDesks::fakeMouseButton(ButtonID button, bool press)
     }
 
     // do it
-    sendMessage(INPUTLEAP_MSG_FAKE_BUTTON, flags, data);
+    sendMessage(QVKVM_MSG_FAKE_BUTTON, flags, data);
 }
 
 void MSWindowsDesks::fakeMouseMove(std::int32_t x, std::int32_t y) const
 {
-    sendMessage(INPUTLEAP_MSG_FAKE_MOVE,
+    sendMessage(QVKVM_MSG_FAKE_MOVE,
                             static_cast<WPARAM>(x),
                             static_cast<LPARAM>(y));
 }
 
 void MSWindowsDesks::fakeMouseRelativeMove(std::int32_t dx, std::int32_t dy) const
 {
-    sendMessage(INPUTLEAP_MSG_FAKE_REL_MOVE,
+    sendMessage(QVKVM_MSG_FAKE_REL_MOVE,
                             static_cast<WPARAM>(dx),
                             static_cast<LPARAM>(dy));
 }
 
 void MSWindowsDesks::fakeMouseWheel(std::int32_t xDelta, std::int32_t yDelta) const
 {
-    sendMessage(INPUTLEAP_MSG_FAKE_WHEEL, xDelta, yDelta);
+    sendMessage(QVKVM_MSG_FAKE_WHEEL, xDelta, yDelta);
 }
 
 bool
@@ -393,7 +393,7 @@ MSWindowsDesks::createDeskWindowClass(bool isPrimary) const
     classInfo.hCursor       = m_cursor;
     classInfo.hbrBackground = nullptr;
     classInfo.lpszMenuName = nullptr;
-    classInfo.lpszClassName = "InputLeapDesk";
+    classInfo.lpszClassName = "QuantumvKVMDesk";
     classInfo.hIconSm = nullptr;
     return RegisterClassEx(&classInfo);
 }
@@ -486,7 +486,7 @@ void MSWindowsDesks::deskMouseRelativeMove(std::int32_t dx, std::int32_t dy) con
     // restore acceleration.  there's a slight chance we'll end up in
     // the wrong place if the user moves the cursor using this system's
     // mouse while simultaneously moving the mouse on the server
-    // system.  that defeats the purpose of InputLeap so we'll assume
+    // system.  that defeats the purpose of Quantum vKVM so we'll assume
     // that won't happen.  even if it does, the next mouse move will
     // correct the position.
 
@@ -616,7 +616,7 @@ void MSWindowsDesks::desk_thread(Desk* desk)
 
         // create a window.  we use this window to hide the cursor.
         try {
-            desk->m_window = createWindow(m_deskClass, "InputLeapDesk");
+            desk->m_window = createWindow(m_deskClass, "QuantumvKVMDesk");
             LOG_DEBUG("desk %s window is %p", desk->m_name.c_str(), static_cast<void*>(desk->m_window));
         }
         catch (...) {
@@ -639,7 +639,7 @@ void MSWindowsDesks::desk_thread(Desk* desk)
             DispatchMessage(&msg);
             continue;
 
-        case INPUTLEAP_MSG_SWITCH:
+        case QVKVM_MSG_SWITCH:
             if (m_isPrimary && !m_noHooks) {
                 MSWindowsHook::uninstall();
                 if (m_screensaverNotify) {
@@ -657,38 +657,38 @@ void MSWindowsDesks::desk_thread(Desk* desk)
             }
             break;
 
-        case INPUTLEAP_MSG_ENTER:
+        case QVKVM_MSG_ENTER:
             m_isOnScreen = true;
             deskEnter(desk);
             break;
 
-        case INPUTLEAP_MSG_LEAVE:
+        case QVKVM_MSG_LEAVE:
             m_isOnScreen = false;
             m_keyLayout  = (HKL)msg.wParam;
             deskLeave(desk, m_keyLayout);
             break;
 
-        case INPUTLEAP_MSG_FAKE_KEY:
+        case QVKVM_MSG_FAKE_KEY:
             keybd_event(HIBYTE(msg.lParam), LOBYTE(msg.lParam), (DWORD)msg.wParam, 0);
             break;
 
-        case INPUTLEAP_MSG_FAKE_BUTTON:
+        case QVKVM_MSG_FAKE_BUTTON:
             if (msg.wParam != 0) {
                 mouse_event((DWORD)msg.wParam, 0, 0, (DWORD)msg.lParam, 0);
             }
             break;
 
-        case INPUTLEAP_MSG_FAKE_MOVE:
+        case QVKVM_MSG_FAKE_MOVE:
             deskMouseMove(static_cast<std::int32_t>(msg.wParam),
                           static_cast<std::int32_t>(msg.lParam));
             break;
 
-        case INPUTLEAP_MSG_FAKE_REL_MOVE:
+        case QVKVM_MSG_FAKE_REL_MOVE:
             deskMouseRelativeMove(static_cast<std::int32_t>(msg.wParam),
                                   static_cast<std::int32_t>(msg.lParam));
             break;
 
-        case INPUTLEAP_MSG_FAKE_WHEEL:
+        case QVKVM_MSG_FAKE_WHEEL:
             if (msg.lParam != 0) {
                 mouse_event(MOUSEEVENTF_WHEEL, 0, 0, (DWORD)msg.lParam, 0);
             }
@@ -697,7 +697,7 @@ void MSWindowsDesks::desk_thread(Desk* desk)
             }
             break;
 
-        case INPUTLEAP_MSG_CURSOR_POS: {
+        case QVKVM_MSG_CURSOR_POS: {
             POINT* pos = reinterpret_cast<POINT*>(msg.wParam);
             if (!GetCursorPos(pos)) {
                 pos->x = m_xCenter;
@@ -706,11 +706,11 @@ void MSWindowsDesks::desk_thread(Desk* desk)
             break;
         }
 
-        case INPUTLEAP_MSG_SYNC_KEYS:
+        case QVKVM_MSG_SYNC_KEYS:
             m_updateKeys();
             break;
 
-        case INPUTLEAP_MSG_SCREENSAVER:
+        case QVKVM_MSG_SCREENSAVER:
             if (!m_noHooks) {
                 if (msg.wParam != 0) {
                     MSWindowsHook::installScreenSaver();
@@ -721,9 +721,9 @@ void MSWindowsDesks::desk_thread(Desk* desk)
             }
             break;
 
-        case INPUTLEAP_MSG_FAKE_INPUT:
-            keybd_event(INPUTLEAP_HOOK_FAKE_INPUT_VIRTUAL_KEY,
-                        INPUTLEAP_HOOK_FAKE_INPUT_SCANCODE,
+        case QVKVM_MSG_FAKE_INPUT:
+            keybd_event(QVKVM_HOOK_FAKE_INPUT_VIRTUAL_KEY,
+                        QVKVM_HOOK_FAKE_INPUT_SCANCODE,
                         msg.wParam ? 0 : KEYEVENTF_KEYUP, 0);
             break;
         }
@@ -806,7 +806,7 @@ MSWindowsDesks::checkDesk()
         // show cursor on previous desk
         bool wasOnScreen = m_isOnScreen;
         if (!wasOnScreen) {
-            sendMessage(INPUTLEAP_MSG_ENTER, 0, 0);
+            sendMessage(QVKVM_MSG_ENTER, 0, 0);
         }
 
         // check for desk accessibility change.  we don't get events
@@ -829,11 +829,11 @@ MSWindowsDesks::checkDesk()
         // switch desk
         m_activeDesk     = desk;
         m_activeDeskName = name;
-        sendMessage(INPUTLEAP_MSG_SWITCH, 0, 0);
+        sendMessage(QVKVM_MSG_SWITCH, 0, 0);
 
         // hide cursor on new desk
         if (!wasOnScreen) {
-            sendMessage(INPUTLEAP_MSG_LEAVE, (WPARAM)m_keyLayout, 0);
+            sendMessage(QVKVM_MSG_LEAVE, (WPARAM)m_keyLayout, 0);
         }
 
         // update keys if necessary
@@ -843,7 +843,7 @@ MSWindowsDesks::checkDesk()
     }
     else if (name != m_activeDeskName) {
         // screen saver might have started
-        PostThreadMessage(m_threadID, INPUTLEAP_MSG_SCREEN_SAVER, TRUE, 0);
+        PostThreadMessage(m_threadID, QVKVM_MSG_SCREEN_SAVER, TRUE, 0);
     }
 }
 
@@ -872,7 +872,7 @@ void MSWindowsDesks::handle_check_desk()
     if (m_isPrimary) {
         BOOL running;
         SystemParametersInfo(SPI_GETSCREENSAVERRUNNING, 0, &running, FALSE);
-        PostThreadMessage(m_threadID, INPUTLEAP_MSG_SCREEN_SAVER, running, 0);
+        PostThreadMessage(m_threadID, QVKVM_MSG_SCREEN_SAVER, running, 0);
     }
 }
 
@@ -920,4 +920,4 @@ MSWindowsDesks::getForegroundWindow() const
     return GetForegroundWindow();
 }
 
-} // namespace inputleap
+} // namespace qvkvm

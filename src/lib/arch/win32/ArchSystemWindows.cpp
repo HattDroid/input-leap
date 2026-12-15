@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2004 Chris Schoeneman
  *
@@ -30,11 +30,11 @@
 
 static const char* s_settingsKeyNames[] = {
     _T("SOFTWARE"),
-    _T("InputLeap"),
+    _T("QuantumvKVM"),
     nullptr
 };
 
-namespace inputleap {
+namespace qvkvm {
 
 ArchSystemWindows::ArchSystemWindows()
 {
@@ -69,4 +69,4 @@ ArchSystemWindows::setting(const std::string& valueName, const std::string& valu
     ArchMiscWindows::closeKey(key);
 }
 
-} // namespace inputleap
+} // namespace qvkvm

@@ -1,5 +1,5 @@
 /*
-* InputLeap -- mouse and keyboard sharing utility
+* Quantum vKVM -- mouse and keyboard sharing utility
 * Copyright (C) 2018 Deuauche Open Source Group
 *
 * This package is free software; you can redistribute it and/or
@@ -21,7 +21,7 @@
 #include <fstream>
 #include <string>
 
-namespace inputleap {
+namespace qvkvm {
 
 const char CommentChar = '#';
 
@@ -58,4 +58,4 @@ static void add_key(const std::string& line, std::vector<DWORD> &keys)
     return true;
 }
 
-} // namespace inputleap
+} // namespace qvkvm

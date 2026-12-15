@@ -1,10 +1,10 @@
-To recreate the generated part of input-leapc manpage use a command like:
-  help2man -N --output=input-leapc.1 --name='InputLeap Keyboard/Mouse Client' /path/to/input-leapc
+To recreate the generated part of qvkvmc manpage use a command like:
+  help2man -N --output=qvkvmc.1 --name='Quantum vKVM Keyboard/Mouse Client' /path/to/qvkvmc
 
-And for input-leaps:
-  help2man -N --output=input-leaps.1 --name='InputLeap Keyboard/Mouse Server' /path/to/input-leaps
+And for qvkvms:
+  help2man -N --output=qvkvms.1 --name='Quantum vKVM Keyboard/Mouse Server' /path/to/qvkvms
 
 After that manually fixup:
- * replace your home directory with $HOME in input-leaps.1
+ * replace your home directory with $HOME in qvkvms.1
  * revert formatting of FILES and COPYRIGHT sections to match formatting of existing version.
  * add note referencing this file for instructions to the first line.
