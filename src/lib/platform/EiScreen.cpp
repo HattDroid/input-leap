@@ -875,6 +875,10 @@ void EiScreen::handle_system_event(const Event& sysevent)
             case EI_EVENT_SCROLL_STOP:
             case EI_EVENT_SCROLL_CANCEL:
                 break;
+            // events of newer libei versions (e.g. EI_EVENT_SYNC, which
+            // unreffing answers) are ignored, as they always were
+            default:
+                break;
         }
         ei_event_unref(event);
         if (reconnect) {
