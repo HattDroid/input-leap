@@ -117,9 +117,13 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release   # add -DQVKVM_BUILD_LIBEI=ON for Way
 cmake --build build --parallel
 ```
 
-`clean_build.sh` (Linux) and `clean_build.ps1` (Windows) do the same from a
-fresh build directory. The GitHub Actions workflows build Windows installers
-and Linux packages, and run the tests.
+`scripts/clean_build.sh` (Linux) and `scripts/clean_build.ps1` (Windows) do
+the same from a fresh build directory. The GitHub Actions workflows build
+Windows installers and Linux packages, and run the tests.
+
+The [`scripts`](scripts/README.md) folder also has an uninstaller for source
+installs on Linux, and scripts that remove what InputLeap and Barrier left
+behind once you've imported their settings.
 
 ## Reporting bugs
 

@@ -7,6 +7,9 @@
 # aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -O C:\Qt
 # Note that Powershell may need to be restarted in order to changes to take effect.
 
+# run from the top of the source tree, one level up from this script
+Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
+
 $bonjour_path = '.\deps\BonjourSDKLike'
 
 New-Item -Force -ItemType Directory -Path .\deps | Out-Null
@@ -45,6 +48,7 @@ Foreach ($location in $vs_locations) {
 
 if ($vs_version -eq '') {
     Write-Output "Could not find Visual studio version";
+    Pop-Location;
     break;
 }
 
@@ -63,6 +67,7 @@ if ($env:B_QT_ROOT -ne $null) {
     $qt_root = $env:B_QT_ROOT;
 } elseif ($qt_root -eq $null) {
     Write-Output "Could not find Qt and B_QT_ROOT is not provided";
+    Pop-Location;
     break;
 }
 
@@ -87,4 +92,5 @@ try {
     ISCC /Qp installer-inno\qvkvm.iss
 } finally {
     popd
+    Pop-Location
 }

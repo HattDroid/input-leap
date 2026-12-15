@@ -1,6 +1,7 @@
 #!/bin/sh
 
-cd "$(dirname "$0")" || exit 1
+# run from the top of the source tree, one level up from this script
+cd "$(dirname "$0")/.." || exit 1
 
 # some environments have cmake v2 as 'cmake' and v3 as 'cmake3'
 # check for cmake3 first then fallback to just cmake

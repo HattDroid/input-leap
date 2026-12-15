@@ -111,3 +111,9 @@ and log file) in
 `%PROGRAMDATA%\QuantumvKVM\service.conf`, next to its log `qvkvmd.log`. That
 folder can only be changed by administrators, because the service starts
 whatever command is written there. Quantum vKVM stores nothing in the registry.
+
+## Removing the old installs
+
+After importing, the scripts in [`scripts/`](../scripts/README.md) remove what
+InputLeap and Barrier left on Windows and Linux. They only list what they found
+unless you run them with `-Apply` / `--apply`.
