@@ -37,6 +37,7 @@
 #include "base/log_outputters.h"
 #include "base/IEventQueue.h"
 #include "base/Log.h"
+#include "base/finally.h"
 #include "common/Version.h"
 #include "common/DataDirectories.h"
 
@@ -857,18 +858,19 @@ ServerApp::runInner(int argc, char** argv, ILogOutputter* outputter, StartupFunc
         CLOG->insert(outputter);
     }
 
-    // run
-    int result = startup(argc, argv);
-
-    if (m_taskBarReceiver)
-    {
-        // done with task bar receiver
+    // done with the task bar receiver, the config and the address, also
+    // when startup throws: they were only freed on a normal return
+    auto cleanup = inputleap::finally([this]() {
         delete m_taskBarReceiver;
-    }
+        m_taskBarReceiver = nullptr;
+        delete args().m_config;
+        args().m_config = nullptr;
+        delete listen_address_;
+        listen_address_ = nullptr;
+    });
 
-    delete args().m_config;
-    delete listen_address_;
-    return result;
+    // run
+    return startup(argc, argv);
 }
 
 int daemonMainLoopStatic(int argc, const char** argv) {

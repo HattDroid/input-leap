@@ -39,6 +39,7 @@
 #include "base/log_outputters.h"
 #include "base/EventQueue.h"
 #include "base/Log.h"
+#include "base/finally.h"
 #include "common/Version.h"
 
 #if WINAPI_MSWINDOWS
@@ -517,26 +518,17 @@ ClientApp::runInner(int argc, char** argv, ILogOutputter* outputter, StartupFunc
         CLOG->insert(outputter);
     }
 
-    int result;
-    try
-    {
-        // run
-        result = startup(argc, argv);
-    }
-    catch (...)
-    {
-        if (m_taskBarReceiver)
-        {
-            // done with task bar receiver
-            delete m_taskBarReceiver;
-        }
-
+    // done with the task bar receiver and the address, also on a normal
+    // return: they were only freed when startup threw
+    auto cleanup = inputleap::finally([this]() {
+        delete m_taskBarReceiver;
+        m_taskBarReceiver = nullptr;
         delete m_serverAddress;
+        m_serverAddress = nullptr;
+    });
 
-        throw;
-    }
-
-    return result;
+    // run
+    return startup(argc, argv);
 }
 
 void
