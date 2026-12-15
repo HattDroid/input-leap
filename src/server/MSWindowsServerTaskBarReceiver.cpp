@@ -167,7 +167,7 @@ MSWindowsServerTaskBarReceiver::runMenu(int x, int y)
     SetForegroundWindow(m_window);
     HMENU menu = GetSubMenu(m_menu, 0);
     SetMenuDefaultItem(menu, IDC_TASKBAR_STATUS, FALSE);
-    HMENU logLevelMenu = GetSubMenu(menu, 3);
+    HMENU logLevelMenu = GetSubMenu(menu, 2);
     CheckMenuRadioItem(logLevelMenu, 0, 6,
                             CLOG->getFilter() - kERROR, MF_BYPOSITION);
     int n = TrackPopupMenu(menu,
