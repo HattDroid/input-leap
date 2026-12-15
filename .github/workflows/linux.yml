@@ -46,7 +46,7 @@ jobs:
         run: |
           apt-get update -y
           apt-get install -y gpg wget
-          # InputLeap requires at least CMake 3.21.
+          # Quantum vKVM requires at least CMake 3.21.
           # This mirrors instructions at https://apt.kitware.com
           wget -O - https://apt.kitware.com/keys/kitware-archive-latest.asc 2>/dev/null \
             | gpg --dearmor - \
@@ -128,10 +128,10 @@ jobs:
                 libportal-dev
 
       # Code checkout steps
-      - name: Checkout input-leap
+      - name: Checkout qvkvm
         uses: actions/checkout@v4
         with:
-          path: input-leap
+          path: qvkvm
           submodules: recursive
           set-safe-directory: ${{ github.workspace }}
 
@@ -171,17 +171,17 @@ jobs:
           if [ "${{ env.B_BUILD_TYPE }}" = "Release" ]; then
             VERSION_DESC=release
           else
-            VERSION_DESC=$(git -C input-leap log --pretty=format:'git-%cs-%h' -1)
+            VERSION_DESC=$(git -C qvkvm log --pretty=format:'git-%cs-%h' -1)
           fi
-          cmake -DCMAKE_BUILD_TYPE="${B_BUILD_TYPE}" -S input-leap -B build \
+          cmake -DCMAKE_BUILD_TYPE="${B_BUILD_TYPE}" -S qvkvm -B build \
                 -DQT_DEFAULT_MAJOR_VERSION=${{ (matrix.os == 'ubuntu:20.04') && '5' || '6' }} \
                 -DCMAKE_CXX_FLAGS:STRING="-Wall -Wextra -Wno-unused-parameter" \
                 -DCMAKE_CXX_FLAGS_DEBUG:STRING="-g -Werror" \
                 -DCMAKE_UNITY_BUILD=1 \
-                -DINPUTLEAP_BUILD_LIBEI:BOOL=${{ (matrix.wayland != 'none') && '1' || '0' }} \
-                -DINPUTLEAP_BUILD_GULRAK_FILESYSTEM=${{ (matrix.os == 'ubuntu:20.04') && '1' || '0' }} \
-                -DINPUTLEAP_VERSION_DESC="$VERSION_DESC" \
-                -DCMAKE_INSTALL_PREFIX=input-leap-${{ matrix.name }}
+                -DQVKVM_BUILD_LIBEI:BOOL=${{ (matrix.wayland != 'none') && '1' || '0' }} \
+                -DQVKVM_BUILD_GULRAK_FILESYSTEM=${{ (matrix.os == 'ubuntu:20.04') && '1' || '0' }} \
+                -DQVKVM_VERSION_DESC="$VERSION_DESC" \
+                -DCMAKE_INSTALL_PREFIX=qvkvm-${{ matrix.name }}
           cmake --build build --parallel --target install
         env:
             VERBOSE: 1
@@ -195,29 +195,29 @@ jobs:
 
       - name: Create Artifacts
         if: env.B_BUILD_TYPE != 'Release'
-        run: tar -cf input-leap-${{matrix.name}}.tar.gz input-leap-${{matrix.name}}
+        run: tar -cf qvkvm-${{matrix.name}}.tar.gz qvkvm-${{matrix.name}}
 
       - name: Upload Artifacts
         if: env.B_BUILD_TYPE != 'Release'
         uses: actions/upload-artifact@v4
         with:
-          name: input-leap-${{matrix.name}}
-          path: input-leap-${{matrix.name}}.tar.gz
+          name: qvkvm-${{matrix.name}}
+          path: qvkvm-${{matrix.name}}.tar.gz
           if-no-files-found: error
 
       - name: Build Debian package
         if: env.B_BUILD_TYPE == 'Release'
         run: |
-          cd input-leap
+          cd qvkvm
           cp -r dist/debian debian
           if [ "${{ matrix.wayland }}" = "dist" ]; then
-            sed -i -e 's/-DINPUTLEAP_BUILD_LIBEI=0/-DINPUTLEAP_BUILD_LIBEI=1/g' debian/rules
+            sed -i -e 's/-DQVKVM_BUILD_LIBEI=0/-DQVKVM_BUILD_LIBEI=1/g' debian/rules
           fi
           if [ "${{ matrix.name }}" = "ubuntu-20-04" ]; then
             sed -i -e 's/QT_DEFAULT_MAJOR_VERSION=6/QT_DEFAULT_MAJOR_VERSION=5/g' debian/rules
           fi
           if [ "${{ env.B_BUILD_TYPE }}" = "Release" ]; then
-            sed -i -e 's/INPUTLEAP_VERSION_DESC=git/INPUTLEAP_VERSION_DESC=release/g' debian/rules
+            sed -i -e 's/QVKVM_VERSION_DESC=git/QVKVM_VERSION_DESC=release/g' debian/rules
           fi
 
           debuild -us -uc
@@ -226,6 +226,6 @@ jobs:
         if: env.B_BUILD_TYPE == 'Release'
         uses: actions/upload-artifact@v4
         with:
-          name: input-leap-deb-${{matrix.name}}
-          path: input-leap_*.deb
+          name: qvkvm-deb-${{matrix.name}}
+          path: qvkvm_*.deb
           if-no-files-found: error

@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2012 Nick Bolton
  *
@@ -28,7 +28,7 @@
 #include <mutex>
 #include <atomic>
 
-namespace inputleap {
+namespace qvkvm {
 
 class IpcServer;
 class Event;
@@ -125,4 +125,4 @@ private:
     EIpcClientType m_clientType;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

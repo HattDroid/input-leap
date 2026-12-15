@@ -46,49 +46,45 @@ def main():
     received_artifacts = get_all_workflow_artifacts(s, workflow_run_id)
 
     artifacts_config = {
-        "input-leap-deb-debian-12": (
-            "input-leap_.*_amd64.deb",
-            f"InputLeap_{version}_debian12_amd64.deb",
+        "qvkvm-deb-debian-12": (
+            "qvkvm_.*_amd64.deb",
+            f"QuantumvKVM_{version}_debian12_amd64.deb",
         ),
-        "input-leap-deb-ubuntu-20-04": (
-            "input-leap_.*_amd64.deb",
-            f"InputLeap_{version}_ubuntu_20-04_amd64.deb",
+        "qvkvm-deb-ubuntu-20-04": (
+            "qvkvm_.*_amd64.deb",
+            f"QuantumvKVM_{version}_ubuntu_20-04_amd64.deb",
         ),
-        "input-leap-deb-ubuntu-22-04": (
-            "input-leap_.*_amd64.deb",
-            f"InputLeap_{version}_ubuntu_22-04_amd64.deb",
+        "qvkvm-deb-ubuntu-22-04": (
+            "qvkvm_.*_amd64.deb",
+            f"QuantumvKVM_{version}_ubuntu_22-04_amd64.deb",
         ),
-        "input-leap-deb-ubuntu-24-04": (
-            "input-leap_.*_amd64.deb",
-            f"InputLeap_{version}_ubuntu_24-04_amd64.deb",
+        "qvkvm-deb-ubuntu-24-04": (
+            "qvkvm_.*_amd64.deb",
+            f"QuantumvKVM_{version}_ubuntu_24-04_amd64.deb",
         ),
-        "input-leap-deb-ubuntu-24-10": (
-            "input-leap_.*_amd64.deb",
-            f"InputLeap_{version}_ubuntu_24-10_amd64.deb",
+        "qvkvm-deb-ubuntu-24-10": (
+            "qvkvm_.*_amd64.deb",
+            f"QuantumvKVM_{version}_ubuntu_24-10_amd64.deb",
         ),
-        "input-leap-rpms-fedora": (
-            "x86_64/input-leap-.*.fc40.x86_64.rpm",
-            f"InputLeap_{version}_fedora_fc40_x86_64.rpm",
-        ),
-        "input-leap-flatpak-x86_64": (
-            "input-leap.flatpak",
-            f"InputLeap_{version}_linux_x86_64.flatpak",
+        "qvkvm-rpms-fedora": (
+            "x86_64/qvkvm-.*.fc40.x86_64.rpm",
+            f"QuantumvKVM_{version}_fedora_fc40_x86_64.rpm",
         ),
         "macOS-Apple_Silicon-installer": (
-            "InputLeap-.*-release.dmg",
-            f"InputLeap_{version}_macos_AppleSilicon.dmg",
+            "QuantumvKVM-.*-release.dmg",
+            f"QuantumvKVM_{version}_macos_AppleSilicon.dmg",
         ),
         "macOS-x86_64-installer": (
-            "InputLeap-.*-release.dmg",
-            f"InputLeap_{version}_macos_x86_64.dmg",
+            "QuantumvKVM-.*-release.dmg",
+            f"QuantumvKVM_{version}_macos_x86_64.dmg",
         ),
         "windows-installer-Windows Qt5": (
-            "InputLeapSetup-.*-release.exe",
-            f"InputLeap_{version}_windows_qt5.exe",
+            "QuantumvKVMSetup-.*-release.exe",
+            f"QuantumvKVM_{version}_windows_qt5.exe",
         ),
         "windows-installer-Windows Qt6": (
-            "InputLeapSetup-.*-release.exe",
-            f"InputLeap_{version}_windows_qt6.exe",
+            "QuantumvKVMSetup-.*-release.exe",
+            f"QuantumvKVM_{version}_windows_qt6.exe",
         ),
     }
 

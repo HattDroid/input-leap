@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2004 Chris Schoeneman
  *
@@ -19,8 +19,8 @@
 #pragma once
 
 #include "platform/OSXClipboard.h"
-#include "inputleap/PlatformScreen.h"
-#include "inputleap/DragInformation.h"
+#include "qvkvm/PlatformScreen.h"
+#include "qvkvm/DragInformation.h"
 #include "base/EventTypes.h"
 #include "base/Fwd.h"
 
@@ -37,7 +37,7 @@
 #include <mutex>
 #include <vector>
 
-namespace inputleap {
+namespace qvkvm {
 
 extern "C" {
     typedef int CGSConnectionID;
@@ -137,16 +137,16 @@ private:
     void showCursor();
     void hideCursor();
 
-    // map InputLeap mouse button to mac buttons
+    // map Quantum vKVM mouse button to mac buttons
     ButtonID map_button_to_osx(std::uint16_t) const;
 
-    // map mac mouse button to InputLeap buttons
+    // map mac mouse button to Quantum vKVM buttons
     ButtonID map_button_from_osx(std::uint16_t) const;
 
-    // map mac scroll wheel value to a InputLeap scroll wheel value
+    // map mac scroll wheel value to a Quantum vKVM scroll wheel value
     std::int32_t map_scroll_wheel_from_osx(float) const;
 
-    // map InputLeap scroll wheel value to a mac scroll wheel value
+    // map Quantum vKVM scroll wheel value to a mac scroll wheel value
     std::int32_t map_scroll_wheel_to_osx(float) const;
 
     // get the current scroll wheel speed
@@ -353,4 +353,4 @@ private:
     class OSXScreenImpl* m_impl;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

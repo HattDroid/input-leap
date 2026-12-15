@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
  *
@@ -79,7 +79,7 @@ bool ServerConfig::save(const QString& fileName) const
     return true;
 }
 
-void ServerConfig::save(QFile& file) const
+void ServerConfig::save(QIODevice& file) const
 {
     QTextStream outStream(&file);
     outStream << *this;

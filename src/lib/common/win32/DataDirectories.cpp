@@ -1,5 +1,5 @@
 /*
-* InputLeap -- mouse and keyboard sharing utility
+* Quantum vKVM -- mouse and keyboard sharing utility
 * Copyright (C) 2018 Debauchee Open Source Group
 *
 * This package is free software; you can redistribute it and/or
@@ -20,7 +20,9 @@
 
 #include <Shlobj.h>
 
-namespace inputleap {
+#include <system_error>
+
+namespace qvkvm {
 
 fs::path known_folder_path(const KNOWNFOLDERID& id)
 {
@@ -39,11 +41,21 @@ const fs::path& DataDirectories::profile()
 {
     if (_profile.empty()) {
         auto basedir = known_folder_path(FOLDERID_LocalAppData);
-        _profile = basedir / "InputLeap";
-        maybe_copy_old_profile(basedir / "barrier", _profile);
+        _profile = basedir / "QuantumvKVM";
     }
     return _profile;
 }
+std::vector<fs::path> DataDirectories::old_profile_dirs(OldApp app)
+{
+    auto dir = known_folder_path(FOLDERID_LocalAppData) /
+               (app == OldApp::InputLeap ? "InputLeap" : "Barrier");
+    std::error_code ec;
+    if (fs::is_directory(dir, ec)) {
+        return {dir};
+    }
+    return {};
+}
+
 const fs::path& DataDirectories::profile(const fs::path& path)
 {
     _profile = path;
@@ -53,7 +65,7 @@ const fs::path& DataDirectories::profile(const fs::path& path)
 const fs::path& DataDirectories::global()
 {
     if (_global.empty())
-        _global = known_folder_path(FOLDERID_ProgramData) / "InputLeap";
+        _global = known_folder_path(FOLDERID_ProgramData) / "QuantumvKVM";
     return _global;
 }
 const fs::path& DataDirectories::global(const fs::path& path)
@@ -78,4 +90,4 @@ const fs::path& DataDirectories::systemconfig(const fs::path& path)
     return _systemconfig;
 }
 
-} // namespace inputleap
+} // namespace qvkvm

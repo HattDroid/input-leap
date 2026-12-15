@@ -1,4 +1,4 @@
-/*  InputLeap -- mouse and keyboard sharing utility
+/*  Quantum vKVM -- mouse and keyboard sharing utility
     Copyright (C) InputLeap contributors
 
     This package is free software; you can redistribute it and/or
@@ -20,9 +20,9 @@
 #include "platform/PortalRemoteDesktop.h"
 #include "platform/PortalInputCapture.h"
 #include "platform/EiKeyState.h"
-#include "inputleap/Clipboard.h"
-#include "inputleap/KeyMap.h"
-#include "inputleap/XScreen.h"
+#include "qvkvm/Clipboard.h"
+#include "qvkvm/KeyMap.h"
+#include "qvkvm/XScreen.h"
 #include "arch/XArch.h"
 #include "arch/Arch.h"
 #include "base/Log.h"
@@ -40,7 +40,7 @@ struct ScrollRemainder {
     double x, y; // scroll remainder in pixels
 };
 
-namespace inputleap {
+namespace qvkvm {
 
 EiScreen::EiScreen(bool is_primary, IEventQueue* events, bool use_portal) :
     is_primary_(is_primary),
@@ -128,7 +128,7 @@ void EiScreen::init_ei()
     ei_set_user_data(ei_, this);
     ei_log_set_priority(ei_, EI_LOG_PRIORITY_DEBUG);
     ei_log_set_handler(ei_, cb_handle_ei_log_event);
-    ei_configure_name(ei_, "InputLeap client");
+    ei_configure_name(ei_, "Quantum vKVM client");
 
     // install the platform event queue
     events_->set_buffer(nullptr);
@@ -303,7 +303,7 @@ void EiScreen::fakeMouseWheel(int32_t xDelta, int32_t yDelta) const
     if (!ei_pointer_)
         return;
 
-    // libEI and InputLeap seem to use opposite directions, so we have
+    // libEI and Quantum vKVM seem to use opposite directions, so we have
     // to send EI the opposite of the value received if we want to remain
     // compatible with other platforms (including X11).
     ei_device_scroll_discrete(ei_pointer_, -xDelta, -yDelta);
@@ -663,7 +663,7 @@ void EiScreen::on_pointer_scroll_event(ei_event* event)
     assert(!std::isnan(x) && !std::isinf(x));
     assert(!std::isnan(y) && !std::isinf(y));
 
-    // libEI and InputLeap seem to use opposite directions, so we have
+    // libEI and Quantum vKVM seem to use opposite directions, so we have
     // to send the opposite of the value reported by EI if we want to
     // remain compatible with other platforms (including X11).
     if (x != 0 || y != 0)
@@ -677,7 +677,7 @@ void EiScreen::on_pointer_scroll_event(ei_event* event)
 
 void EiScreen::on_pointer_scroll_discrete_event(ei_event* event)
 {
-    // both libei and inputleap use multiples of 120 to represent
+    // both libei and qvkvm use multiples of 120 to represent
     // one scroll wheel click event so we can just forward things
     // as-is.
 
@@ -688,7 +688,7 @@ void EiScreen::on_pointer_scroll_discrete_event(ei_event* event)
 
     LOG_DEBUG1("event: Scroll discrete (%d, %d)", dx, dy);
 
-    // libEI and InputLeap seem to use opposite directions, so we have
+    // libEI and Quantum vKVM seem to use opposite directions, so we have
     // to send the opposite of the value reported by EI if we want to
     // remain compatible with other platforms (including X11).
     send_event(EventType::PRIMARY_SCREEN_WHEEL,
@@ -806,7 +806,7 @@ void EiScreen::handle_system_event(const Event& sysevent)
                 // so by the time we get here our EiScreen should be in a neutral state.
                 //
                 // We must release the xdg-portal InputCapture in case it is still active
-                // so that the cursor is usable and not stuck on the InputLeap server.
+                // so that the cursor is usable and not stuck on the Quantum vKVM server.
                 LOG_WARN("disconnected from eis, will afterwards commence attempt to reconnect");
 #if HAVE_LIBPORTAL_INPUTCAPTURE
                 // (the member only exists with InputCapture support: without
@@ -944,4 +944,4 @@ std::uint32_t EiScreen::HotKeySet::find_by_mask(std::uint32_t mask) const
     return 0;
 }
 
-} // namespace inputleap
+} // namespace qvkvm

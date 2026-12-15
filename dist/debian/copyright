@@ -1,5 +1,5 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: InputLeap
+Upstream-Name: Quantum vKVM
 Source: https://github.com/input-leap/input-leap
 
 Files: *

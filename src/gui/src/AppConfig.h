@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
  *
@@ -67,7 +67,6 @@ class AppConfig: public QObject
         int logLevel() const;
         bool logToFile() const;
         const QString& logFilename() const;
-        const QString logFilenameCmd() const;
         QString logLevelText() const;
         ProcessMode processMode() const;
         bool wizardShouldRun() const;
@@ -143,5 +142,4 @@ protected:
 
         static const char server_name_[];
         static const char client_name_[];
-        static const char log_dir_[];
 };

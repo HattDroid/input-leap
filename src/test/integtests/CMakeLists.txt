@@ -1,4 +1,4 @@
-# InputLeap -- mouse and keyboard sharing utility
+# Quantum vKVM -- mouse and keyboard sharing utility
 # Copyright (C) 2012-2016 Symless Ltd.
 # Copyright (C) 2009 Nick Bolton
 #
@@ -63,7 +63,7 @@ file(GLOB_RECURSE mock_sources "../../test/mock/*.cpp")
 list(APPEND headers ${mock_headers})
 list(APPEND sources ${mock_sources})
 
-if(INPUTLEAP_ADD_HEADERS)
+if(QVKVM_ADD_HEADERS)
     list(APPEND sources ${headers})
 endif()
 

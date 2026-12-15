@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2012 Nick Bolton
  *
@@ -17,7 +17,7 @@
  */
 
 // uncomment to debug this end of IPC chatter
-//#define INPUTLEAP_IPC_VERBOSE
+//#define QVKVM_IPC_VERBOSE
 
 #include "IpcReader.h"
 #include <QTcpSocket>
@@ -26,10 +26,10 @@
 #include <QByteArray>
 #include <cstring>
 
-#ifdef INPUTLEAP_IPC_VERBOSE
+#ifdef QVKVM_IPC_VERBOSE
 #include <iostream>
 #define IPC_LOG(x) (x)
-#else // not defined INPUTLEAP_IPC_VERBOSE
+#else // not defined QVKVM_IPC_VERBOSE
 #define IPC_LOG(x)
 #endif
 

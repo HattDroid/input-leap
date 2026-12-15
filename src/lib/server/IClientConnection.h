@@ -1,4 +1,4 @@
-/*  InputLeap -- mouse and keyboard sharing utility
+/*  Quantum vKVM -- mouse and keyboard sharing utility
     Copyright (C) InputLeap contributors
 
     This package is free software; you can redistribute it and/or
@@ -17,14 +17,14 @@
 #pragma once
 
 #include "base/Fwd.h"
-#include "inputleap/Fwd.h"
-#include "inputleap/clipboard_types.h"
-#include "inputleap/key_types.h"
-#include "inputleap/mouse_types.h"
-#include "inputleap/option_types.h"
+#include "qvkvm/Fwd.h"
+#include "qvkvm/clipboard_types.h"
+#include "qvkvm/key_types.h"
+#include "qvkvm/mouse_types.h"
+#include "qvkvm/option_types.h"
 #include <string>
 
-namespace inputleap {
+namespace qvkvm {
 
 class IStream;
 
@@ -66,4 +66,4 @@ public:
     virtual void close() = 0;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

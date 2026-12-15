@@ -1,4 +1,4 @@
-/*  InputLeap -- mouse and keyboard sharing utility
+/*  Quantum vKVM -- mouse and keyboard sharing utility
     Copyright (C) 2012-2016 Symless Ltd.
     Copyright (C) 2004 Chris Schoeneman
 
@@ -19,7 +19,7 @@
 
 #include <cstdint>
 
-namespace inputleap {
+namespace qvkvm {
 
 inline void store_little_endian_u8(std::uint8_t*& dst, std::uint8_t src)
 {
@@ -80,4 +80,4 @@ inline std::uint32_t load_little_endian_u32(const std::uint8_t* data)
             (static_cast<std::uint32_t>(data[3]) << 24);
 }
 
-} // namespace inputleap
+} // namespace qvkvm

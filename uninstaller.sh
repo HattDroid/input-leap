@@ -1,5 +1,5 @@
 #!/bin/bash
-# Uninstall an Input Leap that was installed from source on Linux with
+# Uninstall a Quantum vKVM that was installed from source on Linux with
 #
 #     cmake --install <build dir> [--prefix <prefix>]
 #
@@ -10,7 +10,7 @@
 #
 # The files below are everything the project installs on Linux (see the
 # install() rules in CMakeLists.txt and src/{gui,server,client}/CMakeLists.txt).
-# Settings, certificates and trusted fingerprints in ~/.config/InputLeap are
+# Settings, certificates and trusted fingerprints in ~/.config/QuantumvKVM are
 # not touched. Files owned by a distribution package are skipped: remove
 # those with the package manager instead.
 
@@ -25,18 +25,18 @@ esac
 prefix="${prefix%/}"
 
 files=(
-    "$prefix/bin/input-leap"
-    "$prefix/bin/input-leaps"
-    "$prefix/bin/input-leapc"
-    "$prefix/share/man/man1/input-leapc.1"
-    "$prefix/share/man/man1/input-leaps.1"
-    "$prefix/share/metainfo/io.github.input_leap.input-leap.appdata.xml"
-    "$prefix/share/icons/hicolor/scalable/apps/io.github.input_leap.input-leap.svg"
-    "$prefix/share/applications/io.github.input_leap.input-leap.desktop"
+    "$prefix/bin/qvkvm"
+    "$prefix/bin/qvkvms"
+    "$prefix/bin/qvkvmc"
+    "$prefix/share/man/man1/qvkvmc.1"
+    "$prefix/share/man/man1/qvkvms.1"
+    "$prefix/share/metainfo/io.github.hattdroid.qvkvm.appdata.xml"
+    "$prefix/share/icons/hicolor/scalable/apps/io.github.hattdroid.qvkvm.svg"
+    "$prefix/share/applications/io.github.hattdroid.qvkvm.desktop"
 )
 
-if pgrep -x 'input-leap|input-leaps|input-leapc' >/dev/null; then
-    echo "Input Leap is running. Quit it first." >&2
+if pgrep -x 'qvkvm|qvkvms|qvkvmc' >/dev/null; then
+    echo "Quantum vKVM is running. Quit it first." >&2
     exit 1
 fi
 
@@ -63,7 +63,7 @@ for f in "${files[@]}"; do
 done
 
 if [ ${#found[@]} -eq 0 ]; then
-    echo "No source-installed Input Leap files found under ${prefix:-/}."
+    echo "No source-installed Quantum vKVM files found under ${prefix:-/}."
     exit 0
 fi
 

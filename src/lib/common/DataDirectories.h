@@ -1,5 +1,5 @@
 /*
-* InputLeap -- mouse and keyboard sharing utility
+* Quantum vKVM -- mouse and keyboard sharing utility
 * Copyright (C) 2018 Debauchee Open Source Group
 *
 * This package is free software; you can redistribute it and/or
@@ -19,7 +19,9 @@
 
 #include "io/filesystem.h"
 
-namespace inputleap {
+#include <vector>
+
+namespace qvkvm {
 
 class DataDirectories
 {
@@ -39,12 +41,28 @@ public:
     static fs::path trusted_clients_ssl_fingerprints_path();
     static fs::path ssl_certificate_path();
 
-    static void maybe_copy_old_profile(const fs::path& old_profile_path,
-                                       const fs::path& curr_profile_path);
+    // earlier programs whose settings can be imported
+    enum class OldApp { InputLeap, Barrier };
+
+    // the profile folder of an older install that holds SSL data, or an
+    // empty path if there is none
+    static fs::path old_profile(OldApp app);
+
+    // every profile folder of an older install that exists
+    static std::vector<fs::path> old_profile_dirs(OldApp app);
+
+    // deletes every profile folder of an older install; false if one could
+    // not be deleted
+    static bool remove_old_profiles(OldApp app);
+
+    // copies the certificate and trusted fingerprints of an older install
+    // over the current ones; false if there was nothing to copy or the copy
+    // failed
+    static bool import_old_ssl(OldApp app);
 private:
     static fs::path _profile;
     static fs::path _global;
     static fs::path _systemconfig;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

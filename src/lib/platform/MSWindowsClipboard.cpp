@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -27,7 +27,7 @@
 #include "arch/win32/ArchMiscWindows.h"
 #include "base/Log.h"
 
-namespace inputleap {
+namespace qvkvm {
 
 UINT                    MSWindowsClipboard::s_ownershipFormat = 0;
 std::string             MSWindowsClipboard::s_delayedPng;
@@ -90,7 +90,7 @@ MSWindowsClipboard::clear()
         return false;
     }
 
-    // mark clipboard as being owned by InputLeap
+    // mark clipboard as being owned by Quantum vKVM
     HGLOBAL data = GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE, 1);
     if (nullptr == SetClipboardData(getOwnershipFormat(), data)) {
         LOG_DEBUG("failed to set clipboard data");
@@ -285,7 +285,7 @@ bool MSWindowsClipboard::is_owned_by_us()
 {
     // create ownership format if we haven't yet
     if (s_ownershipFormat == 0) {
-        s_ownershipFormat = RegisterClipboardFormat(TEXT("InputLeapOwnership"));
+        s_ownershipFormat = RegisterClipboardFormat(TEXT("QuantumvKVMOwnership"));
     }
     return (IsClipboardFormatAvailable(getOwnershipFormat()) != 0);
 }
@@ -295,11 +295,11 @@ MSWindowsClipboard::getOwnershipFormat()
 {
     // create ownership format if we haven't yet
     if (s_ownershipFormat == 0) {
-        s_ownershipFormat = RegisterClipboardFormat(TEXT("InputLeapOwnership"));
+        s_ownershipFormat = RegisterClipboardFormat(TEXT("QuantumvKVMOwnership"));
     }
 
     // return the format
     return s_ownershipFormat;
 }
 
-} // namespace inputleap
+} // namespace qvkvm

@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -21,7 +21,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 
-namespace inputleap {
+namespace qvkvm {
 
 class IMSWindowsClipboardConverter;
 
@@ -31,4 +31,4 @@ public:
     virtual ~IMSWindowsClipboardFacade() { }
 };
 
-} // namespace inputleap
+} // namespace qvkvm

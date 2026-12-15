@@ -1,5 +1,5 @@
 /*
-    InputLeap -- mouse and keyboard sharing utility
+    Quantum vKVM -- mouse and keyboard sharing utility
     Copyright (C) InputLeap contributors
 
     This package is free software; you can redistribute it and/or
@@ -18,7 +18,7 @@
 #pragma once
 
 #include "net/FingerprintData.h"
-#include "inputleap/AppRole.h"
+#include "qvkvm/AppRole.h"
 #include <QDialog>
 #include <memory>
 
@@ -33,8 +33,8 @@ class FingerprintAcceptDialog : public QDialog
 public:
     explicit FingerprintAcceptDialog(QWidget* parent,
                                      AppRole type,
-                                     const inputleap::FingerprintData& fingerprint_sha1,
-                                     const inputleap::FingerprintData& fingerprint_sha256);
+                                     const qvkvm::FingerprintData& fingerprint_sha1,
+                                     const qvkvm::FingerprintData& fingerprint_sha256);
     ~FingerprintAcceptDialog() override;
 
 private:

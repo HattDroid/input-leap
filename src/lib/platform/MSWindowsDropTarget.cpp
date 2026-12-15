@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2014-2016 Symless Ltd.
  *
  * This package is free software; you can redistribute it and/or
@@ -26,7 +26,7 @@
 #include <vector>
 #include <Shlobj.h>
 
-namespace inputleap {
+namespace qvkvm {
 
 void getDropData(IDataObject *pDataObject);
 
@@ -197,4 +197,4 @@ MSWindowsDropTarget::Release(void)
     }
 }
 
-} // namespace inputleap
+} // namespace qvkvm

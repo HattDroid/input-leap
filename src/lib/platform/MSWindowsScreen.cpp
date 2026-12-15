@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2018 Debauchee Open Source Group
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
@@ -22,17 +22,17 @@
 #include "platform/MSWindowsDropTarget.h"
 #include "client/Client.h"
 #include "platform/MSWindowsClipboard.h"
-#include "inputleap/option_types.h"
+#include "qvkvm/option_types.h"
 #include "platform/MSWindowsDesks.h"
 #include "platform/MSWindowsEventQueueBuffer.h"
 #include "platform/MSWindowsKeyState.h"
 #include "platform/MSWindowsScreenSaver.h"
-#include "inputleap/Clipboard.h"
-#include "inputleap/KeyMap.h"
-#include "inputleap/XScreen.h"
-#include "inputleap/App.h"
-#include "inputleap/ArgsBase.h"
-#include "inputleap/ClientApp.h"
+#include "qvkvm/Clipboard.h"
+#include "qvkvm/KeyMap.h"
+#include "qvkvm/XScreen.h"
+#include "qvkvm/App.h"
+#include "qvkvm/ArgsBase.h"
+#include "qvkvm/ClientApp.h"
 #include "mt/Thread.h"
 #include "arch/win32/ArchMiscWindows.h"
 #include "arch/Arch.h"
@@ -84,7 +84,7 @@
 #define PBT_APMRESUMEAUTOMATIC    0x0012
 #endif
 
-namespace inputleap {
+namespace qvkvm {
 
 HINSTANCE MSWindowsScreen::s_windowInstance = nullptr;
 MSWindowsScreen* MSWindowsScreen::s_screen  = nullptr;
@@ -138,7 +138,7 @@ MSWindowsScreen::MSWindowsScreen(
 
         updateScreenShape();
         m_class       = createWindowClass();
-        m_window      = createWindow(m_class, "InputLeap");
+        m_window      = createWindow(m_class, "QuantumvKVM");
         forceShowCursor();
         LOG_DEBUG("screen shape: %d,%d %dx%d %s", m_x, m_y, m_w, m_h, m_multimon ? "(multi-monitor)" : "");
         LOG_DEBUG("window is %p", static_cast<void*>(m_window));
@@ -328,7 +328,7 @@ bool MSWindowsScreen::canLeave() {
   POINT pos;
   if (!GetCursorPos(&pos)) {
     LOG_DEBUG ("unable to leave screen as windows security has disabled critical functions");
-    // unable to get position this means inputleap will break if the cursor
+    // unable to get position this means qvkvm will break if the cursor
     // leaves the screen
     return false;
   }
@@ -617,8 +617,8 @@ void MSWindowsScreen::warpCursor(std::int32_t x, std::int32_t y)
 
     // remove all input events before and including warp
     MSG msg;
-    while (PeekMessage(&msg, nullptr, INPUTLEAP_MSG_INPUT_FIRST,
-                                INPUTLEAP_MSG_INPUT_LAST, PM_REMOVE)) {
+    while (PeekMessage(&msg, nullptr, QVKVM_MSG_INPUT_FIRST,
+                                QVKVM_MSG_INPUT_LAST, PM_REMOVE)) {
         // do nothing
     }
 
@@ -701,11 +701,11 @@ std::uint32_t MSWindowsScreen::registerHotKey(KeyID key, KeyModifierMask mask)
     else {
         m_oldHotKeyIDs.push_back(id);
         m_hotKeys.erase(id);
-        LOG_WARN("failed to register hotkey %s (id=%04x mask=%04x)", inputleap::KeyMap::formatKey(key, mask).c_str(), key, mask);
+        LOG_WARN("failed to register hotkey %s (id=%04x mask=%04x)", qvkvm::KeyMap::formatKey(key, mask).c_str(), key, mask);
         return 0;
     }
 
-    LOG_DEBUG("registered hotkey %s (id=%04x mask=%04x) as id=%d", inputleap::KeyMap::formatKey(key, mask).c_str(), key, mask, id);
+    LOG_DEBUG("registered hotkey %s (id=%04x mask=%04x) as id=%d", qvkvm::KeyMap::formatKey(key, mask).c_str(), key, mask, id);
     return id;
 }
 
@@ -904,7 +904,7 @@ MSWindowsScreen::createWindowClass() const
     classInfo.hCursor = nullptr;
     classInfo.hbrBackground = nullptr;
     classInfo.lpszMenuName = nullptr;
-    classInfo.lpszClassName = "InputLeap";
+    classInfo.lpszClassName = "QuantumvKVM";
     classInfo.hIconSm = nullptr;
     return RegisterClassEx(&classInfo);
 }
@@ -1019,10 +1019,10 @@ MSWindowsScreen::onPreDispatch(HWND hwnd,
 {
     // handle event
     switch (message) {
-    case INPUTLEAP_MSG_SCREEN_SAVER:
+    case QVKVM_MSG_SCREEN_SAVER:
         return onScreensaver(wParam != 0);
 
-    case INPUTLEAP_MSG_DEBUG:
+    case QVKVM_MSG_DEBUG:
         LOG_DEBUG1("hook: 0x%08x 0x%08x", static_cast<unsigned>(wParam), static_cast<unsigned>(lParam));
         return true;
     }
@@ -1042,22 +1042,22 @@ MSWindowsScreen::onPreDispatchPrimary(HWND,
 
     // handle event
     switch (message) {
-    case INPUTLEAP_MSG_MARK:
+    case QVKVM_MSG_MARK:
         return onMark(static_cast<std::uint32_t>(wParam));
 
-    case INPUTLEAP_MSG_KEY:
+    case QVKVM_MSG_KEY:
         return onKey(wParam, lParam);
 
-    case INPUTLEAP_MSG_MOUSE_BUTTON:
+    case QVKVM_MSG_MOUSE_BUTTON:
         return onMouseButton(wParam, lParam);
 
-    case INPUTLEAP_MSG_MOUSE_MOVE:
+    case QVKVM_MSG_MOUSE_MOVE:
         return onMouseMove(static_cast<std::int32_t>(wParam), static_cast<std::int32_t>(lParam));
 
-    case INPUTLEAP_MSG_MOUSE_WHEEL:
+    case QVKVM_MSG_MOUSE_WHEEL:
         return onMouseWheel(static_cast<std::int32_t>(lParam), static_cast<std::int32_t>(wParam));
 
-    case INPUTLEAP_MSG_PRE_WARP:
+    case QVKVM_MSG_PRE_WARP:
         {
             // save position to compute delta of next motion
             saveMousePosition(static_cast<std::int32_t>(wParam), static_cast<std::int32_t>(lParam));
@@ -1069,13 +1069,13 @@ MSWindowsScreen::onPreDispatchPrimary(HWND,
             // event.
             MSG msg;
             do {
-                GetMessage(&msg, nullptr, INPUTLEAP_MSG_MOUSE_MOVE,
-                                        INPUTLEAP_MSG_POST_WARP);
-            } while (msg.message != INPUTLEAP_MSG_POST_WARP);
+                GetMessage(&msg, nullptr, QVKVM_MSG_MOUSE_MOVE,
+                                        QVKVM_MSG_POST_WARP);
+            } while (msg.message != QVKVM_MSG_POST_WARP);
         }
         return true;
 
-    case INPUTLEAP_MSG_POST_WARP:
+    case QVKVM_MSG_POST_WARP:
         LOG_WARN("unmatched post warp");
         return true;
 
@@ -1384,7 +1384,7 @@ MSWindowsScreen::onMouseButton(WPARAM wParam, LPARAM lParam)
 }
 
 // here's how mouse movements are sent across the network to a client:
-//   1. InputLeap checks the mouse position on server screen
+//   1. Quantum vKVM checks the mouse position on server screen
 //   2. records the delta (current x,y minus last x,y)
 //   3. records the current x,y as "last" (so we can calc delta next time)
 //   4. on the server, puts the cursor back to the center of the screen
@@ -1476,14 +1476,14 @@ MSWindowsScreen::onScreensaver(bool activated)
     // send SC_SCREENSAVE until the screen saver starts, even if
     // the screen saver is disabled!
     MSG msg;
-    if (PeekMessage(&msg, nullptr, INPUTLEAP_MSG_SCREEN_SAVER,
-                        INPUTLEAP_MSG_SCREEN_SAVER, PM_NOREMOVE)) {
+    if (PeekMessage(&msg, nullptr, QVKVM_MSG_SCREEN_SAVER,
+                        QVKVM_MSG_SCREEN_SAVER, PM_NOREMOVE)) {
         return true;
     }
 
     if (activated) {
         if (!m_screensaverActive &&
-            m_screensaver->checkStarted(INPUTLEAP_MSG_SCREEN_SAVER, FALSE, 0)) {
+            m_screensaver->checkStarted(QVKVM_MSG_SCREEN_SAVER, FALSE, 0)) {
             m_screensaverActive = true;
             sendEvent(EventType::PRIMARY_SCREEN_SAVER_ACTIVATED);
 
@@ -1562,7 +1562,7 @@ MSWindowsScreen::onClipboardChange()
 void MSWindowsScreen::warpCursorNoFlush(std::int32_t x, std::int32_t y)
 {
     // send an event that we can recognize before the mouse warp
-    PostThreadMessage(GetCurrentThreadId(), INPUTLEAP_MSG_PRE_WARP, x, y);
+    PostThreadMessage(GetCurrentThreadId(), QVKVM_MSG_PRE_WARP, x, y);
 
     // warp mouse.  hopefully this inserts a mouse motion event
     // between the previous message and the following message.
@@ -1607,10 +1607,10 @@ void MSWindowsScreen::warpCursorNoFlush(std::int32_t x, std::int32_t y)
     // chance of undesired behavior.  we'll also check for very
     // large motions that look suspiciously like about half width
     // or height of the screen.
-    inputleap::this_thread_sleep(0.0);
+    qvkvm::this_thread_sleep(0.0);
 
     // send an event that we can recognize after the mouse warp
-    PostThreadMessage(GetCurrentThreadId(), INPUTLEAP_MSG_POST_WARP, 0, 0);
+    PostThreadMessage(GetCurrentThreadId(), QVKVM_MSG_POST_WARP, 0, 0);
 }
 
 void
@@ -1620,7 +1620,7 @@ MSWindowsScreen::nextMark()
     ++m_mark;
 
     // mark point in message queue where the mark was changed
-    PostThreadMessage(GetCurrentThreadId(), INPUTLEAP_MSG_MARK, m_mark, 0);
+    PostThreadMessage(GetCurrentThreadId(), QVKVM_MSG_MARK, m_mark, 0);
 }
 
 bool
@@ -1926,15 +1926,15 @@ std::string& MSWindowsScreen::getDraggingFilename()
             SWP_SHOWWINDOW);
 
         // TODO: fake these keys properly
-        inputleap::this_thread_sleep(.05f); // A tiny sleep here makes the DragEnter event on m_dropWindow trigger much more consistently
+        qvkvm::this_thread_sleep(.05f); // A tiny sleep here makes the DragEnter event on m_dropWindow trigger much more consistently
         fakeKeyDown(kKeyEscape, 8192, 1);
         fakeKeyUp(1);
         fakeMouseButton(kButtonLeft, false);
 
         std::string filename;
-        DOUBLE timeout = inputleap::current_time_seconds() + .5f;
-        while (inputleap::current_time_seconds() < timeout) {
-            inputleap::this_thread_sleep(.05f);
+        DOUBLE timeout = qvkvm::current_time_seconds() + .5f;
+        while (qvkvm::current_time_seconds() < timeout) {
+            qvkvm::this_thread_sleep(.05f);
             filename = m_dropTarget->getDraggingFilename();
             if (!filename.empty()) {
                 break;
@@ -2021,4 +2021,4 @@ MSWindowsScreen::isModifierRepeat(KeyModifierMask oldState, KeyModifierMask stat
     return result;
 }
 
-} // namespace inputleap
+} // namespace qvkvm

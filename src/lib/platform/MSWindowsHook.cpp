@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2018 Debauchee Open Source Group
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2011 Chris Schoeneman
@@ -20,8 +20,8 @@
 #include "platform/MSWindowsHook.h"
 #include "platform/MSWindowsHookResource.h"
 #include "platform/ImmuneKeysReader.h"
-#include "inputleap/protocol_types.h"
-#include "inputleap/XScreen.h"
+#include "qvkvm/protocol_types.h"
+#include "qvkvm/XScreen.h"
 #include "common/DataDirectories.h"
 #include "base/Log.h"
 
@@ -37,7 +37,7 @@
  //
 #define NO_GRAB_KEYBOARD 0
 
-namespace inputleap {
+namespace qvkvm {
 
 static const DWORD      g_threadID = GetCurrentThreadId();
 
@@ -66,7 +66,7 @@ static bool g_postDebug = false;
 static inline void postDebug(WPARAM wParam, LPARAM lParam)
 {
     if (g_postDebug) {
-        PostThreadMessage(g_threadID, INPUTLEAP_MSG_DEBUG, wParam, lParam);
+        PostThreadMessage(g_threadID, QVKVM_MSG_DEBUG, wParam, lParam);
     }
 }
 
@@ -180,8 +180,8 @@ keyboardHookHandler(WPARAM wParam, LPARAM lParam)
     // passing events through and not report them to the server.  this
     // is used to allow the server to synthesize events locally but
     // not pick them up as user events.
-    if (wParam == INPUTLEAP_HOOK_FAKE_INPUT_VIRTUAL_KEY &&
-        ((lParam >> 16) & 0xffu) == INPUTLEAP_HOOK_FAKE_INPUT_SCANCODE) {
+    if (wParam == QVKVM_HOOK_FAKE_INPUT_VIRTUAL_KEY &&
+        ((lParam >> 16) & 0xffu) == QVKVM_HOOK_FAKE_INPUT_SCANCODE) {
         // update flag
         g_fakeServerInput = ((lParam & 0x80000000u) == 0);
         postDebug(0xff000000u | wParam, lParam);
@@ -289,7 +289,7 @@ keyboardHookHandler(WPARAM wParam, LPARAM lParam)
     // if mapping failed and ctrl and alt are pressed then try again
     // with both not pressed.  this handles the case where ctrl and
     // alt are being used as individual modifiers rather than AltGr.
-    // we note that's the case in the message sent back to InputLeap
+    // we note that's the case in the message sent back to Quantum vKVM
     // because there's no simple way to deduce it after the fact.
     // we have to put the dead key back first, if there was one.
     bool noAltGr = false;
@@ -358,9 +358,9 @@ keyboardHookHandler(WPARAM wParam, LPARAM lParam)
         // and release for the dead key to our window.
         WPARAM deadCharAndVirtKey =
             makeKeyMsg((UINT)g_deadVirtKey, wc[0], noAltGr);
-        PostThreadMessage(g_threadID, INPUTLEAP_MSG_KEY,
+        PostThreadMessage(g_threadID, QVKVM_MSG_KEY,
             deadCharAndVirtKey, g_deadLParam & 0x7fffffffu);
-        PostThreadMessage(g_threadID, INPUTLEAP_MSG_KEY,
+        PostThreadMessage(g_threadID, QVKVM_MSG_KEY,
             deadCharAndVirtKey, g_deadLParam | 0x80000000u);
 
         // use uncomposed character
@@ -390,7 +390,7 @@ keyboardHookHandler(WPARAM wParam, LPARAM lParam)
     // forwarding.
     if (charAndVirtKey != 0) {
         postDebug(charAndVirtKey | 0x70000000, lParam);
-        PostThreadMessage(g_threadID, INPUTLEAP_MSG_KEY, charAndVirtKey, lParam);
+        PostThreadMessage(g_threadID, QVKVM_MSG_KEY, charAndVirtKey, lParam);
     }
 
     if (g_mode == kHOOK_RELAY_EVENTS) {
@@ -479,20 +479,20 @@ static bool mouseHookHandler(WPARAM wParam, std::int32_t x, std::int32_t y, std:
     case WM_NCRBUTTONUP:
     case WM_NCXBUTTONUP:
         // always relay the event.  eat it if relaying.
-        PostThreadMessage(g_threadID, INPUTLEAP_MSG_MOUSE_BUTTON, wParam, data);
+        PostThreadMessage(g_threadID, QVKVM_MSG_MOUSE_BUTTON, wParam, data);
         return (g_mode == kHOOK_RELAY_EVENTS);
 
     case WM_MOUSEWHEEL:
         if (g_mode == kHOOK_RELAY_EVENTS) {
             // relay event
-            PostThreadMessage(g_threadID, INPUTLEAP_MSG_MOUSE_WHEEL, data, 0);
+            PostThreadMessage(g_threadID, QVKVM_MSG_MOUSE_WHEEL, data, 0);
         }
         return (g_mode == kHOOK_RELAY_EVENTS);
 
     case WM_MOUSEHWHEEL:
         if (g_mode == kHOOK_RELAY_EVENTS) {
             // relay event
-            PostThreadMessage(g_threadID, INPUTLEAP_MSG_MOUSE_WHEEL, 0, data);
+            PostThreadMessage(g_threadID, QVKVM_MSG_MOUSE_WHEEL, 0, data);
         }
         return (g_mode == kHOOK_RELAY_EVENTS);
 
@@ -500,7 +500,7 @@ static bool mouseHookHandler(WPARAM wParam, std::int32_t x, std::int32_t y, std:
     case WM_MOUSEMOVE:
         if (g_mode == kHOOK_RELAY_EVENTS) {
             // relay and eat event
-            PostThreadMessage(g_threadID, INPUTLEAP_MSG_MOUSE_MOVE, x, y);
+            PostThreadMessage(g_threadID, QVKVM_MSG_MOUSE_MOVE, x, y);
             return true;
         } else if (g_mode == kHOOK_WATCH_JUMP_ZONE) {
             // low level hooks can report bogus mouse positions that are
@@ -544,7 +544,7 @@ static bool mouseHookHandler(WPARAM wParam, std::int32_t x, std::int32_t y, std:
             }
 
             // relay the event
-            PostThreadMessage(g_threadID, INPUTLEAP_MSG_MOUSE_MOVE, x, y);
+            PostThreadMessage(g_threadID, QVKVM_MSG_MOUSE_MOVE, x, y);
 
             // if inside and not bogus then eat the event
             return inside && !bogus;
@@ -589,7 +589,7 @@ MSWindowsHook::install()
     g_postDebug = (CLOG->getFilter() >= kDEBUG1);
 
     // setup immune keys
-    g_immuneKeysPath = (inputleap::DataDirectories::profile() / "ImmuneKeys.txt").u8string();
+    g_immuneKeysPath = (qvkvm::DataDirectories::profile() / "ImmuneKeys.txt").u8string();
     g_immuneKeys = immune_keys_list();
     LOG_DEBUG("Found %zu immune keys in %s", g_immuneKeys.size(), g_immuneKeysPath.c_str());
 
@@ -635,7 +635,7 @@ getMessageHook(int code, WPARAM wParam, LPARAM lParam)
             msg->wParam == SC_SCREENSAVE) {
             // broadcast screen saver started message
             PostThreadMessage(g_threadID,
-                INPUTLEAP_MSG_SCREEN_SAVER, TRUE, 0);
+                QVKVM_MSG_SCREEN_SAVER, TRUE, 0);
         }
     }
 
@@ -657,4 +657,4 @@ MSWindowsHook::uninstallScreenSaver()
     g_hkMessage.unset();
 }
 
-} // namespace inputleap
+} // namespace qvkvm

@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -19,12 +19,12 @@
 #pragma once
 
 #include <atomic>
-#include "inputleap/IScreenSaver.h"
+#include "qvkvm/IScreenSaver.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 
-namespace inputleap {
+namespace qvkvm {
 
 class Thread;
 
@@ -91,4 +91,4 @@ private:
     std::atomic<bool> m_active;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2004 Chris Schoeneman
  *
@@ -34,7 +34,7 @@
 #include <set>
 #include <vector>
 
-namespace inputleap {
+namespace qvkvm {
 
 //! Event queue
 /*!
@@ -130,4 +130,4 @@ private:
     std::queue<Event> m_pending;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

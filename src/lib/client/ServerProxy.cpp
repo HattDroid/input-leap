@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -19,14 +19,14 @@
 #include "client/ServerProxy.h"
 
 #include "client/Client.h"
-#include "inputleap/FileChunk.h"
-#include "inputleap/ClipboardChunk.h"
-#include "inputleap/StreamChunker.h"
-#include "inputleap/Clipboard.h"
-#include "inputleap/ProtocolUtil.h"
-#include "inputleap/option_types.h"
-#include "inputleap/protocol_types.h"
-#include "inputleap/Exceptions.h"
+#include "qvkvm/FileChunk.h"
+#include "qvkvm/ClipboardChunk.h"
+#include "qvkvm/StreamChunker.h"
+#include "qvkvm/Clipboard.h"
+#include "qvkvm/ProtocolUtil.h"
+#include "qvkvm/option_types.h"
+#include "qvkvm/protocol_types.h"
+#include "qvkvm/Exceptions.h"
 #include "io/IStream.h"
 #include "base/Log.h"
 #include "base/IEventQueue.h"
@@ -35,14 +35,14 @@
 
 #include <memory>
 
-namespace inputleap {
+namespace qvkvm {
 
 namespace {
 
 // read a message's arguments.  a message too short for them is a protocol
 // error: its arguments used to be used uninitialized, e.g. as a key id.
 template<typename... Args>
-void read_message(inputleap::IStream* stream, const char* fmt, Args... args)
+void read_message(qvkvm::IStream* stream, const char* fmt, Args... args)
 {
     if (!ProtocolUtil::readf(stream, fmt, args...)) {
         throw XBadClient(std::string("truncated message ") + std::string(fmt - 4, 4));
@@ -51,7 +51,7 @@ void read_message(inputleap::IStream* stream, const char* fmt, Args... args)
 
 } // namespace
 
-ServerProxy::ServerProxy(Client* client, inputleap::IStream* stream, IEventQueue* events) :
+ServerProxy::ServerProxy(Client* client, qvkvm::IStream* stream, IEventQueue* events) :
     m_client(client),
     m_stream(stream),
     m_seqNum(0),
@@ -990,4 +990,4 @@ void ServerProxy::sendDragInfo(std::uint32_t fileCount, const char* info, size_t
     ProtocolUtil::writef(m_stream, kMsgDDragInfo, fileCount, &data);
 }
 
-} // namespace inputleap
+} // namespace qvkvm

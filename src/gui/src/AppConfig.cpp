@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
  *
@@ -18,19 +18,18 @@
 
 #include "AppConfig.h"
 #include "QUtility.h"
+#include "common/DataDirectories.h"
 
 #include <QtCore>
 #include <QtNetwork>
 
 #if defined(Q_OS_WIN)
-const char AppConfig::server_name_[] = "input-leaps.exe";
-const char AppConfig::client_name_[] = "input-leapc.exe";
-const char AppConfig::log_dir_[] = "log/";
+const char AppConfig::server_name_[] = "qvkvms.exe";
+const char AppConfig::client_name_[] = "qvkvmc.exe";
 #define DEFAULT_PROCESS_MODE Service
 #else
-const char AppConfig::server_name_[] = "input-leaps";
-const char AppConfig::client_name_[] = "input-leapc";
-const char AppConfig::log_dir_[] = "/var/log/";
+const char AppConfig::server_name_[] = "qvkvms";
+const char AppConfig::client_name_[] = "qvkvmc";
 #define DEFAULT_PROCESS_MODE Desktop
 #endif
 
@@ -87,18 +86,14 @@ const QString &AppConfig::logFilename() const { return m_LogFilename; }
 
 QString AppConfig::log_dir() const
 {
-#if defined(Q_OS_WIN)
-    // on windows, we want to log to program files
-    return program_dir() + "log/";
-#else
-    // on unix, we'll log to the standard log dir
-    return "/var/log/";
-#endif
+    // the profile folder, with the settings: the program folder and /var/log
+    // are not writable by a normal user
+    return QString::fromStdString(qvkvm::DataDirectories::profile().u8string()) + "/";
 }
 
 QString AppConfig::program_dir() const
 {
-    // InputLeap binaries should be in the same dir.
+    // Quantum vKVM binaries should be in the same dir.
     return QCoreApplication::applicationDirPath() + "/";
 }
 
@@ -111,16 +106,6 @@ void AppConfig::persistLogDir()
     {
         dir.mkpath(dir.path());
     }
-}
-
-const QString AppConfig::logFilenameCmd() const
-{
-    QString filename = m_LogFilename;
-#if defined(Q_OS_WIN)
-    // wrap in quotes in case username contains spaces.
-    filename = QString("\"%1\"").arg(filename);
-#endif
-    return filename;
 }
 
 QString AppConfig::logLevelText() const
@@ -148,7 +133,7 @@ void AppConfig::loadSettings()
     m_Interface = settings().value("interface").toString();
     m_LogLevel = settings().value("logLevel", 3).toInt(); // level 3: INFO
     m_LogToFile = settings().value("logToFile", false).toBool();
-    m_LogFilename = settings().value("logFilename", log_dir() + "input-leap.log").toString();
+    m_LogFilename = settings().value("logFilename", log_dir() + "qvkvm.log").toString();
     m_WizardLastRun = settings().value("wizardLastRun", 0).toInt();
     m_Language = settings().value("language", QLocale::system().name()).toString();
     m_StartedBefore = settings().value("startedBefore", false).toBool();
@@ -161,7 +146,7 @@ void AppConfig::loadSettings()
     m_ElevateMode = static_cast<ElevateMode>(elevateMode.toInt());
     m_AutoConfigPrompted = settings().value("autoConfigPrompted", false).toBool();
     m_CryptoEnabled = settings().value("cryptoEnabled", true).toBool();
-    // TODO: set default value of requireClientCertificate to true on InputLeap 3.0.0
+    // TODO: set default value of requireClientCertificate to true on Quantum vKVM 3.0.0
     m_RequireClientCertificate = settings().value("requireClientCertificate", false).toBool();
     m_AutoHide = settings().value("autoHide", false).toBool();
     m_AutoStart = settings().value("autoStart", false).toBool();

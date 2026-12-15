@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -23,7 +23,7 @@
 #include <fstream>
 #include <iostream>
 
-namespace inputleap {
+namespace qvkvm {
 
 enum EFileLogOutputter {
     kFileSizeLimit = 1024 // kb
@@ -276,7 +276,7 @@ FileLogOutputter::write(ELevel level, const char *message)
     if (!stream_.is_open()) {
         // the name is UTF-8: a plain conversion to a path reads it in the
         // ANSI code page on Windows
-        inputleap::open_utf8_path(stream_, inputleap::fs::u8path(m_fileName), std::fstream::app);
+        qvkvm::open_utf8_path(stream_, qvkvm::fs::u8path(m_fileName), std::fstream::app);
         if (!stream_.is_open() || stream_.fail()) {
             stream_.close();
             stream_.clear();
@@ -302,11 +302,11 @@ FileLogOutputter::write(ELevel level, const char *message)
 
     if (moveFile) {
         stream_.close();
-        auto path = inputleap::fs::u8path(m_fileName);
-        auto old_path = inputleap::fs::u8path(m_fileName + ".1");
+        auto path = qvkvm::fs::u8path(m_fileName);
+        auto old_path = qvkvm::fs::u8path(m_fileName + ".1");
         std::error_code ec;
-        inputleap::fs::remove(old_path, ec);
-        inputleap::fs::rename(path, old_path, ec);
+        qvkvm::fs::remove(old_path, ec);
+        qvkvm::fs::rename(path, old_path, ec);
     }
 
     return true;
@@ -375,4 +375,4 @@ MesssageBoxLogOutputter::write(ELevel level, const char* msg)
     return true;
 }
 
-} // namespace inputleap
+} // namespace qvkvm

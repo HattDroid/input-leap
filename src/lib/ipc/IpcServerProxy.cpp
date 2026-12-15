@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2012 Nick Bolton
  *
@@ -20,16 +20,16 @@
 
 #include "ipc/IpcMessage.h"
 #include "ipc/Ipc.h"
-#include "inputleap/ProtocolUtil.h"
-#include "inputleap/protocol_types.h"
+#include "qvkvm/ProtocolUtil.h"
+#include "qvkvm/protocol_types.h"
 #include "io/IStream.h"
 #include "base/Log.h"
 
 #include <cstring>
 
-namespace inputleap {
+namespace qvkvm {
 
-IpcServerProxy::IpcServerProxy(inputleap::IStream& stream, IEventQueue* events) :
+IpcServerProxy::IpcServerProxy(qvkvm::IStream& stream, IEventQueue* events) :
     m_stream(stream),
     m_events(events)
 {
@@ -130,4 +130,4 @@ IpcServerProxy::disconnect()
     m_stream.close();
 }
 
-} // namespace inputleap
+} // namespace qvkvm

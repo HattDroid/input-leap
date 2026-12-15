@@ -1,4 +1,4 @@
-/*  InputLeap -- mouse and keyboard sharing utility
+/*  Quantum vKVM -- mouse and keyboard sharing utility
     Copyright (C) InputLeap contributors
 
     This package is free software; you can redistribute it and/or
@@ -31,7 +31,7 @@
 #include <cmath>
 #include <cstdio>
 
-namespace inputleap {
+namespace qvkvm {
 
 EiEventQueueBuffer::EiEventQueueBuffer(EiScreen* screen, ei *ei, IEventQueue* events) :
     ei_(ei_ref(ei)),
@@ -147,4 +147,4 @@ bool EiEventQueueBuffer::isEmpty() const
     return queue_.empty();
 }
 
-} // namespace inputleap
+} // namespace qvkvm

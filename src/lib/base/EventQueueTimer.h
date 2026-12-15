@@ -1,5 +1,5 @@
 /*
-    InputLeap -- mouse and keyboard sharing utility
+    Quantum vKVM -- mouse and keyboard sharing utility
     Copyright (C) InputLeap contributors
 
     This package is free software; you can redistribute it and/or
@@ -19,11 +19,11 @@
 
 #include "EventTarget.h"
 
-namespace inputleap {
+namespace qvkvm {
 
 class EventQueueTimer : public EventTarget {
 public:
     virtual ~EventQueueTimer() = default;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

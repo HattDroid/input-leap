@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2003 Chris Schoeneman
  *
@@ -18,12 +18,12 @@
 
 #pragma once
 
-#include "inputleap/Fwd.h"
+#include "qvkvm/Fwd.h"
 #include <string>
 
-namespace inputleap {
+namespace qvkvm {
 
-/** This interface defines the task bar icon event handlers required by InputLeap.
+/** This interface defines the task bar icon event handlers required by Quantum vKVM.
     Each architecture must implement this interface though each operation can be a no-op.
 */
 class IArchTaskBarReceiver {
@@ -95,4 +95,4 @@ public:
     //@}
 };
 
-} // namespace inputleap
+} // namespace qvkvm

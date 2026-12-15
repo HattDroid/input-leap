@@ -1,5 +1,5 @@
 /*
-* InputLeap -- mouse and keyboard sharing utility
+* Quantum vKVM -- mouse and keyboard sharing utility
 * Copyright (C) 2018 Debauchee Open Source Group
 *
 * This package is free software; you can redistribute it and/or
@@ -23,8 +23,10 @@
 #include <cstdlib>     // getenv
 #include <sys/types.h> // getpwuid(_r)
 #include <pwd.h>       // getpwuid(_r)
+#include <system_error>
+#include <vector>
 
-namespace inputleap {
+namespace qvkvm {
 
 static std::string pw_dir(struct passwd* pwentp)
 {
@@ -94,14 +96,36 @@ static fs::path old_profile_basedir()
 const fs::path& DataDirectories::profile()
 {
     if (_profile.empty()) {
-        _profile = profile_basedir() / "InputLeap";
-        maybe_copy_old_profile(profile_basedir() / "barrier", _profile);
-#if defined(WINAPI_XWINDOWS) || defined(WINAPI_LIBEI)
-        maybe_copy_old_profile(old_profile_basedir() / "InputLeap", _profile);
-#endif
+        _profile = profile_basedir() / "QuantumvKVM";
     }
     return _profile;
 }
+std::vector<fs::path> DataDirectories::old_profile_dirs(OldApp app)
+{
+    std::vector<fs::path> candidates;
+    if (app == OldApp::InputLeap) {
+        candidates.push_back(profile_basedir() / "InputLeap");
+#if defined(WINAPI_XWINDOWS) || defined(WINAPI_LIBEI)
+        // InputLeap before 3.0.0
+        candidates.push_back(old_profile_basedir() / "InputLeap");
+#endif
+    } else {
+#if defined(WINAPI_XWINDOWS) || defined(WINAPI_LIBEI)
+        candidates.push_back(old_profile_basedir() / "barrier");
+#endif
+        candidates.push_back(profile_basedir() / "barrier");
+    }
+
+    std::vector<fs::path> found;
+    std::error_code ec;
+    for (const auto& dir : candidates) {
+        if (fs::is_directory(dir, ec)) {
+            found.push_back(dir);
+        }
+    }
+    return found;
+}
+
 const fs::path& DataDirectories::profile(const fs::path& path)
 {
     _profile = path;
@@ -135,4 +159,4 @@ const fs::path& DataDirectories::systemconfig(const fs::path& path)
     return _systemconfig;
 }
 
-} // namespace inputleap
+} // namespace qvkvm

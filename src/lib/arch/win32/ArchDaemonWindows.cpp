@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -26,14 +26,14 @@
 #include <sstream>
 #include <vector>
 
-namespace inputleap {
+namespace qvkvm {
 
 ArchDaemonWindows*        ArchDaemonWindows::s_daemon = nullptr;
 
 ArchDaemonWindows::ArchDaemonWindows() :
 m_daemonThreadID(0)
 {
-    m_quitMessage = RegisterWindowMessage("InputLeapDaemonExit");
+    m_quitMessage = RegisterWindowMessage("QuantumvKVMDaemonExit");
 }
 
 ArchDaemonWindows::~ArchDaemonWindows()
@@ -202,7 +202,7 @@ ArchDaemonWindows::uninstallDaemon(const char* name)
 
     // give windows a chance to remove the service before
     // we check if it still exists.
-    inputleap::this_thread_sleep(1);
+    qvkvm::this_thread_sleep(1);
 
     // handle failure.  ignore error if service isn't installed anymore.
     if (!okay && isDaemonInstalled(name)) {
@@ -700,4 +700,4 @@ ArchDaemonWindows::uninstallDaemon()
     }
 }
 
-} // namespace inputleap
+} // namespace qvkvm

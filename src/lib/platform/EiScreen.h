@@ -1,4 +1,4 @@
-/*  InputLeap -- mouse and keyboard sharing utility
+/*  Quantum vKVM -- mouse and keyboard sharing utility
     Copyright (C) InputLeap contributors
 
     This package is free software; you can redistribute it and/or
@@ -18,8 +18,8 @@
 
 #include "config.h"
 
-#include "inputleap/PlatformScreen.h"
-#include "inputleap/KeyMap.h"
+#include "qvkvm/PlatformScreen.h"
+#include "qvkvm/KeyMap.h"
 #include <set>
 #include <mutex>
 #include <vector>
@@ -31,7 +31,7 @@ struct ei_event;
 struct ei_seat;
 struct ei_device;
 
-namespace inputleap {
+namespace qvkvm {
 
 class EiClipboard;
 class EiKeyState;
@@ -198,4 +198,4 @@ private:
     HotKeyMap hotkeys_;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

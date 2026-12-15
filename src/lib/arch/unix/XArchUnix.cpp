@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -22,7 +22,7 @@
 
 #include <system_error>
 
-namespace inputleap {
+namespace qvkvm {
 
 std::string error_code_to_string_errno(int err)
 {
@@ -30,4 +30,4 @@ std::string error_code_to_string_errno(int err)
     return std::generic_category().message(err);
 }
 
-} // namespace inputleap
+} // namespace qvkvm

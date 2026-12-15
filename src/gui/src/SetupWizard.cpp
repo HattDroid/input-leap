@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  *
  * This package is free software; you can redistribute it and/or
@@ -18,7 +18,7 @@
 #include "SetupWizard.h"
 #include "ui_SetupWizard.h"
 #include "MainWindow.h"
-#include "QInputLeapApplication.h"
+#include "QuantumvKVMApplication.h"
 #include "QUtility.h"
 
 #include <QMessageBox>
@@ -62,7 +62,7 @@ SetupWizard::~SetupWizard() = default;
 bool SetupWizard::validateCurrentPage()
 {
     QMessageBox message;
-    message.setWindowTitle(tr("Setup InputLeap"));
+    message.setWindowTitle(tr("Setup Quantum vKVM"));
     message.setIcon(QMessageBox::Information);
 
     if (currentPage() == ui_->m_pNodePage)
@@ -133,7 +133,7 @@ void SetupWizard::accept()
 
 void SetupWizard::reject()
 {
-    QInputLeapApplication::getInstance()->switchTranslator(m_MainWindow.appConfig().language());
+    QuantumvKVMApplication::getInstance()->switchTranslator(m_MainWindow.appConfig().language());
 
     if (m_StartMain)
     {
@@ -146,5 +146,5 @@ void SetupWizard::reject()
 void SetupWizard::on_m_pComboLanguage_currentIndexChanged(int index)
 {
     QString ietfCode = ui_->m_pComboLanguage->itemData(index).toString();
-    QInputLeapApplication::getInstance()->switchTranslator(ietfCode);
+    QuantumvKVMApplication::getInstance()->switchTranslator(ietfCode);
 }

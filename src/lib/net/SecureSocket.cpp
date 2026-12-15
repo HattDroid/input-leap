@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2015-2016 Symless Ltd.
  *
  * This package is free software; you can redistribute it and/or
@@ -37,7 +37,7 @@
 #include <fstream>
 #include <memory>
 
-namespace inputleap {
+namespace qvkvm {
 
 #define MAX_ERROR_SIZE 65535
 
@@ -311,7 +311,7 @@ SecureSocket::initSsl(bool server)
     initContext(server);
 }
 
-bool SecureSocket::load_certificates(const inputleap::fs::path& path)
+bool SecureSocket::load_certificates(const qvkvm::fs::path& path)
 {
     std::lock_guard<std::mutex> ssl_lock{ssl_mutex_};
 
@@ -320,7 +320,7 @@ bool SecureSocket::load_certificates(const inputleap::fs::path& path)
         return false;
     }
     else {
-        if (!inputleap::fs::is_regular_file(path)) {
+        if (!qvkvm::fs::is_regular_file(path)) {
             showError("ssl certificate doesn't exist: " + path.u8string());
             return false;
         }
@@ -445,7 +445,7 @@ SecureSocket::secureAccept(int socket)
     if (secure_accept_retry_ == 0) {
         if (security_level_ == ConnectionSecurityLevel::ENCRYPTED_AUTHENTICATED) {
             if (!verify_peer_certificate(
-                        inputleap::DataDirectories::trusted_clients_ssl_fingerprints_path())) {
+                        qvkvm::DataDirectories::trusted_clients_ssl_fingerprints_path())) {
                 LOG_ERR("failed to verify client certificate fingerprint");
                 secure_accept_retry_ = 0;
                 disconnect();
@@ -488,7 +488,7 @@ SecureSocket::secureConnect(int socket)
     }
 
     // note that load_certificates acquires ssl_mutex_
-    if (!started && !load_certificates(inputleap::DataDirectories::ssl_certificate_path())) {
+    if (!started && !load_certificates(qvkvm::DataDirectories::ssl_certificate_path())) {
         LOG_ERR("could not load client certificates");
         // FIXME: this is fatal error, but we current don't disconnect because whole logic in this
         // function needs to be cleaned up
@@ -522,7 +522,7 @@ SecureSocket::secureConnect(int socket)
     secure_connect_retry_ = 0;
     // ready only once the server is trusted: it was set before the check,
     // and stayed set for a server that failed it
-    if (verify_peer_certificate(inputleap::DataDirectories::trusted_servers_ssl_fingerprints_path())) {
+    if (verify_peer_certificate(qvkvm::DataDirectories::trusted_servers_ssl_fingerprints_path())) {
         LOG_INFO("connected to secure socket");
     }
     else {
@@ -661,7 +661,7 @@ SecureSocket::disconnect()
     sendEvent(EventType::STREAM_INPUT_SHUTDOWN);
 }
 
-bool SecureSocket::verify_peer_certificate(const inputleap::fs::path& fingerprint_db_path)
+bool SecureSocket::verify_peer_certificate(const qvkvm::fs::path& fingerprint_db_path)
 {
     // ssl_mutex_ is assumed to be acquired
 
@@ -671,18 +671,18 @@ bool SecureSocket::verify_peer_certificate(const inputleap::fs::path& fingerprin
         showError("peer has no ssl certificate");
         return false;
     }
-    auto cert_free = inputleap::finally([cert]() { X509_free(cert); });
+    auto cert_free = qvkvm::finally([cert]() { X509_free(cert); });
     char* line = X509_NAME_oneline(X509_get_subject_name(cert), nullptr, 0);
     LOG_INFO("peer ssl certificate info: %s", line);
     OPENSSL_free(line);
 
     // calculate received certificate fingerprint
-    inputleap::FingerprintData fingerprint_sha1, fingerprint_sha256;
+    qvkvm::FingerprintData fingerprint_sha1, fingerprint_sha256;
     try {
-        fingerprint_sha1 = inputleap::get_ssl_cert_fingerprint(cert,
-                                                             inputleap::FingerprintType::SHA1);
-        fingerprint_sha256 = inputleap::get_ssl_cert_fingerprint(cert,
-                                                               inputleap::FingerprintType::SHA256);
+        fingerprint_sha1 = qvkvm::get_ssl_cert_fingerprint(cert,
+                                                             qvkvm::FingerprintType::SHA1);
+        fingerprint_sha256 = qvkvm::get_ssl_cert_fingerprint(cert,
+                                                               qvkvm::FingerprintType::SHA256);
     } catch (const std::exception& e) {
         LOG_ERR("%s", e.what());
         return false;
@@ -690,13 +690,13 @@ bool SecureSocket::verify_peer_certificate(const inputleap::fs::path& fingerprin
 
     // note: the GUI parses the following two lines of logs, don't change unnecessarily
     LOG_NOTE("peer fingerprint (SHA1): %s (SHA256): %s",
-         inputleap::format_ssl_fingerprint(fingerprint_sha1.data).c_str(),
-         inputleap::format_ssl_fingerprint(fingerprint_sha256.data).c_str());
+         qvkvm::format_ssl_fingerprint(fingerprint_sha1.data).c_str(),
+         qvkvm::format_ssl_fingerprint(fingerprint_sha256.data).c_str());
 
     // Provide debug hint as to what file is being used to verify fingerprint trust
     LOG_NOTE("fingerprint_db_path: %s", fingerprint_db_path.u8string().c_str());
 
-    inputleap::FingerprintDatabase db;
+    qvkvm::FingerprintDatabase db;
     db.read(fingerprint_db_path);
 
     if (!db.fingerprints().empty()) {
@@ -879,4 +879,4 @@ void SecureSocket::handle_tcp_connected(const Event& event)
     secureConnect();
 }
 
-} // namespace inputleap
+} // namespace qvkvm

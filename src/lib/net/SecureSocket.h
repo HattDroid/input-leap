@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2015-2016 Symless Ltd.
  *
  * This package is free software; you can redistribute it and/or
@@ -24,7 +24,7 @@
 #include "io/filesystem.h"
 #include <mutex>
 
-namespace inputleap {
+namespace qvkvm {
 
 struct Ssl;
 
@@ -57,7 +57,7 @@ public:
     EJobResult doRead() override;
     EJobResult doWrite() override;
     void initSsl(bool server);
-    bool load_certificates(const inputleap::fs::path& path);
+    bool load_certificates(const qvkvm::fs::path& path);
 
 private:
     // SSL
@@ -73,7 +73,7 @@ private:
     void disconnect();
 
     // may only be called with ssl_mutex_ acquired
-    bool verify_peer_certificate(const inputleap::fs::path& fingerprint_db_path);
+    bool verify_peer_certificate(const qvkvm::fs::path& fingerprint_db_path);
 
     MultiplexerJobStatus serviceConnect(ISocketMultiplexerJob*, bool, bool, bool);
     MultiplexerJobStatus serviceAccept(ISocketMultiplexerJob*, bool, bool, bool);
@@ -110,4 +110,4 @@ private:
     std::uint32_t do_write_retry_size_ = 0;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

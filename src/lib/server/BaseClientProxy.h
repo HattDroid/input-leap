@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -19,10 +19,10 @@
 #pragma once
 
 #include "base/EventTarget.h"
-#include "inputleap/Fwd.h"
-#include "inputleap/IClient.h"
+#include "qvkvm/Fwd.h"
+#include "qvkvm/IClient.h"
 
-namespace inputleap {
+namespace qvkvm {
 
 class IClientConnection;
 class IStream;
@@ -126,4 +126,4 @@ private:
     std::uint32_t m_clipboardFeatures = 0;
 };
 
-} // namespace inputleap
+} // namespace qvkvm

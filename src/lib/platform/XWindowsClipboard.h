@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -18,8 +18,8 @@
 
 #pragma once
 
-#include "inputleap/clipboard_types.h"
-#include "inputleap/IClipboard.h"
+#include "qvkvm/clipboard_types.h"
+#include "qvkvm/IClipboard.h"
 #include "XWindowsImpl.h"
 
 #include <X11/Xlib.h>
@@ -28,7 +28,7 @@
 #include <list>
 #include <vector>
 
-namespace inputleap {
+namespace qvkvm {
 
 class IXWindowsClipboardConverter;
 
@@ -405,4 +405,4 @@ public:
     //@}
 };
 
-} // namespace inputleap
+} // namespace qvkvm

@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  *
  * This package is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -18,7 +18,7 @@
 
 #include "platform/MSWindowsClipboard.h"
 
-namespace inputleap {
+namespace qvkvm {
 
 //! Convert to/from PNG
 /*!
@@ -46,4 +46,4 @@ public:
     static UINT win32Format();
 };
 
-} // namespace inputleap
+} // namespace qvkvm

@@ -1,4 +1,4 @@
-/*  InputLeap -- mouse and keyboard sharing utility
+/*  Quantum vKVM -- mouse and keyboard sharing utility
     Copyright (C) InputLeap contributors
 
     This package is free software; you can redistribute it and/or
@@ -27,7 +27,7 @@
 #include <cerrno>
 #include <cstring>
 
-namespace inputleap {
+namespace qvkvm {
 
 enum signals {
     SESSION_CLOSED,
@@ -431,6 +431,6 @@ void PortalInputCapture::glib_thread()
     LOG_DEBUG("Shutting down GLib thread");
 }
 
-} // namespace inputleap
+} // namespace qvkvm
 
 #endif

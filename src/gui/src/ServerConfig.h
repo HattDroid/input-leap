@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
  *
@@ -27,7 +27,7 @@
 class QTextStream;
 class QSettings;
 class QString;
-class QFile;
+class QIODevice;
 class ServerConfigDialog;
 class MainWindow;
 
@@ -70,7 +70,7 @@ class ServerConfig : public BaseConfig
         void saveSettings();
         void loadSettings();
         bool save(const QString& fileName) const;
-        void save(QFile& file) const;
+        void save(QIODevice& file) const;
         int numScreens() const;
         int autoAddScreen(const QString name);
 

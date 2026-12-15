@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  *
  * This package is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -28,7 +28,7 @@
 #pragma comment(lib, "windowscodecs.lib")
 #pragma comment(lib, "shlwapi.lib")
 
-namespace inputleap {
+namespace qvkvm {
 
 namespace {
 
@@ -169,4 +169,4 @@ HANDLE MSWindowsClipboardPNGConverter::decodeToDIB(const std::string& png)
     return gData;
 }
 
-} // namespace inputleap
+} // namespace qvkvm

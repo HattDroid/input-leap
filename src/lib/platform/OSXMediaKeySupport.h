@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2016 Symless.
  *
  * This package is free software; you can redistribute it and/or
@@ -20,12 +20,12 @@
 #import <CoreFoundation/CoreFoundation.h>
 #import <Carbon/Carbon.h>
 
-#include "inputleap/key_types.h"
+#include "qvkvm/key_types.h"
 
-namespace inputleap {
+namespace qvkvm {
 
 bool fakeNativeMediaKey(KeyID id);
 bool isMediaKeyEvent(CGEventRef event);
 bool getMediaKeyEventInfo(CGEventRef event, KeyID* keyId, bool* down, bool* isRepeat);
 
-} // namespace inputleap
+} // namespace qvkvm

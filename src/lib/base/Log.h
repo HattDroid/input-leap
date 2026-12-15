@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -31,7 +31,7 @@
 #define CLOG (Log::getInstance())
 #define BYE "\nTry `%s --help' for more information."
 
-namespace inputleap {
+namespace qvkvm {
 
 class Thread;
 
@@ -107,7 +107,7 @@ public:
     preceded by the filename and line number.  If \c file is nullptr then
     neither the file nor the line are printed.
     */
-    INPUTLEAP_ATTRIBUTE_PRINTF(5, 6)
+    QVKVM_ATTRIBUTE_PRINTF(5, 6)
     void print(ELevel priority,
                const char* file, int line,
                const char* format, ...);
@@ -191,4 +191,4 @@ which includes the filename and line number.
 #define LOG_DEBUG4(...) LOG(kDEBUG4, __VA_ARGS__)
 #define LOG_DEBUG5(...) LOG(kDEBUG5, __VA_ARGS__)
 
-} // namespace inputleap
+} // namespace qvkvm

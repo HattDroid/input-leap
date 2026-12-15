@@ -1,5 +1,5 @@
 /*
- * InputLeap -- mouse and keyboard sharing utility
+ * Quantum vKVM -- mouse and keyboard sharing utility
  * Copyright (C) 2012-2016 Symless Ltd.
  * Copyright (C) 2002 Chris Schoeneman
  *
@@ -20,23 +20,23 @@
 
 #include "base/Fwd.h"
 #include "base/EventTarget.h"
-#include "inputleap/Fwd.h"
-#include "inputleap/IClient.h"
-#include "inputleap/Clipboard.h"
-#include "inputleap/DragInformation.h"
-#include "inputleap/INode.h"
-#include "inputleap/ClientArgs.h"
+#include "qvkvm/Fwd.h"
+#include "qvkvm/IClient.h"
+#include "qvkvm/Clipboard.h"
+#include "qvkvm/DragInformation.h"
+#include "qvkvm/INode.h"
+#include "qvkvm/ClientArgs.h"
 #include "net/Fwd.h"
 #include "net/NetworkAddress.h"
 #include "base/EventTypes.h"
 
-namespace inputleap {
+namespace qvkvm {
 
 class ServerProxy;
 class IStream;
 class Thread;
 
-/// This class implements the top-level client algorithms for InputLeap.
+/// This class implements the top-level client algorithms for Quantum vKVM.
 class Client : public IClient, public INode, public EventTarget {
 public:
     class FailInfo {
@@ -54,7 +54,7 @@ public:
     */
     Client(IEventQueue* events, const std::string& name,
            const NetworkAddress& address, ISocketFactory* socketFactory,
-           inputleap::Screen* screen, ClientArgs const& args);
+           qvkvm::Screen* screen, ClientArgs const& args);
 
     ~Client();
 
@@ -197,8 +197,8 @@ private:
     std::string m_name;
     NetworkAddress m_serverAddress;
     ISocketFactory* m_socketFactory;
-    inputleap::Screen* m_screen;
-    inputleap::IStream* m_stream;
+    qvkvm::Screen* m_screen;
+    qvkvm::IStream* m_stream;
     EventQueueTimer* m_timer;
     ServerProxy* m_server;
     bool m_ready;
@@ -222,4 +222,4 @@ private:
     size_t m_maximumClipboardSize;
 };
 
-} // namespace inputleap
+} // namespace qvkvm
