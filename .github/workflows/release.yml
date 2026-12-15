@@ -9,6 +9,7 @@ name: Release
 # - Run workflow with a tag (e.g. v4.0.0): builds that tag and adds the packages to its
 #   release (creating it if needed), replacing files with the same name. Use it to add a
 #   platform to a release or retry one that failed, without pushing the tag again.
+#   Tick "replace" to rebuild the whole release instead: its old files and notes go.
 #
 # The Windows installer and the Ubuntu 22.04/24.04 and Debian 12 packages are required:
 # if one of them fails, nothing is published. The others are published when they build.
@@ -26,6 +27,10 @@ on:
         description: 'Release tag to build and publish (e.g. v4.0.0). Empty: test build only, nothing published.'
         required: false
         type: string
+      replace:
+        description: 'With a tag: replace all files and notes of its release, instead of only adding files'
+        type: boolean
+        default: false
       windows:
         description: 'Windows installer and zip'
         type: boolean
@@ -455,15 +460,15 @@ jobs:
           WINDOWS: ${{ needs.windows.result }}
           DEB: ${{ needs.deb.result }}
 
-      # Pushing the tag publishes the release as a whole: if the tag was moved and
-      # its release exists, the old files and notes are replaced. Run by hand with
-      # a tag, it only adds files and an existing release keeps its notes.
+      # Pushing the tag (or running by hand with "replace") publishes the release as
+      # a whole: if it exists, its old files and notes are replaced. Run by hand
+      # without "replace", it only adds files and an existing release keeps its notes.
       - name: Write the release notes
         id: notes
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "new=false" >> "$GITHUB_OUTPUT"
-            if [ "$GITHUB_EVENT_NAME" != push ]; then
+            if [ "$GITHUB_EVENT_NAME" != push ] && [ "$REPLACE" != true ]; then
               echo "notes=" >> "$GITHUB_OUTPUT"
               exit 0
             fi
@@ -513,6 +518,8 @@ jobs:
             echo "See [what's fixed compared to InputLeap](https://github.com/$GITHUB_REPOSITORY#whats-fixed-compared-to-inputleap)."
           } > notes.md
           cat notes.md
+        env:
+          REPLACE: ${{ inputs.replace }}
 
       - uses: softprops/action-gh-release@v2
         with:
