@@ -8,7 +8,7 @@ started from somewhere else.
 | --- | --- | --- |
 | [`clean_build.sh`](clean_build.sh) | Linux, macOS | Fresh build in `build/` |
 | [`clean_build.ps1`](clean_build.ps1) | Windows | Fresh build and Windows installer |
-| [`uninstaller.sh`](uninstaller.sh) | Linux | Removes a Quantum vKVM installed from source |
+| [`linux-uninstaller.sh`](linux-uninstaller.sh) | Linux | Removes a Quantum vKVM installed from source |
 | [`remove-old-inputleap-barrier.ps1`](remove-old-inputleap-barrier.ps1) | Windows | Removes what InputLeap and Barrier left behind |
 | [`remove-old-inputleap-barrier.sh`](remove-old-inputleap-barrier.sh) | Linux | Removes what InputLeap and Barrier left behind |
 
@@ -48,7 +48,7 @@ and `B_QT_ROOT` (found under `C:\Qt` by default).
 ## Uninstalling a source install
 
 ```sh
-scripts/uninstaller.sh [prefix]
+scripts/linux-uninstaller.sh [prefix]
 ```
 
 Removes the files `cmake --install` put in place. Give the same prefix that

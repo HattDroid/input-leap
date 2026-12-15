@@ -3,10 +3,10 @@
 #
 #     cmake --install <build dir> [--prefix <prefix>]
 #
-# Usage: scripts/uninstaller.sh [prefix]
+# Usage: scripts/linux-uninstaller.sh [prefix]
 #
 # prefix defaults to /usr/local, CMake's default install prefix. Pass the
-# same prefix that was given to cmake --install, e.g. scripts/uninstaller.sh /usr
+# same prefix that was given to cmake --install, e.g. scripts/linux-uninstaller.sh /usr
 #
 # The files below are everything the project installs on Linux (see the
 # install() rules in CMakeLists.txt and src/{gui,server,client}/CMakeLists.txt).
