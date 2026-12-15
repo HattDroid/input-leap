@@ -350,7 +350,7 @@ void PortalInputCapture::cb_zones_changed(XdpInputCaptureSession* session, GVari
         LOG_DEBUG("Barrier (top) %zd at %d,%d-%d,%d", id, x1, y1, x2, y2);
         barriers_.push_back(XDP_INPUT_CAPTURE_POINTER_BARRIER(
                             g_object_new(XDP_TYPE_INPUT_CAPTURE_POINTER_BARRIER,
-                                         "id", id,
+                                         "id", static_cast<guint>(id),
                                          "x1", x1,
                                          "y1", y1,
                                          "x2", x2,
@@ -364,7 +364,7 @@ void PortalInputCapture::cb_zones_changed(XdpInputCaptureSession* session, GVari
         LOG_DEBUG("Barrier (right) %zd at %d,%d-%d,%d", id, x1, y1, x2, y2);
         barriers_.push_back(XDP_INPUT_CAPTURE_POINTER_BARRIER(
                             g_object_new(XDP_TYPE_INPUT_CAPTURE_POINTER_BARRIER,
-                                         "id", id,
+                                         "id", static_cast<guint>(id),
                                          "x1", x1,
                                          "y1", y1,
                                          "x2", x2,
@@ -378,7 +378,7 @@ void PortalInputCapture::cb_zones_changed(XdpInputCaptureSession* session, GVari
         LOG_DEBUG("Barrier (left) %zd at %d,%d-%d,%d", id, x1, y1, x2, y2);
         barriers_.push_back(XDP_INPUT_CAPTURE_POINTER_BARRIER(
                             g_object_new(XDP_TYPE_INPUT_CAPTURE_POINTER_BARRIER,
-                                         "id", id,
+                                         "id", static_cast<guint>(id),
                                          "x1", x1,
                                          "y1", y1,
                                          "x2", x2,
@@ -392,7 +392,7 @@ void PortalInputCapture::cb_zones_changed(XdpInputCaptureSession* session, GVari
         LOG_DEBUG("Barrier (bottom) %zd at %d,%d-%d,%d", id, x1, y1, x2, y2);
         barriers_.push_back(XDP_INPUT_CAPTURE_POINTER_BARRIER(
                             g_object_new(XDP_TYPE_INPUT_CAPTURE_POINTER_BARRIER,
-                                         "id", id,
+                                         "id", static_cast<guint>(id),
                                          "x1", x1,
                                          "y1", y1,
                                          "x2", x2,

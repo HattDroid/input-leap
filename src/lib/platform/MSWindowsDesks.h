@@ -271,7 +271,7 @@ private:
     EventQueueTimer* m_timer;
 
     // screen saver stuff
-    DWORD m_threadID;
+    DWORD m_threadID = 0;
     const IScreenSaver* m_screensaver;
     bool m_screensaverNotify;
 

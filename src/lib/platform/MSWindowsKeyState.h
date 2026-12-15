@@ -194,9 +194,9 @@ private:
     const void* event_target_;
 	MSWindowsDesks*	m_desks;
 	HKL					m_keyLayout;
-	UINT				m_buttonToVK[512];
-	UINT				m_buttonToNumpadVK[512];
-	KeyButton			m_virtualKeyToButton[256];
+	UINT				m_buttonToVK[512] = {};
+	UINT				m_buttonToNumpadVK[512] = {};
+	KeyButton			m_virtualKeyToButton[256] = {};
 	KeyToVKMap			m_keyToVKMap;
 	IEventQueue*		m_events;
 
