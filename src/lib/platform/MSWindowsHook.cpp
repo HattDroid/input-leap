@@ -123,25 +123,35 @@ keyboardGetState(BYTE keys[256], DWORD vkCode, bool kf_up)
         return;
     }
 
-    // Keep track of key state on our own in case GetAsyncKeyState() fails
-    g_keyState[vkCode] = kf_up ? 0 : 0x80;
-    g_keyState[VK_SHIFT] = g_keyState[VK_LSHIFT] | g_keyState[VK_RSHIFT];
-
     SHORT key;
-    // Test whether GetAsyncKeyState() is being honest with us
-    key = GetAsyncKeyState(vkCode);
 
-    if (key & 0x80) {
-        // The only time we know for sure that GetAsyncKeyState() is working
-        // is when it tells us that the current key is down.
-        // In this case, update g_keyState to reflect what GetAsyncKeyState()
-        // is telling us, just in case we have gotten out of sync
-
+    // Resync from the system when we can trust it, so a release we never
+    // saw (lost to the secure desktop, a UAC prompt or a hook timeout)
+    // doesn't leave shift/ctrl/alt down here for good: that turned the keys
+    // typed afterwards into the wrong (e.g. upper case) characters.
+    //  - only while events pass through to the system: when relaying to a
+    //    client we discard them, so the system never sees them.
+    //  - only when GetAsyncKeyState() says the current key is down, the one
+    //    time we know it is working.  a low level hook runs before the
+    //    system state is updated, so that is a release or an auto-repeat.
+    //  - then apply the current event, which the system state doesn't
+    //    have yet.
+    // (the check tested bit 0x80, which GetAsyncKeyState() never sets: the
+    // down bit is the sign bit, so this never ran.)
+    if (g_mode != kHOOK_RELAY_EVENTS && GetAsyncKeyState(vkCode) < 0) {
         for (int i = 0; i < 256; ++i) {
             key = GetAsyncKeyState(i);
             g_keyState[i] = (BYTE)((key < 0) ? 0x80u : 0);
         }
     }
+
+    // Keep track of key state on our own in case GetAsyncKeyState() fails
+    g_keyState[vkCode] = kf_up ? 0 : 0x80;
+    // the hook only sees the left/right keys, so the generic ones follow
+    // them (the resync above sets them too, and nothing else clears them)
+    g_keyState[VK_SHIFT] = g_keyState[VK_LSHIFT] | g_keyState[VK_RSHIFT];
+    g_keyState[VK_CONTROL] = g_keyState[VK_LCONTROL] | g_keyState[VK_RCONTROL];
+    g_keyState[VK_MENU] = g_keyState[VK_LMENU] | g_keyState[VK_RMENU];
 
     // copy g_keyState to keys
     for (int i = 0; i < 256; ++i) {
