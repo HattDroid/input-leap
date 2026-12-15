@@ -27,7 +27,6 @@
 #include "base/Log.h"
 #include "base/String.h"
 #include "io/filesystem.h"
-#include <algorithm>
 #include <iterator>
 
 #ifdef WINAPI_MSWINDOWS
@@ -652,7 +651,13 @@ ArgParser::apply_settings_file(Argv& argv, ServerArgs* server, ClientArgs* clien
         "ERROR", "WARNING", "NOTE", "INFO", "DEBUG", "DEBUG1", "DEBUG2"
     };
     const int level_count = static_cast<int>(sizeof(levels) / sizeof(levels[0]));
-    const int level = std::min(std::max(settings.get_int("logLevel", 3), 0), level_count - 1);
+    // (no std::min/std::max: windows.h defines min and max as macros)
+    int level = settings.get_int("logLevel", 3);
+    if (level < 0) {
+        level = 0;
+    } else if (level >= level_count) {
+        level = level_count - 1;
+    }
     args.settings_log_filter = levels[level];
     args.m_logFilter = args.settings_log_filter.c_str();
 
