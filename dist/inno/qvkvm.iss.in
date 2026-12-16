@@ -150,7 +150,8 @@ var
   FileName: String;
   StoredAs: AnsiString;
 begin
-  FileName := ExpandConstant('{localappdata}\QuantumvKVM\ScreenSaverPassword.restore');
+  // named after the computer and account, as the client names it
+  FileName := ExpandConstant('{localappdata}\QuantumvKVM\ScreenSaverPassword-{computername}-{username}.restore');
   if not FileExists(FileName) then
     Exit;
   LoadStringFromFile(FileName, StoredAs);

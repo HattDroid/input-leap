@@ -28,6 +28,7 @@
 #include "io/filesystem.h"
 
 #include <fstream>
+#include <Lmcons.h>
 #include <malloc.h>
 #include <string>
 #include <tchar.h>
@@ -40,12 +41,29 @@ namespace qvkvm {
 
 // in the profile folder while the screen saver password is turned off, with
 // how the setting is stored ("int" or "string"): a run that was killed
-// couldn't turn it back on, so the next one does
-static const char kSecureRestoreFile[] = "ScreenSaverPassword.restore";
-
+// couldn't turn it back on, so the next one does.  the setting belongs to a
+// Windows account on one computer, and a portable folder can be used by
+// several: the file is named after both, so only they act on it, and notes
+// of different computers or accounts don't replace each other.  the
+// uninstaller looks for the same name.
 static fs::path secure_restore_path()
 {
-    return DataDirectories::profile() / kSecureRestoreFile;
+    WCHAR computer[MAX_COMPUTERNAME_LENGTH + 1];
+    DWORD computerSize = MAX_COMPUTERNAME_LENGTH + 1;
+    if (!GetComputerNameW(computer, &computerSize)) {
+        computer[0] = L'\0';
+    }
+    WCHAR user[UNLEN + 1];
+    DWORD userSize = UNLEN + 1;
+    if (!GetUserNameW(user, &userSize)) {
+        user[0] = L'\0';
+    }
+    std::wstring name = L"ScreenSaverPassword-";
+    name += computer;
+    name += L"-";
+    name += user;
+    name += L".restore";
+    return DataDirectories::profile() / fs::path(name);
 }
 
 static const TCHAR* g_isSecureNT = "ScreenSaverIsSecure";
