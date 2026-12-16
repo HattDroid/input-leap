@@ -20,13 +20,18 @@ Edit the version in these files:
 The Debian package takes its version from `cmake/Version.cmake` when it is
 built, so `dist/debian/changelog` does not need editing.
 
-Commit with the message `Quantum vKVM X.Y.Z` and push it.
+Commit with the message `Quantum vKVM X.Y.Z`.
 
-Step 2: Push the tag
---------------------
+Step 2: Push the commit and the tag together
+--------------------------------------------
 
     git tag vX.Y.Z
-    git push fork vX.Y.Z
+    git push --atomic fork master vX.Y.Z
+
+Pushed together, the commit is built and tested once, by the `Release`
+workflow: `Build tests` sees the tag on it and runs only the FreeBSD build,
+which the release doesn't make. Pushed one after the other, everything is
+built twice.
 
 The tag must be `v` followed by the version in `cmake/Version.cmake`, or the
 release stops before building anything.
@@ -73,7 +78,8 @@ Actions -> Release -> Run workflow builds without pushing a tag:
  - **Tag filled in** (e.g. `v4.0.0`): builds that tag and adds the files to its
    release, creating the release if it doesn't exist yet and replacing files
    with the same name. Use it to add a platform that failed, after fixing the
-   workflow on `master`.
+   workflow on `master`. Tick **replace** to rebuild the whole release
+   instead: its old files and notes are removed first.
 
 If the fix is in the code rather than the workflow, the tag has to point to
 the fixed commit: release it as the next version (X.Y.Z+1).

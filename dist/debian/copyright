@@ -1,9 +1,10 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: Quantum vKVM
-Source: https://github.com/input-leap/input-leap
+Source: https://github.com/HattDroid/quantum-vkvm
 
 Files: *
-Copyright: Copyright (C) 2021-2023 The InputLeap Developers
+Copyright: Copyright (C) 2026 Quantum vKVM contributors
+           Copyright (C) 2021-2023 The InputLeap Developers
            Copyright (C) 2018 Debauchee Open Source Group
            Copyright (C) 2012-2016 Symless Ltd.
            Copyright (C) 2008-2014 Nick Bolton
