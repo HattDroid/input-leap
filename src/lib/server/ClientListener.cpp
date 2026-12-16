@@ -134,6 +134,17 @@ void ClientListener::handle_client_connecting()
         handle_client_accept_failed(socket_ptr);
     });
 
+    // a connection that never completes the secure handshake was kept until
+    // the server stopped: anyone who can reach the port could open them
+    // until the server ran out of sockets.  (the client's own hello has its
+    // timeout once it is accepted.)
+    accept_timers_[socket_ptr] = m_events->newOneShotTimer(30.0, socket_ptr->get_event_target());
+    m_events->add_handler(EventType::TIMER, socket_ptr->get_event_target(),
+                          [this, socket_ptr](const auto& e)
+    {
+        handle_accept_timeout(socket_ptr);
+    });
+
     // When using non SSL, server accepts clients immediately, while SSL
     // has to call secure accept which may require retry
     if (security_level_ == ConnectionSecurityLevel::PLAINTEXT) {
@@ -154,6 +165,7 @@ void ClientListener::handle_client_accepted(IDataSocket* socket_ptr)
 
     // the stream and the client proxy handle disconnection from now on
     m_events->remove_handler(EventType::SOCKET_DISCONNECTED, socket_ptr->get_event_target());
+    remove_accept_timer(socket_ptr);
 
     // filter socket messages, including a packetizing filter
     auto stream = std::make_unique<PacketStreamFilter>(m_events, std::move(socket));
@@ -175,12 +187,33 @@ void ClientListener::handle_client_accepted(IDataSocket* socket_ptr)
 void ClientListener::handle_client_accept_failed(IDataSocket* socket_ptr)
 {
     // still ours: it never got to the accepted state
+    remove_accept_timer(socket_ptr);
     auto socket = client_sockets_.erase(socket_ptr);
     if (socket) {
         LOG_DEBUG("dropping client connection that failed before being accepted");
         // destroying the socket removes its handlers, this one included
         socket.reset();
     }
+}
+
+void ClientListener::remove_accept_timer(IDataSocket* socket_ptr)
+{
+    auto it = accept_timers_.find(socket_ptr);
+    if (it == accept_timers_.end()) {
+        return;
+    }
+    m_events->deleteTimer(it->second);
+    m_events->remove_handler(EventType::TIMER, socket_ptr->get_event_target());
+    accept_timers_.erase(it);
+}
+
+void ClientListener::handle_accept_timeout(IDataSocket* socket_ptr)
+{
+    if (accept_timers_.count(socket_ptr) == 0) {
+        return;
+    }
+    LOG_NOTE("dropping client connection that didn't complete the secure handshake in time");
+    handle_client_accept_failed(socket_ptr);
 }
 
 void ClientListener::handle_unknown_client(ClientProxyUnknown* unknownClient)
@@ -243,6 +276,11 @@ ClientListener::cleanupListenSocket()
 void
 ClientListener::cleanupClientSockets()
 {
+    for (const auto& entry : accept_timers_) {
+        m_events->deleteTimer(entry.second);
+        m_events->remove_handler(EventType::TIMER, entry.first->get_event_target());
+    }
+    accept_timers_.clear();
     client_sockets_.clear();
 }
 

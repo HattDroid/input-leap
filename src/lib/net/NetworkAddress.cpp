@@ -22,9 +22,26 @@
 #include "arch/Arch.h"
 #include "arch/XArch.h"
 
-#include <cstdlib>
 
 namespace qvkvm {
+
+// the port after the host: digits only, 1 to 65535. (strtol took "80abc"
+// as 80, and a long number wrapped into an int, "4294967297" as 1.)
+static bool parse_port(const std::string& text, int& port)
+{
+    if (text.empty() || text.size() > 5) {
+        return false;
+    }
+    int value = 0;
+    for (char c : text) {
+        if (c < '0' || c > '9') {
+            return false;
+        }
+        value = value * 10 + (c - '0');
+    }
+    port = value;
+    return true;
+}
 
 static bool parse_address(const std::string& address, std::string& host, int& port)
 {
@@ -38,7 +55,7 @@ static bool parse_address(const std::string& address, std::string& host, int& po
     * does not override port with a default value if no port was found in address.
     */
 
-    if (address[0] == '[') {
+    if (!address.empty() && address[0] == '[') {
         // bracketed host possibly followed by port as :INTEGER
         auto endBracket = address.find(']', 1);
         if (endBracket == std::string::npos)
@@ -48,14 +65,17 @@ static bool parse_address(const std::string& address, std::string& host, int& po
             // port follows (or garbage)
             if (address[endBracket + 1] != ':')
                 return false;
-            port = std::strtol(&address[endBracket + 2], nullptr, 10);
+            // a bad port is reported as one, by checkPort()
+            if (!parse_port(address.substr(endBracket + 2), port))
+                port = 0;
         }
     } else {
         auto colon = address.find(':');
         if (colon != std::string::npos && address.find(':', colon + 1) == std::string::npos) {
             // one single colon, must be ipv4 with port
             host = address.substr(0, colon);
-            port = std::strtol(&address[colon + 1], nullptr, 10);
+            if (!parse_port(address.substr(colon + 1), port))
+                port = 0;
         } else {
             // no colons (ipv4) or more than one colon (ipv6), both without port
             host = address;

@@ -27,6 +27,7 @@
 #include "net/Fwd.h"
 #include <deque>
 #include <memory>
+#include <map>
 #include <set>
 
 namespace qvkvm {
@@ -88,7 +89,12 @@ private:
     Server* m_server;
     IEventQueue* m_events;
     ConnectionSecurityLevel security_level_;
+    void remove_accept_timer(IDataSocket* socket_ptr);
+    void handle_accept_timeout(IDataSocket* socket_ptr);
+
     UniquePtrContainer<IDataSocket> client_sockets_;
+    // the time each of client_sockets_ has to get accepted
+    std::map<IDataSocket*, EventQueueTimer*> accept_timers_;
 };
 
 } // namespace qvkvm
