@@ -220,7 +220,13 @@ void MSWindowsWatchdog::main_loop()
                 // increasing backoff period, maximum of 10 seconds.
                 int timeout = (m_processFailures * 2) < 10 ? (m_processFailures * 2) : 10;
                 LOG_INFO("backing off, wait=%ds, failures=%d", timeout, m_processFailures);
-                qvkvm::this_thread_sleep(timeout);
+                // in steps: stopping the service waited out the whole wait
+                for (int i = 0; i < timeout * 10 && m_monitoring; ++i) {
+                    qvkvm::this_thread_sleep(0.1);
+                }
+                if (!m_monitoring) {
+                    continue;
+                }
             }
 
             if (!getCommand().empty() && ((m_processFailures != 0) || m_session.hasChanged() || m_commandChanged)) {
@@ -252,8 +258,10 @@ void MSWindowsWatchdog::main_loop()
                 }
             }
 
-            // if the sas event failed, wait by sleeping.
-            qvkvm::this_thread_sleep(1);
+            // if the sas event failed, wait by sleeping, in steps for a stop
+            for (int i = 0; i < 10 && m_monitoring; ++i) {
+                qvkvm::this_thread_sleep(0.1);
+            }
 
         }
         catch (std::exception& e) {
