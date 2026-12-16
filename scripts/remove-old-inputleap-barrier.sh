@@ -24,9 +24,22 @@ done
 
 # 2. packages
 for pkg in input-leap barrier; do
-    if dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed"; then
+    if command -v dpkg-query >/dev/null &&
+       dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed"; then
         report "package $pkg"
         [ $apply = 1 ] && sudo apt-get purge -y "$pkg"
+    elif command -v rpm >/dev/null && rpm -q "$pkg" >/dev/null 2>&1; then
+        # Fedora, openSUSE
+        report "package $pkg"
+        if [ $apply = 1 ]; then
+            if command -v dnf >/dev/null; then
+                sudo dnf remove -y "$pkg"
+            elif command -v zypper >/dev/null; then
+                sudo zypper -n remove "$pkg"
+            else
+                sudo rpm -e "$pkg"
+            fi
+        fi
     fi
 done
 if command -v flatpak >/dev/null; then

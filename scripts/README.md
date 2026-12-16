@@ -38,7 +38,8 @@ for local settings. It is ignored by Git.
 powershell -ExecutionPolicy Bypass -File scripts\clean_build.ps1
 ```
 
-Downloads the Bonjour SDK, builds a Release with Visual Studio 2019 or 2022,
+Downloads the Bonjour SDK (checked against its known SHA-256), builds a
+Release with Visual Studio 2019 or 2022 (any edition),
 installs into `build\qvkvm-install` and makes the installer with Inno Setup.
 It needs CMake, OpenSSL, Qt and Inno Setup; the comments at the top of the
 script list how to install them. Settings through environment variables:
@@ -106,7 +107,7 @@ bash scripts/remove-old-inputleap-barrier.sh --apply
 It removes:
 
 - the running `input-leap*` and `barrier*` programs
-- the `input-leap` and `barrier` packages (apt, Flatpak or Snap)
+- the `input-leap` and `barrier` packages (apt, dnf, zypper, Flatpak or Snap)
 - their programs, menu entries, icons and manual pages under `/usr/local`
 - `~/.config/InputLeap`, `~/.config/barrier`, `~/.config/Debauchee`,
   `~/.local/share/InputLeap`, `~/.local/share/barrier` and the Flatpak data

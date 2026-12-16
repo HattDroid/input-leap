@@ -47,7 +47,11 @@ foreach ($root in $uninstallRoots) {
         Report "installed program '$name' ($($k.PSChildName))"
         if ($Apply) {
             $cmd = (Get-ItemProperty $k.PSPath).UninstallString
-            if ($cmd) {
+            if ($cmd -match '(?i)msiexec(\.exe)?\s.*(\{[0-9A-F-]+\})') {
+                # an MSI install: removed by Windows Installer, which would
+                # otherwise keep it registered after its entry is deleted
+                Start-Process -FilePath msiexec.exe -ArgumentList "/x $($Matches[2]) /qn /norestart" -Wait
+            } elseif ($cmd) {
                 $exe = ($cmd -replace '^"([^"]+)".*$', '$1')
                 if (Test-Path $exe) { Start-Process -FilePath $exe -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait }
             }
