@@ -169,7 +169,10 @@ getProcessSerialNumber(const char* name, ProcessSerialNumber& psn)
     procInfo.processName = procName;
     procInfo.processInfoLength = sizeof(ProcessInfoRec);
 
-    ProcessSerialNumber    checkPsn;
+    // the list starts at kNoProcess: it started wherever the uninitialized
+    // number pointed
+    ProcessSerialNumber checkPsn = { 0, kNoProcess };
+    const std::size_t nameLength = strlen(name);
     OSErr err = GetNextProcess(&checkPsn);
     while (err == 0) {
         memset(procName, 0, sizeof(procName));
@@ -177,7 +180,8 @@ getProcessSerialNumber(const char* name, ProcessSerialNumber& psn)
         if (err != 0) {
             break;
         }
-        if (strcmp(name, (const char*)&procName[1]) == 0) {
+        // by its length: a 31 character name has no terminating nul
+        if (procName[0] == nameLength && memcmp(name, &procName[1], nameLength) == 0) {
             psn = checkPsn;
             break;
         }
@@ -188,9 +192,20 @@ getProcessSerialNumber(const char* name, ProcessSerialNumber& psn)
 bool
 testProcessName(const char* name, const ProcessSerialNumber& psn)
 {
-    CFStringRef    processName;
-    OSStatus    err = CopyProcessName(&psn, &processName);
-    return (err == 0 && CFEqual(CFSTR("ScreenSaverEngine"), processName));
+    CFStringRef processName = nullptr;
+    OSStatus err = CopyProcessName(&psn, &processName);
+    if (err != 0 || processName == nullptr) {
+        return false;
+    }
+
+    // the name wasn't released, and the name asked for was ignored
+    CFStringRef wanted = CFStringCreateWithCString(kCFAllocatorDefault, name, kCFStringEncodingUTF8);
+    bool result = (wanted != nullptr && CFEqual(wanted, processName));
+    if (wanted != nullptr) {
+        CFRelease(wanted);
+    }
+    CFRelease(processName);
+    return result;
 }
 
 #pragma GCC diagnostic error "-Wdeprecated-declarations"

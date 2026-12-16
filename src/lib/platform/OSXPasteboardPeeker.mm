@@ -23,18 +23,21 @@ namespace qvkvm {
 CFStringRef
 getDraggedFileURL()
 {
-	NSString* pbName = NSDragPboard;
-	NSPasteboard* pboard = [NSPasteboard pasteboardWithName:pbName];
-	
-	NSMutableString* string;
-	string = [[NSMutableString alloc] initWithCapacity:0];
+	// the string is returned retained, the rest is freed by the pool: nothing
+	// drains one in the program's event loop
+	NSMutableString* string = [[NSMutableString alloc] initWithCapacity:0];
 
-	NSArray* files = [pboard propertyListForType:NSFilenamesPboardType];
-	for (id file in files) {
-		[string appendString: (NSString*)file];
-		[string appendString: @"\0"];
+	@autoreleasepool {
+		NSString* pbName = NSDragPboard;
+		NSPasteboard* pboard = [NSPasteboard pasteboardWithName:pbName];
+
+		NSArray* files = [pboard propertyListForType:NSFilenamesPboardType];
+		for (id file in files) {
+			[string appendString: (NSString*)file];
+			[string appendString: @"\0"];
+		}
 	}
-	
+
 	return (CFStringRef)string;
 }
 

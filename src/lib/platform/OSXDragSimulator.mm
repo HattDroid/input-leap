@@ -66,7 +66,10 @@ stopCocoaLoop()
 void
 fakeDragging(const char* str, int cursorX, int cursorY)
 {
-	g_ext = [NSString stringWithUTF8String:str];
+	// retained for the block below: the autoreleased string could be gone
+	// by the time it runs
+	[g_ext release];
+	g_ext = [[NSString alloc] initWithUTF8String:str];
 
 	dispatch_async(dispatch_get_main_queue(), ^{
 	NSRect screen = [[NSScreen mainScreen] frame];
@@ -88,8 +91,16 @@ fakeDragging(const char* str, int cursorX, int cursorY)
 
 	[g_dragView setFileExt:g_ext];
 
-	CGEventRef down = CGEventCreateMouseEvent(CGEventSourceCreate(kCGEventSourceStateHIDSystemState), kCGEventLeftMouseDown, CGPointMake(cursorX, cursorY), kCGMouseButtonLeft);
-	CGEventPost(kCGHIDEventTap, down);
+	// the event and its source were never released
+	CGEventSourceRef source = CGEventSourceCreate(kCGEventSourceStateHIDSystemState);
+	CGEventRef down = CGEventCreateMouseEvent(source, kCGEventLeftMouseDown, CGPointMake(cursorX, cursorY), kCGMouseButtonLeft);
+	if (down != nullptr) {
+		CGEventPost(kCGHIDEventTap, down);
+		CFRelease(down);
+	}
+	if (source != nullptr) {
+		CFRelease(source);
+	}
 	});
 }
 
@@ -98,6 +109,9 @@ getCocoaDropTarget()
 {
 	// HACK: sleep, wait for cocoa drop target updated first
 	usleep(1000000);
+	if (g_dragView == nullptr) {
+		return nullptr;
+	}
 	return [g_dragView getDropTarget];
 }
 

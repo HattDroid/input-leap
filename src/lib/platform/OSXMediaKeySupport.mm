@@ -93,65 +93,81 @@ convertNXKeyTypeToKeyID(uint32_t const type)
 	return id;
 }
 
+// the NSEvents below are autoreleased.  nothing drains a pool in the
+// event loop of the program, so each one was kept forever: each function
+// has its own pool.
+
 bool
 isMediaKeyEvent(CGEventRef event) {
-	NSEvent* nsEvent = nil;
-	@try {
-		nsEvent = [NSEvent eventWithCGEvent: event];
-		if ([nsEvent subtype] != 8) {
-			return false;
+	@autoreleasepool {
+		@try {
+			NSEvent* nsEvent = [NSEvent eventWithCGEvent: event];
+			if ([nsEvent subtype] != 8) {
+				return false;
+			}
+			uint32_t const nxKeyId = ([nsEvent data1] & 0xFFFF0000) >> 16;
+			if (convertNXKeyTypeToKeyID (nxKeyId)) {
+				return true;
+			}
+		} @catch (NSException* e) {
 		}
-		uint32_t const nxKeyId = ([nsEvent data1] & 0xFFFF0000) >> 16;
-		if (convertNXKeyTypeToKeyID (nxKeyId)) {
-			return true;
-		}
-	} @catch (NSException* e) {
+		return false;
 	}
-	return false;
 }
 
 bool
 getMediaKeyEventInfo(CGEventRef event, KeyID* const keyId,
 					 bool* const down, bool* const isRepeat) {
-	NSEvent* nsEvent = nil;
-	@try {
-		nsEvent = [NSEvent eventWithCGEvent: event];
-	} @catch (NSException* e) {
-		return false;
+	@autoreleasepool {
+		NSEvent* nsEvent = nil;
+		@try {
+			nsEvent = [NSEvent eventWithCGEvent: event];
+		} @catch (NSException* e) {
+			return false;
+		}
+		if (keyId) {
+			*keyId = convertNXKeyTypeToKeyID (([nsEvent data1] & 0xFFFF0000) >> 16);
+		}
+		if (down) {
+			*down = !([nsEvent data1] & 0x100);
+		}
+		if (isRepeat) {
+			*isRepeat = [nsEvent data1] & 0x1;
+		}
+		return true;
 	}
-	if (keyId) {
-		*keyId = convertNXKeyTypeToKeyID (([nsEvent data1] & 0xFFFF0000) >> 16);
-	}
-	if (down) {
-		*down = !([nsEvent data1] & 0x100);
-	}
-	if (isRepeat) {
-		*isRepeat = [nsEvent data1] & 0x1;
-	}
-	return true;
 }
 
 bool
 fakeNativeMediaKey(KeyID id)
 {
-	
-	NSEvent* downRef = [NSEvent otherEventWithType:NSSystemDefined
-					location: NSMakePoint(0, 0) modifierFlags:0xa00
-					timestamp:0 windowNumber:0 context:0 subtype:8
-					data1:(convertKeyIDToNXKeyType(id) << 16) | ((0xa) << 8)
-					data2:-1];
-	CGEventRef downEvent = [downRef CGEvent];
-	
-	NSEvent* upRef = [NSEvent otherEventWithType:NSSystemDefined
-					location: NSMakePoint(0, 0) modifierFlags:0xa00
-					timestamp:0 windowNumber:0 context:0 subtype:8
-					data1:(convertKeyIDToNXKeyType(id) << 16) | ((0xb) << 8)
-					data2:-1];
-	CGEventRef upEvent = [upRef CGEvent];
-	
-    CGEventPost(kCGHIDEventTap, downEvent);
-    CGEventPost(kCGHIDEventTap, upEvent);
-	
+	// a key without a media key type was posted as type -1
+	int const type = convertKeyIDToNXKeyType(id);
+	if (type < 0) {
+		return false;
+	}
+
+	@autoreleasepool {
+		NSEvent* downRef = [NSEvent otherEventWithType:NSSystemDefined
+						location: NSMakePoint(0, 0) modifierFlags:0xa00
+						timestamp:0 windowNumber:0 context:0 subtype:8
+						data1:(type << 16) | ((0xa) << 8)
+						data2:-1];
+		NSEvent* upRef = [NSEvent otherEventWithType:NSSystemDefined
+						location: NSMakePoint(0, 0) modifierFlags:0xa00
+						timestamp:0 windowNumber:0 context:0 subtype:8
+						data1:(type << 16) | ((0xb) << 8)
+						data2:-1];
+		CGEventRef downEvent = [downRef CGEvent];
+		CGEventRef upEvent = [upRef CGEvent];
+		if (downEvent == nullptr || upEvent == nullptr) {
+			return false;
+		}
+
+		CGEventPost(kCGHIDEventTap, downEvent);
+		CGEventPost(kCGHIDEventTap, upEvent);
+	}
+
 	return true;
 }
 
