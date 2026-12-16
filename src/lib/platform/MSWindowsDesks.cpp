@@ -28,7 +28,7 @@
 #include "base/IEventQueue.h"
 #include "base/EventQueueTimer.h"
 
-#include <malloc.h>
+#include <vector>
 #include <VersionHelpers.h>
 
 namespace qvkvm {
@@ -898,12 +898,17 @@ std::string MSWindowsDesks::getDesktopName(HDESK desk)
         return {};
     }
     else {
-        DWORD size;
+        // (a failed call left the name uninitialized, and it was read)
+        DWORD size = 0;
         GetUserObjectInformation(desk, UOI_NAME, nullptr, 0, &size);
-        TCHAR* name = (TCHAR*)alloca(size + sizeof(TCHAR));
-        GetUserObjectInformation(desk, UOI_NAME, name, size, &size);
-        std::string result(name);
-        return result;
+        if (size == 0) {
+            return {};
+        }
+        std::vector<TCHAR> name(size / sizeof(TCHAR) + 1, 0);
+        if (!GetUserObjectInformation(desk, UOI_NAME, name.data(), size, &size)) {
+            return {};
+        }
+        return std::string(name.data());
     }
 }
 

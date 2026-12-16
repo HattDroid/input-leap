@@ -23,7 +23,8 @@
 #include "arch/Arch.h"
 #include "arch/XArch.h"
 
-#include <malloc.h>
+#include <cstdlib>
+#include <vector>
 
 namespace qvkvm {
 
@@ -391,7 +392,14 @@ ArchNetworkWinsock::pollSocket(PollEntry pe[], int num, double timeout)
 
     // prepare sockets and wait list
     bool canWrite = false;
-    WSAEVENT* events = (WSAEVENT*)alloca((num + 1) * sizeof(WSAEVENT));
+    // a wait takes at most WSA_MAXIMUM_WAIT_EVENTS (64) events, the unblock
+    // event included.  with more sockets the wait failed every time, and the
+    // multiplexer spun without servicing any: 63 connections to the server's
+    // port stopped it.  the sockets past that are only waited on with a
+    // short timeout; all of them are checked after the wait.
+    const DWORD max_socket_events = WSA_MAXIMUM_WAIT_EVENTS - 1;
+    bool too_many = false;
+    std::vector<WSAEVENT> events(static_cast<std::size_t>(num) + 1);
     for (i = 0, n = 0; i < num; ++i) {
         // reset return flags
         pe[i].m_revents = 0;
@@ -429,7 +437,11 @@ ArchNetworkWinsock::pollSocket(PollEntry pe[], int num, double timeout)
                             pe[i].m_socket->m_event, socketEvents);
 
         // add socket event to wait list
-        events[n++] = pe[i].m_socket->m_event;
+        if (n < max_socket_events) {
+            events[n++] = pe[i].m_socket->m_event;
+        } else {
+            too_many = true;
+        }
     }
 
     // if no sockets then return immediately
@@ -459,10 +471,12 @@ ArchNetworkWinsock::pollSocket(PollEntry pe[], int num, double timeout)
     if (canWrite) {
         // if we know we can write then don't block
         t = 0;
+    } else if (too_many && t > 50) {
+        t = 50;
     }
 
     // wait
-    DWORD result = WSAWaitForMultipleEvents_winsock(n, events, FALSE, t, FALSE);
+    DWORD result = WSAWaitForMultipleEvents_winsock(n, events.data(), FALSE, t, FALSE);
 
     // reset the unblock event
     WSAResetEvent_winsock(*unblockEvent);
@@ -476,7 +490,7 @@ ArchNetworkWinsock::pollSocket(PollEntry pe[], int num, double timeout)
         }
         throwError(getsockerror_winsock());
     }
-    if (result == WSA_WAIT_TIMEOUT && !canWrite) {
+    if (result == WSA_WAIT_TIMEOUT && !canWrite && !too_many) {
         return 0;
     }
     if (result == WSA_WAIT_EVENT_0 + n - 1) {
