@@ -53,6 +53,12 @@ on:
 env:
   DEBIAN_FRONTEND: noninteractive
 
+# one release run at a time per tag: a newer one waits for the one going,
+# which may be publishing (cancelled then, it could leave half a release)
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   prepare:
     name: Check the version
@@ -132,6 +138,10 @@ jobs:
           cmake --build build --config Release --target install 2>&1 | Tee-Object -FilePath $log -Append
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp build\installer-inno\qvkvm.iss 2>&1 | Tee-Object -FilePath $log -Append
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # the tests of what is released (the test workflow skips a commit
+          # pushed with its release tag)
+          ctest --test-dir build -C Release --output-on-failure 2>&1 | Tee-Object -FilePath $log -Append
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
         env:
           BONJOUR_SDK_HOME: ${{ steps.bonjour.outputs.path }}
