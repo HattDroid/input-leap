@@ -92,6 +92,7 @@ OSXScreen::OSXScreen(IEventQueue* events, bool isPrimary, bool autoShowHideCurso
 	m_eventTapPort(nullptr),
 	m_eventTapRLSR(nullptr),
 	m_lastClickTime(0),
+	m_lastClickButton(0),
 	m_clickState(1),
 	m_lastSingleClickXCursor(0),
 	m_lastSingleClickYCursor(0),
@@ -519,7 +520,10 @@ OSXScreen::fakeMouseButton(ButtonID id, bool press)
     // This will allow for higher than triple click but the quartz documentation
     // does not specify that this should be limited to triple click
     if (press) {
-        if ((qvkvm::current_time_seconds() - m_lastClickTime) <= clickTime && diff <= maxDiff) {
+        // only clicks of the same button make a double click: a right
+        // click soon after a left one was a double right click
+        if (index == m_lastClickButton &&
+                (qvkvm::current_time_seconds() - m_lastClickTime) <= clickTime && diff <= maxDiff) {
             m_clickState++;
         }
         else {
@@ -527,6 +531,7 @@ OSXScreen::fakeMouseButton(ButtonID id, bool press)
         }
 
         m_lastClickTime = qvkvm::current_time_seconds();
+        m_lastClickButton = index;
     }
 
     if (m_clickState == 1) {

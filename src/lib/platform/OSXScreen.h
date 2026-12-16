@@ -341,6 +341,7 @@ private:
 
     // for double click coalescing.
     double m_lastClickTime;
+    std::uint32_t m_lastClickButton;
     int m_clickState;
     std::int32_t m_lastSingleClickXCursor;
     std::int32_t m_lastSingleClickYCursor;
