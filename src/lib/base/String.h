@@ -55,8 +55,16 @@ std::string vformat(const char* fmt, va_list);
 /*!
 Equivalent to sprintf() except the result is returned as a std::string.
 */
-QVKVM_ATTRIBUTE_PRINTF(1, 2)
+// (its own macro: on Windows this header can be reached before common.h
+// has defined QVKVM_ATTRIBUTE_PRINTF, which then broke the build)
+#if defined(__GNUC__)
+#define QVKVM_STRING_PRINTF_CHECK __attribute__((__format__(__printf__, 1, 2)))
+#else
+#define QVKVM_STRING_PRINTF_CHECK
+#endif
+QVKVM_STRING_PRINTF_CHECK
 std::string sprintf(const char* fmt, ...);
+#undef QVKVM_STRING_PRINTF_CHECK
 
 //! Find and replace all
 /*!
