@@ -37,7 +37,6 @@
 #include <QtCore>
 #include <QtGui>
 #include <QtNetwork>
-#include <QNetworkAccessManager>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>

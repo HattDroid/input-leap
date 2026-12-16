@@ -61,9 +61,3 @@ void QuantumvKVMApplication::switchTranslator(QString lang)
     std::ignore = translator_->load(":/res/lang/gui_" + lang + ".qm");
     installTranslator(translator_.get());
 }
-
-void QuantumvKVMApplication::setTranslator(QTranslator* translator)
-{
-    translator_.reset(translator);
-    installTranslator(translator_.get());
-}

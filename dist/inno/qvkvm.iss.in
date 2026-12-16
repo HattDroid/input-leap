@@ -35,10 +35,13 @@ VersionInfoCopyright={#MyAppCopyright}
 
 Compression=lzma
 SolidCompression=yes
+; 64-bit programs only: on 32-bit Windows setup would install programs that can't start
+ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 UninstallDisplayIcon={app}\{#MyAppExeName}
 
-#include "scripts\lang\english.iss"
+[Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -63,8 +66,7 @@ Filename: {sys}\taskkill.exe; Parameters: "/im input-leap.exe /f /t"; Flags: run
 Filename: {sys}\netsh.exe; Parameters: "advfirewall firewall delete rule name=""InputLeap Listener"""; Flags: runhidden
 ; The folder of the previous install (InputLeap, or Quantum vKVM installed in InputLeap's
 ; folder) is removed: it shares the AppId, so its uninstaller entry is now this one's.
-Filename: {sys}\net.exe; Parameters: "stop {#MyAppServiceName}"; Flags: runhidden; Check: HasOldAppDir
-Filename: {sys}\taskkill.exe; Parameters: "/im qvkvm.exe /f /t"; Flags: runhidden; Check: HasOldAppDir
+; Its programs were stopped before the files were copied (StopRunningCopy).
 Filename: {cmd}; Parameters: "/c rd /s /q ""{code:OldAppDir}"""; Flags: runhidden; Check: HasOldAppDir
 Filename: {sys}\netsh.exe; Parameters: "advfirewall firewall delete rule name=""{#MyAppListenerDesc}"""; Flags: runhidden
 Filename: {sys}\netsh.exe; Parameters: "advfirewall firewall add rule name=""{#MyAppListenerDesc}"" program=""{app}\qvkvms.exe"" protocol=TCP dir=in action=allow"; Flags: runhidden
@@ -83,21 +85,10 @@ Type: files; Name: "{commondesktop}\InputLeap.lnk"
 [UninstallDelete]
 Type: filesandordirs; Name: "{commonappdata}\QuantumvKVM"
 
+; the programs are stopped first (StopRunningCopy)
 [UninstallRun]
-Filename: {sys}\taskkill; Parameters: "/im {#MyAppExeName} /f /t"; Flags: runhidden
-Filename: {sys}\net.exe; Parameters: "stop {#MyAppServiceName}"; Flags: runhidden
 Filename: {sys}\sc.exe; Parameters: "delete {#MyAppServiceName}"; Flags: runhidden
 Filename: {sys}\netsh.exe; Parameters: "advfirewall firewall delete rule name=""{#MyAppListenerDesc}"""; Flags: runhidden
-
-[CustomMessages]
-DependenciesDir="redist"
-
-; shared code for installing the products
-#include "scripts\products.iss"
-#include "scripts\products\stringversion.iss"
-#include "scripts\products\winversion.iss"
-#include "scripts\products\msiproduct.iss"
-#include "scripts\products\vcredist2017.iss"
 
 [Code]
 var
@@ -135,9 +126,7 @@ begin
        SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
-// a second PrepareToInstall: the one in products.pas installs the runtime
-<event('PrepareToInstall')>
-function StopBeforeInstall(var NeedsRestart: Boolean): String;
+function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   StopRunningCopy();
   Result := '';
@@ -177,11 +166,6 @@ begin
   if not RegQueryStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{41036EA6-3F7A-4803-8AE0-46912391EFCC}_is1',
       'Inno Setup: App Path', PreviousAppDir) then
     PreviousAppDir := '';
-
-	// initialize windows version
-	initwinversion();
-
-	vcredist2017('14'); // min allowed version is 14.0
-
-	Result := true;
+  // the Visual C++ runtime is installed next to the programs: no download
+  Result := true;
 end;

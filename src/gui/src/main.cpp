@@ -73,8 +73,9 @@ int main(int argc, char* argv[])
     }
 #endif
 
-#ifdef Q_OS_DARWIN
-    /* Workaround for QTBUG-40332 - "High ping when QNetworkAccessManager is instantiated" */
+#if defined(Q_OS_DARWIN) && QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    /* Workaround for QTBUG-40332 - "High ping when QNetworkAccessManager is
+       instantiated"; Qt 6 has no bearer polling */
     ::setenv ("QT_BEARER_POLL_TIMEOUT", "-1", 1);
 #endif
     QCoreApplication::setOrganizationName("QuantumvKVM");

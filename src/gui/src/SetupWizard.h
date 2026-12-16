@@ -21,7 +21,6 @@
 #include "AppLocale.h"
 
 #include <QWizard>
-#include <QNetworkAccessManager>
 #include <memory>
 
 class MainWindow;

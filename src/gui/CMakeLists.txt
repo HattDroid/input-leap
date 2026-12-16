@@ -224,16 +224,23 @@ if (${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
 elseif (${CMAKE_SYSTEM_NAME} MATCHES "Linux" OR ${CMAKE_SYSTEM_NAME} MATCHES "BSD")
     install (TARGETS qvkvm DESTINATION bin)
 elseif(WIN32)
+    # the Visual C++ runtime of the compiler that built the programs goes
+    # next to them, for the installer and the portable zip alike: nothing to
+    # download or install first. not the Universal CRT: Windows 10 and 11
+    # always use their own and ignore a copy next to the program.
     set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
-    if(${CMAKE_BUILD_TYPE} MATCHES "Debug")
+    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
         set(CMAKE_INSTALL_DEBUG_LIBRARIES TRUE)
     endif()
-    set(CMAKE_INSTALL_UCRT_LIBRARIES TRUE)
+    set(CMAKE_INSTALL_UCRT_LIBRARIES FALSE)
     include(InstallRequiredSystemLibraries)
     add_custom_command(
         TARGET qvkvm POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E remove_directory "${CMAKE_BINARY_DIR}/qtDeploy"
+        # no software OpenGL (20 MB, for Qt Quick and OpenGL programs) and no
+        # Qt translations: the GUI loads only its own, built into it
         COMMAND ${QT_DEPLOY_TOOL} --no-compiler-runtime --no-system-d3d-compiler
+            --no-opengl-sw --no-translations
             --dir "${CMAKE_BINARY_DIR}/qtDeploy" $<TARGET_FILE:qvkvm>
     )
     install(TARGETS qvkvm DESTINATION .)

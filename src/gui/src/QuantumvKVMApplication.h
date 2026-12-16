@@ -33,7 +33,6 @@ class QuantumvKVMApplication : public QApplication
         void commitData(QSessionManager& manager);
         void switchTranslator(QString lang);
         // takes ownership
-        void setTranslator(QTranslator* translator);
 
         static QuantumvKVMApplication* getInstance();
 
