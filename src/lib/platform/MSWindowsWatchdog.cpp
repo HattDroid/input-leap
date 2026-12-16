@@ -187,7 +187,9 @@ void MSWindowsWatchdog::main_loop()
     shutdownExistingProcesses();
 
     SendSas sendSasFunc = nullptr;
-    HINSTANCE sasLib = LoadLibrary("sas.dll");
+    // from System32 only: the program's folder is searched first otherwise,
+    // and this runs in the service
+    HINSTANCE sasLib = LoadLibraryExA("sas.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (sasLib) {
         LOG_DEBUG("found sas.dll");
         sendSasFunc = (SendSas)GetProcAddress(sasLib, "SendSAS");

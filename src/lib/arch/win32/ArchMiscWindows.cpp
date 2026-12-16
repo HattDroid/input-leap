@@ -392,7 +392,7 @@ ArchMiscWindows::setThreadExecutionState(DWORD busyModes)
 {
     // look up function dynamically so we work on older systems
     if (s_stes == nullptr) {
-        HINSTANCE kernel = LoadLibrary("kernel32.dll");
+        HINSTANCE kernel = LoadLibraryExA("kernel32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (kernel != nullptr) {
             s_stes = reinterpret_cast<STES_t>(GetProcAddress(kernel,
                             "SetThreadExecutionState"));
@@ -433,7 +433,7 @@ ArchMiscWindows::wakeupDisplay()
     // ES_CONTINUOUS, which we don't want.
 
     if (s_stes == nullptr) {
-        HINSTANCE kernel = LoadLibrary("kernel32.dll");
+        HINSTANCE kernel = LoadLibraryExA("kernel32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (kernel != nullptr) {
             s_stes = reinterpret_cast<STES_t>(GetProcAddress(kernel,
                             "SetThreadExecutionState"));

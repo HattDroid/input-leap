@@ -129,7 +129,9 @@ ArchNetworkWinsock::init()
     // try each winsock library
     for (size_t i = 0; i < sizeof(s_library) / sizeof(s_library[0]); ++i) {
         try {
-            initModule((HMODULE)::LoadLibrary(s_library[i]));
+            // from System32 only: by default the program's folder is searched
+            // first, which a portable copy's user could write to
+            initModule(::LoadLibraryExA(s_library[i], nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32));
             return;
         }
         catch (XArchNetwork&) {
