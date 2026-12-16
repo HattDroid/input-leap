@@ -22,7 +22,7 @@
 
 namespace qvkvm {
 
-//! Convert to/from locale text encoding
+//! Convert to/from the system text encoding (public.plain-text)
 class OSXClipboardTextConverter : public OSXClipboardAnyTextConverter {
 public:
     OSXClipboardTextConverter();
@@ -36,10 +36,6 @@ protected:
     // OSXClipboardAnyTextConverter overrides
     virtual std::string doFromIClipboard(const std::string&) const;
     virtual std::string doToIClipboard(const std::string&) const;
-
-    // generic encoding converter
-    static std::string convertString(const std::string& data, CFStringEncoding fromEncoding,
-                                     CFStringEncoding toEncoding);
 };
 
 } // namespace qvkvm

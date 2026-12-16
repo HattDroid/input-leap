@@ -48,8 +48,15 @@ protected:
     */
     virtual std::string doToIClipboard(const std::string&) const = 0;
 
+    //! Convert \p data from one encoding to another
+    /*!
+    Characters that \p toEncoding can't represent become '?'.  Returns an
+    empty string if \p data isn't valid in \p fromEncoding.
+    */
+    static std::string convertString(const std::string& data, CFStringEncoding fromEncoding,
+                                     CFStringEncoding toEncoding);
+
 private:
-    static std::string convertLinefeedToMacOS(const std::string&);
     static std::string convertLinefeedToUnix(const std::string&);
 };
 

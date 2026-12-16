@@ -44,51 +44,31 @@ OSXClipboardHTMLConverter::getOSXFormat() const
     return CFSTR("public.html");
 }
 
-std::string OSXClipboardHTMLConverter::convertString(const std::string& data,
-                                                     CFStringEncoding fromEncoding,
-                                                     CFStringEncoding toEncoding)
-{
-    CFStringRef stringRef = CFStringCreateWithCString(
-                                kCFAllocatorDefault,
-                                data.c_str(), fromEncoding);
-
-    if (stringRef == nullptr) {
-        return {};
-    }
-
-    CFIndex buffSize;
-    CFRange entireString = CFRangeMake(0, CFStringGetLength(stringRef));
-
-    CFStringGetBytes(stringRef, entireString, toEncoding, 0, false, nullptr, 0, &buffSize);
-
-    char* buffer = new char[buffSize];
-
-    if (buffer == nullptr) {
-        CFRelease(stringRef);
-        return {};
-    }
-
-    CFStringGetBytes(stringRef, entireString, toEncoding,
-                     0, false, (std::uint8_t*)buffer, buffSize, nullptr);
-
-    std::string result(buffer, buffSize);
-
-    delete[] buffer;
-    CFRelease(stringRef);
-
-    return result;
-}
-
 std::string OSXClipboardHTMLConverter::doFromIClipboard(const std::string& data) const
 {
-    return convertString(data, kCFStringEncodingUTF8,
-                CFStringGetSystemEncoding());
+    // the clipboard's HTML is UTF-8.  it was converted to the system
+    // encoding (Mac OS Roman), which cut it off at the first character that
+    // encoding doesn't have.  browsers write public.html as UTF-8.
+    return data;
 }
 
 std::string OSXClipboardHTMLConverter::doToIClipboard(const std::string& data) const
 {
-    return convertString(data, CFStringGetSystemEncoding(),
-                kCFStringEncodingUTF8);
+    // public.html is UTF-8 from most apps, UTF-16 with a byte order mark
+    // from some.  anything else is taken to be in the system encoding.
+    if (data.size() >= 2 &&
+        ((static_cast<unsigned char>(data[0]) == 0xff && static_cast<unsigned char>(data[1]) == 0xfe) ||
+         (static_cast<unsigned char>(data[0]) == 0xfe && static_cast<unsigned char>(data[1]) == 0xff))) {
+        return Unicode::UTF16ToUTF8(data);
+    }
+    if (data.size() >= 3 && static_cast<unsigned char>(data[0]) == 0xef &&
+        static_cast<unsigned char>(data[1]) == 0xbb && static_cast<unsigned char>(data[2]) == 0xbf) {
+        return data.substr(3);
+    }
+    if (Unicode::isUTF8(data)) {
+        return data;
+    }
+    return convertString(data, CFStringGetSystemEncoding(), kCFStringEncodingUTF8);
 }
 
 } // namespace qvkvm

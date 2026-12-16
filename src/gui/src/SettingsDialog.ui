@@ -136,10 +136,10 @@
       <item row="6" column="0" colspan="2">
        <widget class="QCheckBox" name="m_pCheckBoxMirrorSelection">
         <property name="text">
-         <string>Fill the middle-click selection with what is copied on Windows</string>
+         <string>Fill the middle-click selection with what is copied on Windows and macOS</string>
         </property>
         <property name="toolTip">
-         <string>Windows has a single clipboard. When ticked, a copy on Windows fills both the regular clipboard and the middle-click selection here; otherwise only the regular clipboard.</string>
+         <string>Windows and macOS have a single clipboard. When ticked, a copy on them fills both the regular clipboard and the middle-click selection here; otherwise only the regular clipboard.</string>
         </property>
        </widget>
       </item>

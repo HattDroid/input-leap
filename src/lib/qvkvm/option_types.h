@@ -76,7 +76,7 @@ static const OptionID    kOptionClipboardImageFormat        = OPTION_CODE("ILIF"
 //! option answers it once per connection with kMsgDClipboardCapabilities.
 static const OptionID    kOptionClipboardPngOnly            = OPTION_CODE("ILPO");
 //! Sent by the server to each screen: 1 = a screen with a single clipboard
-//! (Windows) sends only its regular clipboard, the server fills in the
+//! (Windows, macOS) sends only its regular clipboard, the server fills in the
 //! selection from it.
 static const OptionID    kOptionClipboardSingleUpload       = OPTION_CODE("ILSU");
 //! How long to wait for the owner of the clipboard to respond before

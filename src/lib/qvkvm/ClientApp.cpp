@@ -142,7 +142,7 @@ ClientApp::help()
            << "                           120 by default.\n"
            << "      --no-selection-mirror  don't fill the selection (middle-click paste)\n"
            << "                           with what is copied on a computer that has a\n"
-           << "                           single clipboard, such as Windows.\n"
+           << "                           single clipboard, such as Windows or macOS.\n"
            << HELP_COMMON_INFO_2
            << "\n"
            << "Default options are marked with a *\n"

@@ -18,8 +18,6 @@
 
 #include "platform/OSXClipboardTextConverter.h"
 
-#include "base/Unicode.h"
-
 namespace qvkvm {
 
 OSXClipboardTextConverter::OSXClipboardTextConverter()
@@ -36,41 +34,6 @@ CFStringRef
 OSXClipboardTextConverter::getOSXFormat() const
 {
     return CFSTR("public.plain-text");
-}
-
-std::string OSXClipboardTextConverter::convertString(const std::string& data,
-                                                     CFStringEncoding fromEncoding,
-                                                     CFStringEncoding toEncoding)
-{
-    CFStringRef stringRef =
-        CFStringCreateWithCString(kCFAllocatorDefault,
-                            data.c_str(), fromEncoding);
-
-    if (stringRef == nullptr) {
-        return {};
-    }
-
-    CFIndex buffSize;
-    CFRange entireString = CFRangeMake(0, CFStringGetLength(stringRef));
-
-    CFStringGetBytes(stringRef, entireString, toEncoding, 0, false, nullptr, 0, &buffSize);
-
-    char* buffer = new char[buffSize];
-
-    if (buffer == nullptr) {
-        CFRelease(stringRef);
-        return {};
-    }
-
-    CFStringGetBytes(stringRef, entireString, toEncoding,
-                     0, false, (std::uint8_t*)buffer, buffSize, nullptr);
-
-    std::string result(buffer, buffSize);
-
-    delete[] buffer;
-    CFRelease(stringRef);
-
-    return result;
 }
 
 std::string OSXClipboardTextConverter::doFromIClipboard(const std::string& data) const

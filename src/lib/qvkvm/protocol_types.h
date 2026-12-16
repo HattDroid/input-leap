@@ -87,7 +87,7 @@ enum EClipboardFeatures {
     kClipboardFeatureMirror = 1,
     //! wants its selection filled from screens with a single clipboard
     kClipboardFeatureMirrorWanted = 2,
-    //! has a single clipboard (Windows): its selection is not a separate
+    //! has a single clipboard (Windows, macOS): its selection is not a separate
     //! clipboard, so it is sent once and receivers fill in the selection
     kClipboardFeatureSingleClipboard = 4
 };

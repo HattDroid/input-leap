@@ -21,6 +21,7 @@
 #include "platform/OSXClipboard.h"
 #include "qvkvm/PlatformScreen.h"
 #include "qvkvm/DragInformation.h"
+#include "qvkvm/clipboard_types.h"
 #include "base/EventTypes.h"
 #include "base/Fwd.h"
 
@@ -286,6 +287,8 @@ private:
 
     // clipboards
     OSXClipboard m_pasteboard;
+    // the clipboard another screen grabbed last (see setClipboard())
+    ClipboardID m_lastGrabbedClipboard = kClipboardClipboard;
     std::uint32_t m_sequenceNumber;
 
     // screen saver stuff

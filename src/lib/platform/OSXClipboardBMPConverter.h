@@ -22,7 +22,7 @@
 
 namespace qvkvm {
 
-//! Convert to/from some text encoding
+//! Convert to/from a BMP file (com.microsoft.bmp)
 class OSXClipboardBMPConverter : public IOSXClipboardConverter {
 public:
     OSXClipboardBMPConverter();
@@ -38,10 +38,6 @@ public:
     // OSXClipboardAnyBMPConverter overrides
     virtual std::string fromIClipboard(const std::string&) const;
     virtual std::string toIClipboard(const std::string&) const;
-
-    // generic encoding converter
-    static std::string convertString(const std::string& data, CFStringEncoding fromEncoding,
-                                     CFStringEncoding toEncoding);
 };
 
 } // namespace qvkvm

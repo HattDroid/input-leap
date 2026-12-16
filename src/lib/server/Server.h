@@ -526,7 +526,7 @@ private:
     bool computeClipboardPngOnly() const;
     void updateClipboardPngOnly();
 
-    // whether a screen has a single clipboard (Windows), so that its
+    // whether a screen has a single clipboard (Windows, macOS), so that its
     // selection is the same as its regular clipboard
     bool hasSingleClipboard(const BaseClientProxy* client) const;
     // whether the selection currently is the regular clipboard of a screen

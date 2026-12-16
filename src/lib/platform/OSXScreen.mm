@@ -30,6 +30,7 @@
 #include "platform/OSXPasteboardPeeker.h"
 #include "qvkvm/Clipboard.h"
 #include "qvkvm/KeyMap.h"
+#include "qvkvm/option_types.h"
 #include "qvkvm/ClientApp.h"
 #include "mt/Thread.h"
 #include "arch/XArch.h"
@@ -868,13 +869,27 @@ OSXScreen::leave()
 }
 
 bool
-OSXScreen::setClipboard(ClipboardID, const IClipboard* src)
+OSXScreen::setClipboard(ClipboardID id, const IClipboard* src)
 {
-    if (src != nullptr) {
-		LOG_DEBUG("setting clipboard");
-		Clipboard::copy(&m_pasteboard, src);
+	if (src == nullptr) {
+		// another screen grabbed this clipboard; grabs arrive in the order
+		// they happened, before the data
+		m_lastGrabbedClipboard = id;
+		return true;
 	}
-	return true;
+
+	// the pasteboard is a single clipboard, but X11 screens have two (the
+	// regular clipboard and the selection).  when both changed, their data
+	// arrives one after the other in a fixed order; keep only the one that
+	// changed last instead of letting the selection overwrite a copy.
+	if (id != m_lastGrabbedClipboard) {
+		LOG_DEBUG("ignoring clipboard %d, clipboard %d changed more recently",
+				  id, m_lastGrabbedClipboard);
+		return true;
+	}
+
+	LOG_DEBUG("setting clipboard");
+	return Clipboard::copy(&m_pasteboard, src);
 }
 
 void
@@ -919,13 +934,17 @@ OSXScreen::screensaver(bool activate)
 void
 OSXScreen::resetOptions()
 {
-	// no options
+	m_pasteboard.setPngOnly(false);
 }
 
 void
-OSXScreen::setOptions(const OptionsList&)
+OSXScreen::setOptions(const OptionsList& options)
 {
-	// no options
+	for (std::size_t i = 0; i + 1 < options.size(); i += 2) {
+		if (options[i] == kOptionClipboardPngOnly) {
+			m_pasteboard.setPngOnly(options[i + 1] != 0);
+		}
+	}
 }
 
 void OSXScreen::setSequenceNumber(std::uint32_t seqNum)

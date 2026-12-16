@@ -177,7 +177,8 @@ public:
 
     //! Whether the platform has a single clipboard
     /*!
-    True on Windows, where the selection is not a separate clipboard.
+    True on Windows and macOS, where the selection is not a separate
+    clipboard.
     */
     static bool localHasSingleClipboard();
 

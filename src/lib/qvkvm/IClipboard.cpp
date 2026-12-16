@@ -165,7 +165,7 @@ IClipboard::copy(IClipboard* dst, const IClipboard* src, Time time)
 std::uint32_t IClipboard::localImageFormats()
 {
     std::uint32_t formats = 1u << kBitmap;
-#if WINAPI_MSWINDOWS || WINAPI_XWINDOWS
+#if WINAPI_MSWINDOWS || WINAPI_XWINDOWS || WINAPI_CARBON
     formats |= 1u << kPNG;
 #endif
     return formats;
@@ -173,7 +173,7 @@ std::uint32_t IClipboard::localImageFormats()
 
 bool IClipboard::localHasSingleClipboard()
 {
-#if WINAPI_MSWINDOWS
+#if WINAPI_MSWINDOWS || WINAPI_CARBON
     return true;
 #else
     return false;

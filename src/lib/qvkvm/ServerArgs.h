@@ -32,7 +32,7 @@ public:
     Config* m_config;
     std::string m_screenChangeScript;
     bool check_client_certificates = true;
-    //! fill the selection from screens with a single clipboard (Windows)
+    //! fill the selection from screens with a single clipboard (Windows, macOS)
     bool m_mirrorSelection = true;
 };
 

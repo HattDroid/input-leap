@@ -149,7 +149,7 @@ ServerApp::help()
               "                                     checking (deprecated)\n"
            << "      --no-selection-mirror  don't fill the selection (middle-click paste)\n"
            << "                           with what is copied on a computer that has a\n"
-           << "                           single clipboard, such as Windows.\n"
+           << "                           single clipboard, such as Windows or macOS.\n"
 #ifdef WINAPI_XWINDOWS
            << "      --use-x11            use the X11 backend\n"
            << "      --display <display>  connect to the X server at <display>\n"
