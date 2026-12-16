@@ -10,8 +10,7 @@
     <key>CFBundleIconFile</key>
     <string>QuantumvKVM.icns</string>
     <key>CFBundleIdentifier</key>
-    <string>qvkvm</string>
-    <!-- TODO: Fix this in v2.0 //-->
+    <string>io.github.hattdroid.qvkvm</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
