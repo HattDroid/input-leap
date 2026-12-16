@@ -305,14 +305,30 @@ jobs:
           - name: fedora
             image: "registry.fedoraproject.org/fedora:latest"
             install: dnf install -y
+            refresh: dnf clean metadata
             tools: git rpm-build ninja-build
           - name: opensuse-tumbleweed
             image: "registry.opensuse.org/opensuse/tumbleweed:latest"
-            install: zypper install -y
+            install: zypper -n install
+            refresh: zypper -n refresh -f
             tools: git rpm-build ninja
     steps:
       - name: Install the build tools
-        run: ${{ matrix.install }} ${{ matrix.tools }} tar gzip findutils
+        run: |
+          # a rolling release's mirrors are sometimes out of step for a while
+          # (zypper exit code 4): retry with fresh package lists. "Show the
+          # error" shows the output if every try fails.
+          for i in 1 2 3; do
+            if ${{ matrix.install }} ${{ matrix.tools }} tar gzip findutils >> "$GITHUB_WORKSPACE/install.log" 2>&1; then
+              exit 0
+            fi
+            echo "installing the build tools failed (attempt $i of 3)"
+            sleep 60
+            ${{ matrix.refresh }} >> "$GITHUB_WORKSPACE/install.log" 2>&1 || true
+          done
+          tail -n 40 "$GITHUB_WORKSPACE/install.log"
+          cp "$GITHUB_WORKSPACE/install.log" "$GITHUB_WORKSPACE/build.log"
+          exit 1
 
       - uses: actions/checkout@v7
         with:
@@ -325,7 +341,19 @@ jobs:
         run: |
           # turn "foo >= x" into one argument, keep only the BuildRequires lines
           sed -n 's/\(\S\+ [<>=]\+ [0-9]\+.\?[0-9]\?\)/"\1"/;{s/^BuildRequires: //p}' qvkvm/dist/rpm/qvkvm.spec.in \
-            | xargs ${{ matrix.install }}
+            > deps.txt
+          # retried like the build tools
+          for i in 1 2 3; do
+            if xargs -a deps.txt ${{ matrix.install }} >> "$GITHUB_WORKSPACE/install.log" 2>&1; then
+              exit 0
+            fi
+            echo "installing the build dependencies failed (attempt $i of 3)"
+            sleep 60
+            ${{ matrix.refresh }} >> "$GITHUB_WORKSPACE/install.log" 2>&1 || true
+          done
+          tail -n 40 "$GITHUB_WORKSPACE/install.log"
+          cp "$GITHUB_WORKSPACE/install.log" "$GITHUB_WORKSPACE/build.log"
+          exit 1
 
       - name: Build the package
         run: |
