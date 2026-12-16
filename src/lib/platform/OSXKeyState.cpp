@@ -822,11 +822,15 @@ bool OSXKeyState::map_hot_key_to_mac(KeyID key, KeyModifierMask mask,
     if ((mask & KeyModifierControl) != 0) {
         macModifierMask |= controlKey;
     }
+    // Alt is Option and Super (or Meta) is Command, as for the keys sent to
+    // other screens (see mapModifiersFromOSX()).  they were swapped, so
+    // Alt+key needed Command and Super+key needed Option, unlike hotkeys of
+    // modifiers only.
     if ((mask & KeyModifierAlt) != 0) {
-        macModifierMask |= cmdKey;
-    }
-    if ((mask & KeyModifierSuper) != 0) {
         macModifierMask |= optionKey;
+    }
+    if ((mask & (KeyModifierSuper | KeyModifierMeta)) != 0) {
+        macModifierMask |= cmdKey;
     }
     if ((mask & KeyModifierCapsLock) != 0) {
         macModifierMask |= alphaLock;

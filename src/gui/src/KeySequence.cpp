@@ -207,14 +207,27 @@ QString KeySequence::keyToString(int key)
     if (key & Qt::ShiftModifier)
         return "Shift";
 
+    // the names the server gives the keys it sees.  the Windows key, the
+    // Super key of X11 and the Command key are all Super; Meta was written
+    // for them, which the Windows and macOS servers ignore, so the hotkey
+    // went off without it.
+#if defined(Q_OS_MAC)
+    // Qt calls the Command key Control and the Control key Meta on macOS
+    if (key & Qt::ControlModifier)
+        return "Super";
+
+    if (key & Qt::MetaModifier)
+        return "Control";
+#else
     if (key & Qt::ControlModifier)
         return "Control";
 
+    if (key & Qt::MetaModifier)
+        return "Super";
+#endif
+
     if (key & Qt::AltModifier)
         return "Alt";
-
-    if (key & Qt::MetaModifier)
-        return "Meta";
 
     // treat key pad like normal keys (FIXME: we should have another lookup table for keypad keys instead)
      key &= ~Qt::KeypadModifier;
