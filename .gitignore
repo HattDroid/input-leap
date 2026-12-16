@@ -37,6 +37,8 @@ CMakeLists.txt.user
 /deps/
 /out/build/x64-Debug
 bundle
+# (but not the macOS app bundle template)
+!/dist/macos/bundle/
 compile_commands.json
 # Cache (used by clangd)
 .cache

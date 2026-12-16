@@ -301,6 +301,14 @@ if (APPLE)
     set(QVKVM_BUNDLE_APP_DIR ${QVKVM_BUNDLE_DIR}/QuantumvKVM.app)
     set(QVKVM_BUNDLE_BINARY_DIR ${QVKVM_BUNDLE_APP_DIR}/Contents/MacOS)
 
+    # the oldest macOS the bundle runs on, for Info.plist: what it is built
+    # for (the release builds for macOS 12, the oldest Qt 6.8 supports)
+    if (CMAKE_OSX_DEPLOYMENT_TARGET)
+        set(QVKVM_MACOS_MIN_VERSION ${CMAKE_OSX_DEPLOYMENT_TARGET})
+    else()
+        set(QVKVM_MACOS_MIN_VERSION 10.12)
+    endif()
+
     configure_files(${QVKVM_BUNDLE_SOURCE_DIR} ${QVKVM_BUNDLE_DIR})
 
     add_custom_target(QuantumvKVM_MacOS ALL

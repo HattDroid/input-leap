@@ -1,0 +1,36 @@
+<!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>English</string>
+    <key>CFBundleDisplayName</key>
+    <string>Quantum vKVM</string>
+    <key>CFBundleExecutable</key>
+    <string>qvkvm</string>
+    <key>CFBundleIconFile</key>
+    <string>QuantumvKVM.icns</string>
+    <key>CFBundleIdentifier</key>
+    <string>qvkvm</string>
+    <!-- TODO: Fix this in v2.0 //-->
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Quantum vKVM</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleSignature</key>
+    <string>SYN1</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@QVKVM_VERSION@</string>
+    <key>CFBundleVersion</key>
+    <string>@QVKVM_VERSION@</string>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+    <key>NSHighResolutionCapable</key>
+    <string>True</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>© 2026 Quantum vKVM contributors, © 2021-2023 InputLeap contributors</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>@QVKVM_MACOS_MIN_VERSION@</string>
+  </dict>
+</plist>
