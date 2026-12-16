@@ -248,6 +248,10 @@ jobs:
         shell: bash
     env:
       TERM: xterm-256color
+      # the same OpenSSL as release.yml: keep both in step
+      OPENSSL_DIR: /Users/runner/openssl
+      OPENSSL_VERSION: 3.5.10
+      MIN_MACOS: '12'
     steps:
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
@@ -266,25 +270,29 @@ jobs:
           rm ninja-mac.zip
           echo "$HOME/bin" >> "$GITHUB_PATH"
 
-      # the OpenSSL 3 the runner image comes with; installing it again made
-      # Homebrew upgrade and build it from source
-      - name: Find OpenSSL
-        run: |
-          dir="$(brew --prefix)/opt/openssl@3"
-          if [ ! -d "$dir" ]; then
-            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1 brew install openssl@3
-          fi
-          echo "OPENSSL_ROOT=$dir" >> "$GITHUB_ENV"
-
       - uses: actions/checkout@v7
         with:
           path: qvkvm
           submodules: recursive
 
+      # the release's OpenSSL, cached on master: built here, a release of any
+      # tag finds it instead of building it (caches of a tag are seen only by
+      # that tag), and these runs keep it from expiring
+      - name: Cache OpenSSL
+        id: cache-openssl
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.OPENSSL_DIR }}
+          key: macos-openssl-universal-${{ env.OPENSSL_VERSION }}-${{ env.MIN_MACOS }}
+
+      - name: Build OpenSSL
+        if: steps.cache-openssl.outputs.cache-hit != 'true'
+        run: qvkvm/.github/scripts/build-openssl-macos.sh
+
       - name: Build
         run: |
           cmake -S qvkvm -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_UNITY_BUILD=1 \
-                -DOpenSSL_ROOT="$OPENSSL_ROOT" \
+                -DOpenSSL_ROOT="$OPENSSL_DIR" \
                 -DQT_DEFAULT_MAJOR_VERSION=6 -DQVKVM_VERSION_DESC=git 2>&1 | tee -a build.log
           cmake --build build --parallel 2>&1 | tee -a build.log
 

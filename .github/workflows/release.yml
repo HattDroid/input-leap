@@ -347,7 +347,7 @@ jobs:
     env:
       TERM: xterm-256color
       OPENSSL_DIR: /Users/runner/openssl
-      OPENSSL_VERSION: 3.2.0
+      OPENSSL_VERSION: 3.5.10
       MIN_MACOS: '12'
     steps:
       - name: Install Qt
@@ -367,39 +367,24 @@ jobs:
           rm ninja-mac.zip
           echo "$HOME/bin" >> "$GITHUB_PATH"
 
-      - name: Cache OpenSSL
-        id: cache-openssl
-        uses: actions/cache@v6
-        with:
-          path: ${{ env.OPENSSL_DIR }}
-          key: macos-15-intel-openssl-universal-${{ env.OPENSSL_VERSION }}-${{ env.MIN_MACOS }}
-
-      # one OpenSSL for both Intel and Apple Silicon
-      - name: Build OpenSSL
-        if: steps.cache-openssl.outputs.cache-hit != 'true'
-        run: |
-          curl -fsSLO "https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL_VERSION/openssl-$OPENSSL_VERSION.tar.gz"
-          tar -xf "openssl-$OPENSSL_VERSION.tar.gz"
-          cat > "$HOME/cc_universal" <<'EOF'
-          #!/bin/bash
-          if [[ $* == *-arch\ x86_64* ]] && ! [[ $* == *-arch\ arm64* ]]; then
-            cc -arch arm64 "$@"
-          else
-            cc "$@"
-          fi
-          EOF
-          chmod +x "$HOME/cc_universal"
-          cd "openssl-$OPENSSL_VERSION"
-          MACOSX_DEPLOYMENT_TARGET=$MIN_MACOS CC="$HOME/cc_universal" \
-            ./configure no-asm darwin64-x86_64-cc --prefix="$OPENSSL_DIR"
-          make -j"$(sysctl -n hw.ncpu)"
-          make install_sw
-
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.ref }}
           path: qvkvm
           submodules: recursive
+
+      # one OpenSSL for both Intel and Apple Silicon, cached; the test builds
+      # on master keep the same cache, which every tag's release can use
+      - name: Cache OpenSSL
+        id: cache-openssl
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.OPENSSL_DIR }}
+          key: macos-openssl-universal-${{ env.OPENSSL_VERSION }}-${{ env.MIN_MACOS }}
+
+      - name: Build OpenSSL
+        if: steps.cache-openssl.outputs.cache-hit != 'true'
+        run: qvkvm/.github/scripts/build-openssl-macos.sh
 
       - name: Build
         run: |
