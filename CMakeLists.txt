@@ -115,7 +115,12 @@ if (UNIX)
     list (APPEND libs Threads::Threads)
 
     if (APPLE)
-        set (CMAKE_CXX_FLAGS "--sysroot ${CMAKE_OSX_SYSROOT} ${CMAKE_CXX_FLAGS} -DGTEST_USE_OWN_TR1_TUPLE=1")
+        # an empty --sysroot (no CMAKE_OSX_SYSROOT given) hid the system
+        # libraries from the linker: "library 'c++' not found"
+        if (CMAKE_OSX_SYSROOT)
+            set (CMAKE_CXX_FLAGS "--sysroot ${CMAKE_OSX_SYSROOT} ${CMAKE_CXX_FLAGS}")
+        endif()
+        set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DGTEST_USE_OWN_TR1_TUPLE=1")
 
         find_library (lib_ScreenSaver ScreenSaver)
         find_library (lib_IOKit IOKit)
