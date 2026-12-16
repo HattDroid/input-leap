@@ -59,7 +59,12 @@ execSelfNonDaemonized()
     setenv("_QVKVM_DAEMONIZED", "", 1);
 
     execvp(selfArgv[0], selfArgv);
-    return 0;
+
+    // still here: the program didn't start again.  this exited as if the
+    // daemon had run and ended normally.
+    LOG_ERR("cannot start %s again as a daemon: %s", selfArgv[0],
+            error_code_to_string_errno(errno).c_str());
+    return 1;
 }
 
 bool alreadyDaemonized() {
