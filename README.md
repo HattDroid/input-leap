@@ -115,7 +115,7 @@ Quantum vKVM is tested on Windows and on Linux with X11 only. **Contributors and
 maintainers are needed for macOS and for Wayland**: people who can build,
 test and fix it there. On macOS the code got the same fixes as the other
 systems (clipboard images and Unicode text, hotkeys, modifiers, leaks) and it
-builds, but nobody has tried it on a Mac yet. On Wayland, input sharing works
+builds, but it is currently not tested on the Mac platform yet. On Wayland, input sharing works
 but clipboard sharing still has to be written (through the desktop's clipboard
 portal or the data-control protocol).
 If you can help, please open an issue or a pull request.
