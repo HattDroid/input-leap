@@ -119,27 +119,17 @@ begin
     and (FileExists(Dir + '\input-leap.exe') or FileExists(Dir + '\qvkvm.exe'));
 end;
 
-// stops a running copy quickly: the service gets up to 10 s to end its
-// programs cleanly (a client restores the screen saver settings it changed),
-// then whatever is left is killed. without this, setup only met the files in
-// use while copying and waited for the service's own, slower, shutdown.
+// stops a running copy right away, before its files are replaced: setup only
+// met them as files in use while copying, and waited for the service's own,
+// slow, shutdown. killing is safe: a client that turned the screen saver
+// password off turns it back on the next time it starts.
 procedure StopRunningCopy();
 var
-  I, ResultCode: Integer;
+  ResultCode: Integer;
 begin
-  // 0: the stop was sent (1060: no such service, 1062: not running)
-  if Exec(ExpandConstant('{sys}\sc.exe'), 'stop {#MyAppServiceName}', '', SW_HIDE,
-          ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
-  begin
-    for I := 1 to 20 do
-    begin
-      // "STATE : 1  STOPPED"; matched by its number, which isn't translated
-      if Exec(ExpandConstant('{cmd}'), '/c sc query {#MyAppServiceName} | findstr /r /c:": 1 "', '',
-              SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
-        Break;
-      Sleep(500);
-    end;
-  end;
+  // the service is told to stop, so Windows doesn't count it as crashed
+  Exec(ExpandConstant('{sys}\sc.exe'), 'stop {#MyAppServiceName}', '', SW_HIDE,
+       ewWaitUntilTerminated, ResultCode);
   Exec(ExpandConstant('{sys}\taskkill.exe'),
        '/f /t /im {#MyAppServiceExe} /im qvkvms.exe /im qvkvmc.exe /im {#MyAppExeName}', '',
        SW_HIDE, ewWaitUntilTerminated, ResultCode);
@@ -153,10 +143,31 @@ begin
   Result := '';
 end;
 
+// what a client would do on its next start, as none will after uninstalling:
+// turn the screen saver password back on if a killed client left it off
+procedure RestoreScreenSaverPassword();
+var
+  FileName: String;
+  StoredAs: AnsiString;
+begin
+  FileName := ExpandConstant('{localappdata}\QuantumvKVM\ScreenSaverPassword.restore');
+  if not FileExists(FileName) then
+    Exit;
+  LoadStringFromFile(FileName, StoredAs);
+  if Pos('int', String(StoredAs)) = 1 then
+    RegWriteDWordValue(HKCU, 'Control Panel\Desktop', 'ScreenSaverIsSecure', 1)
+  else
+    RegWriteStringValue(HKCU, 'Control Panel\Desktop', 'ScreenSaverIsSecure', '1');
+  DeleteFile(FileName);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
+  begin
     StopRunningCopy();
+    RestoreScreenSaverPassword();
+  end;
 end;
 
 function InitializeSetup(): boolean;

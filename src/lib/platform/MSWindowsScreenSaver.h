@@ -74,6 +74,10 @@ private:
     bool isSecure(bool* wasSecureAnInt) const;
 
 private:
+    // turns the screen saver password back on if a run that turned it off
+    // ended without turning it on again
+    void restoreLeftOverSecure();
+
     BOOL m_wasEnabled;
     bool m_wasSecure;
     bool m_wasSecureAnInt;

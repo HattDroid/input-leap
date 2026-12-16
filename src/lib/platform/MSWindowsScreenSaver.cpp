@@ -24,8 +24,12 @@
 #include "arch/win32/ArchMiscWindows.h"
 #include "base/Log.h"
 #include "base/Time.h"
+#include "common/DataDirectories.h"
+#include "io/filesystem.h"
 
+#include <fstream>
 #include <malloc.h>
+#include <string>
 #include <tchar.h>
 
 #if !defined(SPI_GETSCREENSAVERRUNNING)
@@ -33,6 +37,16 @@
 #endif
 
 namespace qvkvm {
+
+// in the profile folder while the screen saver password is turned off, with
+// how the setting is stored ("int" or "string"): a run that was killed
+// couldn't turn it back on, so the next one does
+static const char kSecureRestoreFile[] = "ScreenSaverPassword.restore";
+
+static fs::path secure_restore_path()
+{
+    return DataDirectories::profile() / kSecureRestoreFile;
+}
 
 static const TCHAR* g_isSecureNT = "ScreenSaverIsSecure";
 static const TCHAR* g_isSecure9x = "ScreenSaveUsePassword";
@@ -59,6 +73,27 @@ MSWindowsScreenSaver::MSWindowsScreenSaver() :
 {
     // check if screen saver is enabled
     SystemParametersInfo(SPI_GETSCREENSAVEACTIVE, 0, &m_wasEnabled, 0);
+
+    restoreLeftOverSecure();
+}
+
+void
+MSWindowsScreenSaver::restoreLeftOverSecure()
+{
+    const fs::path path = secure_restore_path();
+    std::error_code ec;
+    if (!fs::exists(path, ec)) {
+        return;
+    }
+    std::ifstream file;
+    open_utf8_path(file, path);
+    std::string type;
+    std::getline(file, type);
+    file.close();
+
+    LOG_INFO("turning the screen saver password back on: a previous run ended without doing it");
+    setSecure(true, type == "int");
+    fs::remove(path, ec);
 }
 
 MSWindowsScreenSaver::~MSWindowsScreenSaver()
@@ -114,6 +149,12 @@ MSWindowsScreenSaver::enable()
     // restore password protection
     if (m_wasSecure) {
         setSecure(true, m_wasSecureAnInt);
+        std::error_code ec;
+        fs::remove(secure_restore_path(), ec);
+    }
+    else {
+        // turned off by an earlier disable() not undone yet
+        restoreLeftOverSecure();
     }
 
     // restore display power down
@@ -129,6 +170,11 @@ MSWindowsScreenSaver::disable()
     // disable password protected screensaver
     m_wasSecure = isSecure(&m_wasSecureAnInt);
     if (m_wasSecure) {
+        // noted first: if this program is killed, the next run turns it on
+        std::ofstream file;
+        open_utf8_path(file, secure_restore_path());
+        file << (m_wasSecureAnInt ? "int" : "string") << '\n';
+        file.close();
         setSecure(false, m_wasSecureAnInt);
     }
 
