@@ -23,6 +23,8 @@ jobs:
   linux:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    # images from Amazon's mirror of Docker Hub and the distributions' own
+    # registries: pulls from Docker Hub once failed for every job at once
     container: ${{ matrix.image }}
     # newer distributions may bring new compiler warnings, which fail a -Werror build
     continue-on-error: ${{ matrix.optional }}
@@ -34,37 +36,37 @@ jobs:
       matrix:
         include:
           - name: ubuntu-22.04
-            image: "ubuntu:22.04"
+            image: "public.ecr.aws/docker/library/ubuntu:22.04"
             cc: gcc
             cxx: g++
             wayland: false
             optional: false
           - name: ubuntu-22.04-clang
-            image: "ubuntu:22.04"
+            image: "public.ecr.aws/docker/library/ubuntu:22.04"
             cc: clang
             cxx: clang++
             wayland: false
             optional: false
           - name: ubuntu-24.04
-            image: "ubuntu:24.04"
+            image: "public.ecr.aws/docker/library/ubuntu:24.04"
             cc: gcc
             cxx: g++
             wayland: true
             optional: false
           - name: ubuntu-26.04
-            image: "ubuntu:26.04"
+            image: "public.ecr.aws/docker/library/ubuntu:26.04"
             cc: gcc
             cxx: g++
             wayland: true
             optional: true
           - name: debian-12
-            image: "debian:bookworm"
+            image: "public.ecr.aws/docker/library/debian:bookworm"
             cc: gcc
             cxx: g++
             wayland: false
             optional: false
           - name: debian-13
-            image: "debian:trixie"
+            image: "public.ecr.aws/docker/library/debian:trixie"
             cc: gcc
             cxx: g++
             wayland: true
@@ -123,6 +125,8 @@ jobs:
   rpm:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    # images from Amazon's mirror of Docker Hub and the distributions' own
+    # registries: pulls from Docker Hub once failed for every job at once
     container: ${{ matrix.image }}
     defaults:
       run:
@@ -132,11 +136,11 @@ jobs:
       matrix:
         include:
           - name: fedora
-            image: "fedora:latest"
+            image: "registry.fedoraproject.org/fedora:latest"
             install: dnf install -y
             tools: git rpm-build ninja-build
           - name: opensuse-tumbleweed
-            image: "opensuse/tumbleweed"
+            image: "registry.opensuse.org/opensuse/tumbleweed:latest"
             install: zypper install -y
             tools: git rpm-build ninja
     steps:

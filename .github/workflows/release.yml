@@ -172,6 +172,8 @@ jobs:
     needs: prepare
     if: github.event_name == 'push' || inputs.linux
     runs-on: ubuntu-latest
+    # images from Amazon's mirror of Docker Hub and the distributions' own
+    # registries: pulls from Docker Hub once failed for every job at once
     container: ${{ matrix.image }}
     # optional packages: their failure does not stop the release
     continue-on-error: ${{ matrix.optional }}
@@ -184,27 +186,27 @@ jobs:
         include:
           - name: ubuntu-22.04
             tested: true
-            image: "ubuntu:22.04"
+            image: "public.ecr.aws/docker/library/ubuntu:22.04"
             wayland: false
             optional: false
           - name: ubuntu-24.04
             tested: true
-            image: "ubuntu:24.04"
+            image: "public.ecr.aws/docker/library/ubuntu:24.04"
             wayland: false
             optional: false
           - name: ubuntu-26.04
             tested: true
-            image: "ubuntu:26.04"
+            image: "public.ecr.aws/docker/library/ubuntu:26.04"
             wayland: true
             optional: true
           - name: debian-12
             tested: true
-            image: "debian:bookworm"
+            image: "public.ecr.aws/docker/library/debian:bookworm"
             wayland: false
             optional: false
           - name: debian-13
             tested: true
-            image: "debian:trixie"
+            image: "public.ecr.aws/docker/library/debian:trixie"
             wayland: true
             optional: true
     steps:
@@ -276,6 +278,8 @@ jobs:
     needs: prepare
     if: github.event_name == 'push' || inputs.rpm
     runs-on: ubuntu-latest
+    # images from Amazon's mirror of Docker Hub and the distributions' own
+    # registries: pulls from Docker Hub once failed for every job at once
     container: ${{ matrix.image }}
     continue-on-error: true
     defaults:
@@ -286,11 +290,11 @@ jobs:
       matrix:
         include:
           - name: fedora
-            image: "fedora:latest"
+            image: "registry.fedoraproject.org/fedora:latest"
             install: dnf install -y
             tools: git rpm-build ninja-build
           - name: opensuse-tumbleweed
-            image: "opensuse/tumbleweed"
+            image: "registry.opensuse.org/opensuse/tumbleweed:latest"
             install: zypper install -y
             tools: git rpm-build ninja
     steps:
