@@ -19,6 +19,7 @@ set(sources qvkvmd.cpp)
 if (WIN32)
     list(APPEND sources qvkvmd.rc)
     set_property(SOURCE qvkvmd.rc PROPERTY COMPILE_FLAGS /nologo)
+    set_property(SOURCE qvkvmd.rc PROPERTY COMPILE_DEFINITIONS ${QVKVM_VERSION_DEFINITIONS})
 endif()
 
 add_executable (qvkvmd WIN32 ${sources})

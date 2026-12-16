@@ -27,11 +27,8 @@ AboutDialog::AboutDialog(QWidget* parent, const QString& app_name) :
     ui_{std::make_unique<Ui::AboutDialog>()}
 {
     ui_->setupUi(this);
-    QString version = QStringLiteral("%1-%2").arg(kVersion, QVKVM_VERSION_STAGE);
-#ifdef QVKVM_REVISION
-    version.append(QStringLiteral("-%1").arg(QVKVM_REVISION));
-#endif
-    ui_->m_pLabelAppVersion->setText(version);
+    // e.g. 4.0.0-release, or 4.0.0-git-<date>-<commit> for a build from git
+    ui_->m_pLabelAppVersion->setText(QString::fromUtf8(kVersion));
     const int scaled_logo_height = sizeHint().width() <= 300 ? 45 : 90;
     const QPixmap scaled_logo = QPixmap(":/res/image/about.png")
                  .scaled(QSize(sizeHint().width(), scaled_logo_height),

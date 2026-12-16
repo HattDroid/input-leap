@@ -173,6 +173,7 @@ set_source_files_properties("src/DisplayIsValid.cpp" PROPERTIES SKIP_UNITY_BUILD
 if (WIN32)
     set (GUI_RC_FILES res/win/QuantumvKVM.rc)
     set_property(SOURCE res/win/QuantumvKVM.rc PROPERTY COMPILE_FLAGS /nologo)
+    set_property(SOURCE res/win/QuantumvKVM.rc PROPERTY COMPILE_DEFINITIONS ${QVKVM_VERSION_DEFINITIONS})
 endif()
 
 add_executable (qvkvm WIN32
@@ -199,8 +200,6 @@ target_link_libraries(qvkvm
 
 target_link_libraries(qvkvm OpenSSL::SSL OpenSSL::Crypto)
 
-target_compile_definitions (qvkvm PRIVATE -DQVKVM_VERSION_STAGE="${QVKVM_VERSION_STAGE}")
-target_compile_definitions (qvkvm PRIVATE -DQVKVM_REVISION="${QVKVM_REVISION}")
 
 if (BUILD_MSWINDOWS)
     include_directories ($ENV{BONJOUR_SDK_HOME}/Include)

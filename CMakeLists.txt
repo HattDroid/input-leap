@@ -47,12 +47,6 @@ endif()
 include (cmake/Version.cmake)
 include (cmake/Package.cmake)
 
-# TODO: Find out why we need these, and remove them
-if (COMMAND cmake_policy)
-    cmake_policy (SET CMP0003 NEW)
-    cmake_policy (SET CMP0005 NEW)
-endif()
-
 # Add headers to source list
 if (${CMAKE_GENERATOR} STREQUAL "Unix Makefiles")
     set(QVKVM_ADD_HEADERS FALSE)
@@ -83,7 +77,7 @@ if (QVKVM_BUILD_GUI)
         find_program(QT_DEPLOY_TOOL ${deployqtapp} HINTS "${_qt_bin_dir}")
     elseif(APPLE)
         set(deployqtapp macdeployqt)
-        find_library(QT_PLATFORM_PLUGIN libqcocoa.dylib HINTS "${_qt_bin_dir}../plugins/platforms")
+        find_library(QT_PLATFORM_PLUGIN libqcocoa.dylib HINTS "${_qt_bin_dir}/../plugins/platforms")
         find_program(QT_DEPLOY_TOOL ${deployqtapp} HINTS "${_qt_bin_dir}")
     endif()
 endif()
@@ -247,7 +241,6 @@ elseif (${CMAKE_SYSTEM_NAME} MATCHES "Windows")
         /DWIN32
         /D_WINDOWS
         /D_CRT_SECURE_NO_WARNINGS
-        /DQVKVM_VERSION=\"${QVKVM_VERSION}\"
         /D_XKEYCHECK_H
     )
     set (BUILD_MSWINDOWS 1)
@@ -287,7 +280,7 @@ macro (configure_files srcDir destDir)
 
     foreach (templateFile ${templateFiles})
         set (sourceTemplateFilePath ${srcDir}/${templateFile})
-                string (REGEX REPLACE "\.in$" "" templateFile ${templateFile})
+        string (REGEX REPLACE "\\.in$" "" templateFile ${templateFile})
         message (STATUS "Configuring file ${templateFile}")
         configure_file (${sourceTemplateFilePath} ${destDir}/${templateFile} @ONLY)
     endforeach (templateFile)

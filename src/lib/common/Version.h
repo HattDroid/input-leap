@@ -20,19 +20,9 @@
 
 #include "common/common.h"
 
-// set version macro if not set yet
-#if !defined(QVKVM_VERSION)
-#error Version was not set (should be passed to compiler).
-#endif
-
-// important strings
-extern const char* kApplication;
 extern const char* kCopyright;
-extern const char* kContact;
-extern const char* kWebsite;
 
-// build version.  follows linux kernel style:  an even minor number implies
-// a release version, odd implies development version.
+// e.g. 4.0.0-release, or 4.0.0-git-<date>-<commit> for a build from git
 extern const char* kVersion;
 
 // application version

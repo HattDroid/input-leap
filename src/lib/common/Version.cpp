@@ -18,14 +18,16 @@
 
 #include "common/Version.h"
 
-const char* kApplication = "Quantum vKVM";
+// given to this file only, by cmake/Version.cmake
+#if !defined(QVKVM_VERSION)
+#error Version was not set (should be passed to compiler).
+#endif
+
 const char* kCopyright   = "Copyright (C) 2026 Quantum vKVM contributors\n"
                            "Copyright (C) 2021-2023 InputLeap contributors\n"
                            "Copyright (C) 2018 Debauchee Open Source Group\n"
                            "Copyright (C) 2012-2016 Symless Ltd.\n"
                            "Copyright (C) 2008-2014 Nick Bolton\n"
                            "Copyright (C) 2002-2014 Chris Schoeneman";
-const char* kContact     = "Email: todo@mail.com";
-const char* kWebsite     = "https://github.com/HattDroid/quantum-vkvm";
 const char* kVersion = QVKVM_VERSION;
 const char* kAppVersion = "Quantum vKVM " QVKVM_VERSION;

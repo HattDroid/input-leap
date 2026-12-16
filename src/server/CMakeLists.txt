@@ -26,6 +26,7 @@ if (BUILD_MSWINDOWS)
         qvkvms.rc
     )
     set_property(SOURCE qvkvms.rc PROPERTY COMPILE_FLAGS /nologo)
+    set_property(SOURCE qvkvms.rc PROPERTY COMPILE_DEFINITIONS ${QVKVM_VERSION_DEFINITIONS})
 endif()
 if (BUILD_CARBON)
     file(GLOB carbon_headers "OSX*.h")

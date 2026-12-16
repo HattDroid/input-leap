@@ -34,7 +34,9 @@ endif()
 
 add_library(common STATIC ${sources})
 
+set_property(SOURCE Version.cpp PROPERTY COMPILE_DEFINITIONS ${QVKVM_VERSION_DEFINITIONS})
+
 if (HAVE_GETPWUID_R)
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DHAVE_GETPWUID_R=1")
+    target_compile_definitions(common PRIVATE HAVE_GETPWUID_R=1)
 endif()
 
