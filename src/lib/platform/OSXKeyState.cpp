@@ -595,13 +595,31 @@ void OSXKeyState::postHIDVirtualKey(const std::uint8_t virtualKeyCode, const boo
                 break;
         }
 
-        // update the modifier bit
+        // update the modifier bits.  each side has its own device bit; the
+        // modifier itself stays on while either side is down: releasing one
+        // shift (or control, option, command) cleared it while the other
+        // was still held.
         if (postDown) {
             modifiers |= modifiersDelta;
         }
         else {
             modifiers &= ~modifiersDelta;
+            static const std::uint32_t s_sides[][3] = {
+                { NX_SHIFTMASK,     NX_DEVICELSHIFTKEYMASK, NX_DEVICERSHIFTKEYMASK },
+                { NX_COMMANDMASK,   NX_DEVICELCMDKEYMASK,   NX_DEVICERCMDKEYMASK },
+                { NX_ALTERNATEMASK, NX_DEVICELALTKEYMASK,   NX_DEVICERALTKEYMASK },
+                { NX_CONTROLMASK,   NX_DEVICELCTLKEYMASK,   NX_DEVICERCTLKEYMASK },
+            };
+            for (const auto& side : s_sides) {
+                if ((modifiers & (side[1] | side[2])) != 0) {
+                    modifiers |= side[0];
+                }
+            }
         }
+        m_shiftPressed   = (modifiers & NX_SHIFTMASK) != 0;
+        m_superPressed   = (modifiers & NX_COMMANDMASK) != 0;
+        m_altPressed     = (modifiers & NX_ALTERNATEMASK) != 0;
+        m_controlPressed = (modifiers & NX_CONTROLMASK) != 0;
 
         kern_return_t kr;
         event.key.keyCode = virtualKeyCode;
