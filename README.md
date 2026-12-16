@@ -143,7 +143,7 @@ The status line on each machine shows when it's running and connected.
 
 ### Portable Windows version
 
-`QuantumvKVM-X.Y.Z-windows-x64_portable.zip` runs without installing: unzip it
+`Quantum_vKVM-X.Y.Z-windows-x64_portable.zip` runs without installing: unzip it
 into any folder you can write to (a USB stick, your documents, not
 `Program Files`) and start `qvkvm.exe`.
 

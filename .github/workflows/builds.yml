@@ -33,25 +33,25 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: ubuntu-22-04
+          - name: ubuntu-22.04
             image: "ubuntu:22.04"
             cc: gcc
             cxx: g++
             wayland: false
             optional: false
-          - name: ubuntu-22-04-clang
+          - name: ubuntu-22.04-clang
             image: "ubuntu:22.04"
             cc: clang
             cxx: clang++
             wayland: false
             optional: false
-          - name: ubuntu-24-04
+          - name: ubuntu-24.04
             image: "ubuntu:24.04"
             cc: gcc
             cxx: g++
             wayland: true
             optional: false
-          - name: ubuntu-26-04
+          - name: ubuntu-26.04
             image: "ubuntu:26.04"
             cc: gcc
             cxx: g++

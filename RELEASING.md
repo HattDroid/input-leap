@@ -39,20 +39,21 @@ release `Quantum vKVM X.Y.Z`:
 
 | File | Required |
 | --- | --- |
-| `QuantumvKVMSetup-X.Y.Z-release.exe`, the Windows installer | yes |
-| `QuantumvKVM-X.Y.Z-windows-x64_portable.zip`, the same programs without installer, kept with all their files in their own folder (see the README) | yes |
-| `qvkvm_X.Y.Z_ubuntu-22-04_amd64.deb`, `..._ubuntu-24-04_...`, `..._debian-12_...` | yes |
-| `qvkvm_X.Y.Z_ubuntu-26-04_amd64.deb`, `..._debian-13_...` (with Wayland support) | no |
-| `qvkvm-X.Y.Z-fedoraNN.x86_64.rpm`, built on the latest Fedora | no |
-| `qvkvm-X.Y.Z-opensuse-tumbleweed.x86_64.rpm` | no |
-| `QuantumvKVM-X.Y.Z-macos-universal.dmg`, untested and unsigned | no |
+| `Quantum_vKVM-X.Y.Z-windows-x64.exe`, the Windows installer | yes |
+| `Quantum_vKVM-X.Y.Z-windows-x64_portable.zip`, the same programs without installer, kept with all their files in their own folder (see the README) | yes |
+| `Quantum_vKVM-X.Y.Z-ubuntu-22.04-x64.deb`, `...-ubuntu-24.04-x64.deb`, `...-debian-12-x64.deb` | yes |
+| `Quantum_vKVM-X.Y.Z-ubuntu-26.04-x64.deb`, `...-debian-13-x64.deb` (with Wayland support) | no |
+| `Quantum_vKVM-X.Y.Z_UNTESTED-fedora-NN-x64.rpm`, built on the latest Fedora | no |
+| `Quantum_vKVM-X.Y.Z_UNTESTED-opensuse-tumbleweed-x64.rpm` | no |
+| `Quantum_vKVM-X.Y.Z_UNTESTED-macos-universal.dmg`, unsigned | no |
 
-Files ending in `_UNTESTED` are not currently tested: they are built the
-same way but nobody has tried them on a real machine yet, and they are listed
-after the tested ones. To mark a Debian or
-Ubuntu package as tested, set `tested: true` for it in
-`.github/workflows/release.yml`; for the others, remove `_UNTESTED` from
-the file name there.
+Every file is named `Quantum_vKVM-<version>[_UNTESTED]-<system>-<arch>`.
+Files marked `_UNTESTED` are not currently tested: they are built the same
+way but nobody has tried them on a real machine yet. The mark comes right
+after the version because GitHub lists a release's files by name, which puts
+them after the tested ones. To mark a Debian or Ubuntu package as tested, set
+`tested: true` for it in `.github/workflows/release.yml`; for the others,
+remove `_UNTESTED` from the file name there.
 
 If a required file fails to build, nothing is published. The others are
 published when they build; a failed one shows as a failed job on the run. A

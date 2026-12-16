@@ -14,7 +14,9 @@ name: Release
 # The Windows installer and the Ubuntu 22.04/24.04 and Debian 12 packages are required:
 # if one of them fails, nothing is published. The others are published when they build.
 #
-# Files that have not been tried on a real machine end in _UNTESTED and are listed last.
+# Files are named Quantum_vKVM-<version>[_UNTESTED]-<system>-<arch>. Those not
+# tried on a real machine have _UNTESTED after the version: GitHub lists a
+# release's files by name, and that puts them after the tested ones.
 # Tested: the Windows installer and portable zip, and the Ubuntu 22.04, 24.04 and 26.04 packages.
 #
 # When a build fails, its last error lines are shown as an annotation on the run.
@@ -137,7 +139,7 @@ jobs:
       - name: Collect the files
         run: |
           New-Item -ItemType Directory -Path out | Out-Null
-          Copy-Item build\installer-inno\bin\*.exe out\
+          Copy-Item build\installer-inno\bin\*.exe "out\Quantum_vKVM-$env:VERSION-windows-x64.exe"
           # the same programs as the installer, to run without installing. the
           # "portable" file keeps all their files in the program's folder.
           Set-Content -Encoding ascii -Path build\qvkvm-install\portable -Value @(
@@ -145,7 +147,7 @@ jobs:
             'certificate, trusted computers and log are kept in this folder, and',
             'it runs without the Windows service. Delete it to use the normal',
             'folders (%LOCALAPPDATA%\QuantumvKVM) instead.')
-          Compress-Archive -Path build\qvkvm-install\* -DestinationPath "out\QuantumvKVM-$env:VERSION-windows-x64_portable.zip"
+          Compress-Archive -Path build\qvkvm-install\* -DestinationPath "out\Quantum_vKVM-$env:VERSION-windows-x64_portable.zip"
           Get-ChildItem out
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -180,17 +182,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: ubuntu-22-04
+          - name: ubuntu-22.04
             tested: true
             image: "ubuntu:22.04"
             wayland: false
             optional: false
-          - name: ubuntu-24-04
+          - name: ubuntu-24.04
             tested: true
             image: "ubuntu:24.04"
             wayland: false
             optional: false
-          - name: ubuntu-26-04
+          - name: ubuntu-26.04
             tested: true
             image: "ubuntu:26.04"
             wayland: true
@@ -244,10 +246,10 @@ jobs:
 
           mkdir -p "$GITHUB_WORKSPACE/out"
           # one package per distribution, so their names must differ
-          suffix=
-          [ "${{ matrix.tested }}" = true ] || suffix=_UNTESTED
+          untested=
+          [ "${{ matrix.tested }}" = true ] || untested=_UNTESTED
           for f in ../qvkvm_*_amd64.deb; do
-            mv "$f" "$GITHUB_WORKSPACE/out/qvkvm_${VERSION}_${{ matrix.name }}_amd64${suffix}.deb"
+            mv "$f" "$GITHUB_WORKSPACE/out/Quantum_vKVM-${VERSION}${untested}-${{ matrix.name }}-x64.deb"
           done
           ls -l "$GITHUB_WORKSPACE/out"
         env:
@@ -318,11 +320,11 @@ jobs:
           distro=${{ matrix.name }}
           # Fedora is built on its latest release: put its number in the name
           if [ "$distro" = fedora ]; then
-            distro="fedora$(. /etc/os-release && echo "$VERSION_ID")"
+            distro="fedora-$(. /etc/os-release && echo "$VERSION_ID")"
           fi
           mkdir out
           find rpms -name 'qvkvm-*.rpm' ! -name '*debuginfo*' ! -name '*debugsource*' \
-            -exec cp {} "out/qvkvm-$VERSION-$distro.x86_64_UNTESTED.rpm" \;
+            -exec cp {} "out/Quantum_vKVM-${VERSION}_UNTESTED-$distro-x64.rpm" \;
           ls -l out
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -403,7 +405,7 @@ jobs:
                 -DQVKVM_VERSION_DESC=release 2>&1 | tee -a build.log
           cmake --build build --parallel 2>&1 | tee -a build.log
           mkdir out
-          cp build/bundle/QuantumvKVM-*.dmg "out/QuantumvKVM-$VERSION-macos-universal_UNTESTED.dmg"
+          cp build/bundle/QuantumvKVM-*.dmg "out/Quantum_vKVM-${VERSION}_UNTESTED-macos-universal.dmg"
           ls -l out
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -446,10 +448,10 @@ jobs:
           missing=
           need() { ls release/$1 > /dev/null 2>&1 || missing="$missing $1"; }
           if [ "$WINDOWS" != skipped ]; then
-            need "QuantumvKVMSetup-$VERSION-*.exe"
+            need "Quantum_vKVM-$VERSION-windows-x64.exe"
           fi
           if [ "$DEB" != skipped ]; then
-            for d in ubuntu-22-04 ubuntu-24-04 debian-12; do need "qvkvm_${VERSION}_${d}_amd64*.deb"; done
+            for d in ubuntu-22.04 ubuntu-24.04 debian-12; do need "Quantum_vKVM-${VERSION}*-${d}-x64.deb"; done
           fi
           if [ -n "$missing" ]; then
             echo "::error::Nothing published, these required packages did not build:$missing"
@@ -462,13 +464,11 @@ jobs:
       # Pushing the tag (or running by hand with "replace") publishes the release as
       # a whole: if it exists, its old files and notes are replaced. Run by hand
       # without "replace", it only adds files and an existing release keeps its notes.
-      # tested files first, then the _UNTESTED ones
+      # in the order GitHub lists them, by name: the tested files, then the
+      # _UNTESTED ones
       - name: Order the files
         run: |
-          for f in release/*.exe release/*.zip release/*ubuntu* release/*debian* release/*.rpm release/*.dmg; do
-            if [ -f "$f" ]; then echo "$f"; fi
-          done > all.txt
-          { grep -v _UNTESTED all.txt || true; grep _UNTESTED all.txt || true; } > order.txt
+          LC_ALL=C ls -1 release/Quantum_vKVM-* > order.txt
           cat order.txt
 
       - name: Write the release notes
@@ -497,26 +497,26 @@ jobs:
             while read -r f; do
               f=${f#release/}
               case "$f" in
-                *.exe)            what='Windows 10/11 installer (replaces an InputLeap install)' ;;
-                *windows-x64*_portable.zip) what='Windows 10/11, portable: no installing, all its files in its own folder' ;;
-                *ubuntu-22-04*)   what='Ubuntu 22.04' ;;
-                *ubuntu-24-04*)   what='Ubuntu 24.04, Linux Mint 22' ;;
-                *ubuntu-26-04*)   what='Ubuntu 26.04 (with Wayland support)' ;;
-                *debian-12*)      what='Debian 12' ;;
-                *debian-13*)      what='Debian 13 (with Wayland support)' ;;
-                *fedora*)         what="Fedora ${f#*-fedora}"; what=${what%%.*} ;;
-                *tumbleweed*)     what='openSUSE Tumbleweed' ;;
-                *.dmg)            what='macOS 12 or later, Intel and Apple Silicon (untested, unsigned)' ;;
+                *windows-x64.exe)          what='Windows 10/11, installer (replaces an InputLeap install)' ;;
+                *windows-x64_portable.zip) what='Windows 10/11, portable: no installing, all its files in its own folder' ;;
+                *ubuntu-22.04*)            what='Ubuntu 22.04' ;;
+                *ubuntu-24.04*)            what='Ubuntu 24.04, Linux Mint 22' ;;
+                *ubuntu-26.04*)            what='Ubuntu 26.04 (with Wayland support)' ;;
+                *debian-12*)               what='Debian 12' ;;
+                *debian-13*)               what='Debian 13 (with Wayland support)' ;;
+                *fedora-*)                 what="Fedora ${f#*-fedora-}"; what=${what%%-*} ;;
+                *opensuse-tumbleweed*)     what='openSUSE Tumbleweed' ;;
+                *macos-universal*)         what='macOS 12 or later, Intel and Apple Silicon (unsigned)' ;;
                 *)                what='' ;;
               esac
               echo "| $what | \`$f\` |"
             done < order.txt
             echo
-            echo 'Files ending in `_UNTESTED` are built the same way but have not been tried on a real machine'
+            echo 'Files marked `_UNTESTED` are built the same way but have not been tried on a real machine'
             echo 'yet. Reports of whether they work are welcome.'
             echo
             echo 'Install a Linux package with your package manager, e.g.'
-            echo "\`sudo apt install ./qvkvm_${VERSION}_ubuntu-24-04_amd64.deb\`."
+            echo "\`sudo apt install ./Quantum_vKVM-${VERSION}-ubuntu-24.04-x64.deb\`."
             echo
             echo 'Only Windows and Linux on X11 are tested. On Wayland, keyboard and mouse sharing works but'
             echo 'clipboard sharing is not written yet, and the macOS build is untested: help is welcome.'
@@ -535,8 +535,7 @@ jobs:
           body_path: ${{ steps.notes.outputs.notes }}
           generate_release_notes: ${{ steps.notes.outputs.new == 'true' }}
 
-      # one at a time, so the release lists them in this order
-      - name: Upload the files, tested ones first
+      - name: Upload the files
         run: |
           while read -r f; do
             echo "uploading ${f#release/}"
