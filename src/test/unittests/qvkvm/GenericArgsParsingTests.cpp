@@ -122,10 +122,15 @@ TEST(GenericArgsParsingTests, parseGenericArgs_deamonCmd_daemonTrue)
     ArgsBase argsBase;
     argParser.setArgsBase(argsBase);
 
+#if SYSAPI_WIN32
+    // refused on Windows: the service is used instead
+    EXPECT_THROW(argParser.parseGenericArgs(a), XArgvParserError);
+#else
     argParser.parseGenericArgs(a);
 
     EXPECT_EQ(true, argsBase.m_daemon);
     EXPECT_EQ(a.size(), 0); // all args consumed
+#endif
 }
 
 TEST(GenericArgsParsingTests, parseGenericArgs_nameCmd_saveName)
