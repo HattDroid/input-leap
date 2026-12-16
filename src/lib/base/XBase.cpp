@@ -57,10 +57,7 @@ XBase::what() const noexcept
 
 std::string XBase::format(const char* /*id*/, const char* fmt, ...) const noexcept
 {
-    // FIXME -- lookup message string using id as an index.  set
-    // fmt to that string if it exists.
-
-    // format
+    // the id was meant to look up a translated message: there are none
     std::string result;
     va_list args;
     va_start(args, fmt);

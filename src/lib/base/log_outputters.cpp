@@ -247,9 +247,9 @@ BufferedLogOutputter::write(ELevel, const char* message)
 // FileLogOutputter
 //
 
-FileLogOutputter::FileLogOutputter(const char* logFile)
+FileLogOutputter::FileLogOutputter(const char* logFile, FileAccess access)
 {
-    setLogFilename(logFile);
+    setLogFilename(logFile, std::move(access));
 }
 
 FileLogOutputter::~FileLogOutputter()
@@ -258,14 +258,26 @@ FileLogOutputter::~FileLogOutputter()
 }
 
 void
-FileLogOutputter::setLogFilename(const char* logFile)
+FileLogOutputter::setLogFilename(const char* logFile, FileAccess access)
 {
     assert(logFile != nullptr);
+    // the name and its access change together: a line written between the
+    // two would open the new file with the old access
     std::lock_guard<std::mutex> lock(mutex_);
     if (stream_.is_open()) {
         stream_.close();
     }
     m_fileName = logFile;
+    access_ = std::move(access);
+}
+
+bool FileLogOutputter::run_file_access(const std::function<void()>& fn)
+{
+    if (!access_) {
+        fn();
+        return true;
+    }
+    return access_(fn);
 }
 
 bool
@@ -279,8 +291,15 @@ FileLogOutputter::write(ELevel level, const char *message)
     if (!stream_.is_open()) {
         // the name is UTF-8: a plain conversion to a path reads it in the
         // ANSI code page on Windows
-        qvkvm::open_utf8_path(stream_, qvkvm::fs::u8path(m_fileName), std::fstream::app);
-        if (!stream_.is_open() || stream_.fail()) {
+        const bool ran = run_file_access([this] {
+            const auto path = qvkvm::fs::u8path(m_fileName);
+            std::error_code ec;
+            if (path.has_parent_path()) {
+                qvkvm::fs::create_directories(path.parent_path(), ec);
+            }
+            qvkvm::open_utf8_path(stream_, path, std::fstream::app);
+        });
+        if (!ran || !stream_.is_open() || stream_.fail()) {
             stream_.close();
             stream_.clear();
             return true;
@@ -305,11 +324,13 @@ FileLogOutputter::write(ELevel level, const char *message)
 
     if (moveFile) {
         stream_.close();
-        auto path = qvkvm::fs::u8path(m_fileName);
-        auto old_path = qvkvm::fs::u8path(m_fileName + ".1");
-        std::error_code ec;
-        qvkvm::fs::remove(old_path, ec);
-        qvkvm::fs::rename(path, old_path, ec);
+        run_file_access([this] {
+            auto path = qvkvm::fs::u8path(m_fileName);
+            auto old_path = qvkvm::fs::u8path(m_fileName + ".1");
+            std::error_code ec;
+            qvkvm::fs::remove(old_path, ec);
+            qvkvm::fs::rename(path, old_path, ec);
+        });
     }
 
     return true;

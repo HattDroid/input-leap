@@ -25,6 +25,7 @@
 #include <deque>
 #include <list>
 #include <fstream>
+#include <functional>
 #include <mutex>
 #include <string>
 
@@ -74,7 +75,16 @@ message is ignored.
 
 class FileLogOutputter : public ILogOutputter {
 public:
-    FileLogOutputter(const char* logFile);
+    //! Runs the creation, opening and rotation of the file
+    /*!
+    Returns false if it couldn't run them; the line is then dropped.  The
+    Windows service passes one that runs them as the signed-in user, for a
+    file the user chose: written with the service's rights, it could be any
+    file.
+    */
+    using FileAccess = std::function<bool(const std::function<void()>&)>;
+
+    FileLogOutputter(const char* logFile, FileAccess access = {});
     ~FileLogOutputter() override;
 
     // ILogOutputter overrides
@@ -83,11 +93,15 @@ public:
     void show(bool showIfEmpty) override;
     bool write(ELevel level, const char* message) override;
 
-    void setLogFilename(const char* title);
+    //! Writes to another file from the next line, with its own access
+    void setLogFilename(const char* logFile, FileAccess access = {});
 
 private:
+    bool run_file_access(const std::function<void()>& fn);
+
     std::mutex mutex_;
     std::string m_fileName;
+    FileAccess access_;
     std::ofstream stream_;
 };
 

@@ -98,7 +98,8 @@ public:
 
     //! Release event data
     /*!
-    Deletes event data for the given event (using free()).
+    Deletes the event's data.  Events don't own their data: moving one
+    leaves the pointer in both, so exactly one of them must be deleted.
     */
     static void deleteData(const Event& event)
     {

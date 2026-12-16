@@ -44,9 +44,11 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
+#include <WtsApi32.h>
 
 #include <sddl.h>
 
+#include <functional>
 #include <string>
 #include <iostream>
 #include <sstream>
@@ -228,7 +230,12 @@ DaemonApp::mainLoop(bool daemonized)
         DAEMON_RUNNING(true);
 
         if (daemonized) {
-            m_fileLogOutputter = new FileLogOutputter(logFilename().c_str());
+            // a file the user chose is written with the user's rights
+            const bool userFile = !ARCH->setting("LogFilename").empty();
+            m_fileLogOutputter = new FileLogOutputter(
+                        logFilename().c_str(),
+                        userFile ? FileLogOutputter::FileAccess(as_console_user)
+                                 : FileLogOutputter::FileAccess());
             CLOG->insert(m_fileLogOutputter);
             allowInteractiveUsersToControlService();
         }
@@ -256,6 +263,9 @@ DaemonApp::mainLoop(bool daemonized)
 
         std::string command = ARCH->setting("Command");
         bool elevate = ARCH->setting("Elevate") == "1";
+        if (command != "") {
+            command = checked_command(command);
+        }
         if (command != "") {
             LOG_INFO("using last known command: %s", command.c_str());
             m_watchdog->setCommand(command, elevate);
@@ -299,13 +309,101 @@ static void create_log_folder(const std::string& logFilename)
     fs::create_directories(fs::u8path(logFilename).parent_path(), ec);
 }
 
+// runs fn with the rights of the user signed in at the console, for a log
+// file that user chose: with the service's own rights it could be any file.
+// false if nobody is signed in or the rights couldn't be taken.
+static bool as_console_user(const std::function<void()>& fn)
+{
+    HANDLE token = nullptr;
+    if (!WTSQueryUserToken(WTSGetActiveConsoleSessionId(), &token)) {
+        return false;
+    }
+    const bool impersonated = ImpersonateLoggedOnUser(token) != FALSE;
+    if (impersonated) {
+        try {
+            fn();
+        }
+        catch (...) {
+            RevertToSelf();
+            CloseHandle(token);
+            throw;
+        }
+        RevertToSelf();
+    }
+    CloseHandle(token);
+    return impersonated;
+}
+
+static fs::path service_program_dir()
+{
+    std::wstring name(MAX_PATH, L'\0');
+    for (;;) {
+        DWORD size = GetModuleFileNameW(nullptr, name.data(), static_cast<DWORD>(name.size()));
+        if (size == 0) {
+            return {};
+        }
+        if (size < name.size()) {
+            name.resize(size);
+            break;
+        }
+        name.resize(name.size() * 2);
+    }
+    return fs::path(name).parent_path();
+}
+
+// The service starts what it is asked to, with its own rights when asked to
+// elevate, and anything on this computer can ask (the IPC port is open to
+// every local program). So it only starts the server or the client next to
+// it, as the GUI asks: true if args[0] is one of them, which it is then set
+// to, so that the command built from args runs exactly that program.
+static bool is_own_program(std::vector<std::string>& args)
+{
+    if (args.empty()) {
+        return false;
+    }
+    const fs::path dir = service_program_dir();
+    if (dir.empty()) {
+        return false;
+    }
+    std::error_code ec;
+    const fs::path requested = fs::weakly_canonical(fs::u8path(args[0]), ec);
+    if (ec) {
+        return false;
+    }
+    for (const char* name : {"qvkvms.exe", "qvkvmc.exe"}) {
+        const fs::path allowed = fs::weakly_canonical(dir / name, ec);
+        if (!ec && CompareStringOrdinal(requested.c_str(), -1, allowed.c_str(), -1, TRUE) == CSTR_EQUAL) {
+            args[0] = allowed.u8string();
+            return true;
+        }
+    }
+    return false;
+}
+
+// the command, rebuilt from its checked parts: Windows splits a command
+// line its own way, so the one checked is the one that runs. empty if it
+// isn't the server or the client next to the service.
+static std::string checked_command(const std::string& command)
+{
+    std::string copy = command;
+    std::vector<std::string> args;
+    ArgParser::splitCommandString(copy, args);
+    if (!is_own_program(args)) {
+        LOG_ERR("refused to start a program other than Quantum vKVM's server or client: %s",
+                command.c_str());
+        return {};
+    }
+    return ArgParser::assembleCommand(args);
+}
+
 std::string
 DaemonApp::logFilename()
 {
     std::string logFilename = ARCH->setting("LogFilename");
     if (logFilename.empty())
         return defaultLogFilename();
-    create_log_folder(logFilename);
+    // a file the user chose: its folder is created with the user's rights,
+    // when the file is opened
     return logFilename;
 }
 
@@ -335,6 +433,12 @@ void DaemonApp::handle_ipc_message(const Event& e)
 
                 std::vector<std::string> argsArray;
                 ArgParser::splitCommandString(command, argsArray);
+                if (!is_own_program(argsArray)) {
+                    LOG_ERR("refused to start a program other than Quantum vKVM's server or client: %s",
+                            command.c_str());
+                    break;
+                }
+                command = ArgParser::assembleCommand(argsArray);
                 ArgParser argParser(nullptr);
                 // (the log file of a --settings command is in the settings file)
                 argParser.set_log_file_with_ipc(true);
@@ -342,7 +446,9 @@ void DaemonApp::handle_ipc_message(const Event& e)
                 ServerArgs serverArgs;
                 ClientArgs clientArgs;
                 int argc = static_cast<int>(argsArray.size());
-                bool server = argsArray[0].find("qvkvms") != std::string::npos ? true : false;
+                // the file name: the folder could contain "qvkvms" too
+                bool server = CompareStringOrdinal(fs::u8path(argsArray[0]).filename().c_str(), -1,
+                                                   L"qvkvms.exe", -1, TRUE) == CSTR_EQUAL;
                 ArgsBase* argBase = nullptr;
 
                 if (server) {
@@ -381,13 +487,15 @@ void DaemonApp::handle_ipc_message(const Event& e)
                         command = ArgParser::assembleCommand(argsArray, "--log", 1);
                         LOG_DEBUG("removed log file argument and filename %s from command ", logFilename.c_str());
                         LOG_DEBUG("new command, elevate=%d command=%s", cm.elevate(), command.c_str());
+                        // the user's file, with the user's rights
+                        m_fileLogOutputter->setLogFilename(logFilename.c_str(), as_console_user);
                     } else {
                         m_watchdog->setFileLogOutputter(nullptr);
                         // keep the service's own log going to its default
                         // file: an empty name stopped it from logging at all
                         logFilename = defaultLogFilename();
+                        m_fileLogOutputter->setLogFilename(logFilename.c_str());
                     }
-                    m_fileLogOutputter->setLogFilename(logFilename.c_str());
                 }
             }
             else {
