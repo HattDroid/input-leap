@@ -20,9 +20,56 @@
 #include "base/Log.h"
 #include "io/filesystem.h"
 
+#include <cctype>
+#include <cstring>
 #include <fstream>
+#include <string>
 
 namespace qvkvm {
+
+// a file name from the other computer: no control characters (line breaks
+// would add lines of their own to the log), and on Windows none of the
+// characters and device names it reserves (a ':' writes an alternate data
+// stream, "CON" or "NUL" are devices)
+static bool is_valid_drop_name(const std::string& name)
+{
+    if (name.empty() || name == "." || name == "..") {
+        return false;
+    }
+    for (unsigned char c : name) {
+        if (c < 0x20 || c == 0x7f) {
+            return false;
+        }
+#ifdef SYSAPI_WIN32
+        if (std::strchr("<>:\"|?*", c) != nullptr) {
+            return false;
+        }
+#endif
+    }
+#ifdef SYSAPI_WIN32
+    if (name.back() == '.' || name.back() == ' ') {
+        return false;
+    }
+    std::string base = name.substr(0, name.find('.'));
+    while (!base.empty() && base.back() == ' ') {
+        base.pop_back();
+    }
+    for (auto& c : base) {
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    }
+    static const char* const reserved[] = { "CON", "PRN", "AUX", "NUL" };
+    for (const char* r : reserved) {
+        if (base == r) {
+            return false;
+        }
+    }
+    if (base.size() == 4 && (base.compare(0, 3, "COM") == 0 || base.compare(0, 3, "LPT") == 0) &&
+        base[3] >= '0' && base[3] <= '9') {
+        return false;
+    }
+#endif
+    return true;
+}
 
 void
 DropHelper::writeToDir(const std::string& destination, DragFileList& fileList, std::string& data)
@@ -38,24 +85,42 @@ DropHelper::writeToDir(const std::string& destination, DragFileList& fileList, s
         if (slash != std::string::npos) {
             name.erase(0, slash + 1);
         }
-        if (name.empty() || name == "." || name == "..") {
-            LOG_ERR("drop file failed: invalid file name \"%s\"",
-                    fileList.at(0).getFilename().c_str());
+        if (!is_valid_drop_name(name)) {
+            LOG_ERR("drop file failed: invalid file name");
             fileList.clear();
             return;
         }
 
+        // never replace a file already there: the other computer may send a
+        // file at any time, and could otherwise overwrite anything in the
+        // drop directory (the desktop by default), a shortcut for example.
+        // "name (2).ext" and so on instead.
+        const fs::path dir = fs::u8path(destination);
+        fs::path target = dir / fs::u8path(name);
+        std::error_code ec;
+        if (fs::exists(target, ec) || ec) {
+            const fs::path stem = fs::u8path(name).stem();
+            const fs::path ext = fs::u8path(name).extension();
+            bool found = false;
+            for (int i = 2; i < 1000 && !found; ++i) {
+                fs::path candidate = dir / stem;
+                candidate += fs::u8path(" (" + std::to_string(i) + ")");
+                candidate += ext;
+                if (!fs::exists(candidate, ec) && !ec) {
+                    target = candidate;
+                    found = true;
+                }
+            }
+            if (!found) {
+                LOG_ERR("drop file failed: no free name for %s", name.c_str());
+                fileList.clear();
+                return;
+            }
+        }
+        const std::string dropTarget = target.u8string();
+
         std::fstream file;
-        std::string dropTarget = destination;
-#ifdef SYSAPI_WIN32
-        dropTarget.append("\\");
-#else
-        dropTarget.append("/");
-#endif
-        dropTarget.append(name);
-        // from a std::string a path takes the ANSI code page on Windows,
-        // and the name (and the drop directory) are UTF-8
-        open_utf8_path(file, fs::u8path(dropTarget), std::ios::out | std::ios::binary);
+        open_utf8_path(file, target, std::ios::out | std::ios::binary);
         if (!file.is_open()) {
             LOG_ERR("drop file failed: can not open %s", dropTarget.c_str());
             fileList.clear();
@@ -65,7 +130,7 @@ DropHelper::writeToDir(const std::string& destination, DragFileList& fileList, s
         file.write(data.c_str(), data.size());
         file.close();
 
-        LOG_INFO("dropped file \"%s\" in \"%s\"", fileList.at(0).getFilename().c_str(), destination.c_str());
+        LOG_INFO("dropped file \"%s\"", dropTarget.c_str());
 
         fileList.clear();
     }
