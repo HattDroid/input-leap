@@ -4,6 +4,7 @@
 # result through the cache "macos-openssl-universal-<version>-<macOS>": a
 # cache saved by a master build is also found by the release of every tag.
 #   OPENSSL_VERSION  version to build, e.g. 3.5.10
+#   OPENSSL_SHA256   SHA-256 of its source archive, as OpenSSL publishes it
 #   OPENSSL_DIR      where to install it
 #   MIN_MACOS        oldest macOS it runs on, e.g. 12
 set -euo pipefail
@@ -11,6 +12,7 @@ set -euo pipefail
 work=$(mktemp -d)
 cd "$work"
 curl -fsSLO "https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL_VERSION/openssl-$OPENSSL_VERSION.tar.gz"
+echo "$OPENSSL_SHA256  openssl-$OPENSSL_VERSION.tar.gz" | shasum -a 256 -c
 tar -xf "openssl-$OPENSSL_VERSION.tar.gz"
 
 # the compiler gets both architectures whenever OpenSSL asks for x86_64

@@ -1,18 +1,14 @@
 name: Bug Report
-description: File a bug report (for questions, ideas & support, use the Discussions tab, or IRC for quick answers, but make sure to stay on the channel!)
+description: Report something in Quantum vKVM that doesn't work as it should
 body:
   - type: markdown
     attributes:
       value: |
         Thanks for taking the time to fill out this bug report!
 
-        Please, if you want an update on the bug report, refrain from bumping the issue. Instead, hit the 'subscribe' button on the right-hand side.
+        To follow the report, use the "Subscribe" button on the right instead of commenting "any news?". If you have the same problem, add a :+1: reaction to the report rather than a new comment.
 
-        If you want to express that you too are experiencing the same issue, please react to the original issue with a `:+1:` reaction.
-
-        Additionally, please don't open 'questions' on the bug tracker. These will be turned into Discussions. To save this step, use the Discussions tab for questions, feature requests, or other things that aren't bugs.
-
-        By following these tips, you save time for the maintainers, and avoid creating noise. Otherwise, we have to hide comments, and direct in the right direction. This would then lead to a bad user experience, and we don't want that.
+        Please keep this tracker for bugs: things that don't work as described.
   - type: textarea
     id: what-happened
     attributes:

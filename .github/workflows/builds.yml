@@ -18,6 +18,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# third-party actions are pinned to a commit: a tag or branch can be moved
+# to other code. jobs may only read the repository unless they say otherwise.
+permissions:
+  contents: read
+
 env:
   DEBIAN_FRONTEND: noninteractive
 
@@ -255,12 +260,17 @@ jobs:
           $ErrorActionPreference = "Stop"
           New-Item -Force -ItemType Directory -Path .\deps | Out-Null
           Invoke-WebRequest 'https://github.com/nelsonjchen/mDNSResponder/releases/download/v2019.05.08.1/x64_RelWithDebInfo.zip' -OutFile 'deps\BonjourSDKLike.zip'
+          # a third party's file, built into the program: only the known one
+          $hash = (Get-FileHash deps\BonjourSDKLike.zip -Algorithm SHA256).Hash
+          if ($hash -ne 'AAD489258D047E396A43EFFF4270571C82E7DA5D33CBA1710B784B66FD4011F9') {
+            throw "BonjourSDKLike.zip has changed (SHA-256 $hash)"
+          }
           Expand-Archive .\deps\BonjourSDKLike.zip -DestinationPath .\deps\BonjourSDKLike
           Remove-Item deps\BonjourSDKLike.zip
           "path=$env:GITHUB_WORKSPACE\deps\BonjourSDKLike" >> $env:GITHUB_OUTPUT
 
       - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: '6.6'
           cache: true
@@ -278,18 +288,16 @@ jobs:
         env:
           BONJOUR_SDK_HOME: ${{ steps.bonjour.outputs.path }}
 
-      # the tests have not run on Windows before: report, but do not fail the run yet
       - name: Run the tests
-        continue-on-error: true
         run: |
           $ErrorActionPreference = "Continue"
           ctest --test-dir build -C Debug --output-on-failure 2>&1 | Tee-Object -FilePath test.log
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-      # the step above doesn't fail the run, so list what failed where it can
-      # be read without logging in (the run's annotations)
+      # lists what failed where it can be read without logging in (the run's
+      # annotations)
       - name: Show the failed tests
-        if: always()
+        if: failure()
         shell: bash
         run: |
           [ -f test.log ] || exit 0
@@ -299,7 +307,7 @@ jobs:
                   grep -B2 -A6 -E 'Failure$|error: |Expected|Which is|Value of' test.log | head -n 120
                   echo '--- last lines:'; tail -n 15 test.log) | tr -d '\r')
           msg=${msg//'%'/'%25'}; msg=${msg//$'\n'/'%0A'}
-          echo "::warning title=Windows tests::$msg"
+          echo "::error title=Windows tests::$msg"
 
       - name: Show the error
         if: failure()
@@ -325,10 +333,11 @@ jobs:
       # the same OpenSSL as release.yml: keep both in step
       OPENSSL_DIR: /Users/runner/openssl
       OPENSSL_VERSION: 3.5.10
+      OPENSSL_SHA256: 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
       MIN_MACOS: '12'
     steps:
       - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: '6.8.*'
           cache: true
@@ -340,6 +349,7 @@ jobs:
         run: |
           mkdir -p "$HOME/bin"
           curl -fsSL -o ninja-mac.zip https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-mac.zip
+          echo '89a287444b5b3e98f88a945afa50ce937b8ffd1dcc59c555ad9b1baf855298c9  ninja-mac.zip' | shasum -a 256 -c
           unzip -o -q ninja-mac.zip -d "$HOME/bin"
           rm ninja-mac.zip
           echo "$HOME/bin" >> "$GITHUB_PATH"
@@ -397,7 +407,7 @@ jobs:
           restore-keys: freebsd-ccache-
 
       - name: Build on FreeBSD
-        uses: vmactions/freebsd-vm@v1
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1
         with:
           # keep the VM with its packages installed: Qt and the rest were
           # installed again on every run.  a new image is made when this

@@ -17,7 +17,7 @@ name: Release
 # Files are named Quantum_vKVM-<version>[_UNTESTED]-<system>-<arch>. Those not
 # tried on a real machine have _UNTESTED after the version: GitHub lists a
 # release's files by name, and that puts them after the tested ones.
-# Tested: the Windows installer and portable zip, and the Ubuntu 22.04, 24.04 and 26.04 packages.
+# Tested: the Windows installer and portable zip, and the Ubuntu and Debian packages.
 #
 # When a build fails, its last error lines are shown as an annotation on the run.
 on:
@@ -49,6 +49,11 @@ on:
         description: 'macOS disk image (untested)'
         type: boolean
         default: true
+
+# third-party actions are pinned to a commit: a tag or branch can be moved
+# to other code. jobs may only read the repository unless they say otherwise.
+permissions:
+  contents: read
 
 env:
   DEBIAN_FRONTEND: noninteractive
@@ -113,12 +118,17 @@ jobs:
           $ErrorActionPreference = "Stop"
           New-Item -Force -ItemType Directory -Path .\deps | Out-Null
           Invoke-WebRequest 'https://github.com/nelsonjchen/mDNSResponder/releases/download/v2019.05.08.1/x64_RelWithDebInfo.zip' -OutFile 'deps\BonjourSDKLike.zip'
+          # a third party's file, built into the program: only the known one
+          $hash = (Get-FileHash deps\BonjourSDKLike.zip -Algorithm SHA256).Hash
+          if ($hash -ne 'AAD489258D047E396A43EFFF4270571C82E7DA5D33CBA1710B784B66FD4011F9') {
+            throw "BonjourSDKLike.zip has changed (SHA-256 $hash)"
+          }
           Expand-Archive .\deps\BonjourSDKLike.zip -DestinationPath .\deps\BonjourSDKLike
           Remove-Item deps\BonjourSDKLike.zip
           "path=$env:GITHUB_WORKSPACE\deps\BonjourSDKLike" >> $env:GITHUB_OUTPUT
 
       - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: '6.6'
           cache: true
@@ -413,10 +423,11 @@ jobs:
       TERM: xterm-256color
       OPENSSL_DIR: /Users/runner/openssl
       OPENSSL_VERSION: 3.5.10
+      OPENSSL_SHA256: 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
       MIN_MACOS: '12'
     steps:
       - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: '6.8.*'
           cache: true
@@ -428,6 +439,7 @@ jobs:
         run: |
           mkdir -p "$HOME/bin"
           curl -fsSL -o ninja-mac.zip https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-mac.zip
+          echo '89a287444b5b3e98f88a945afa50ce937b8ffd1dcc59c555ad9b1baf855298c9  ninja-mac.zip' | shasum -a 256 -c
           unzip -o -q ninja-mac.zip -d "$HOME/bin"
           rm ninja-mac.zip
           echo "$HOME/bin" >> "$GITHUB_PATH"
@@ -518,9 +530,6 @@ jobs:
           WINDOWS: ${{ needs.windows.result }}
           DEB: ${{ needs.deb.result }}
 
-      # Pushing the tag (or running by hand with "replace") publishes the release as
-      # a whole: if it exists, its old files and notes are replaced. Run by hand
-      # without "replace", it only adds files and an existing release keeps its notes.
       # in the order GitHub lists them, by name: the tested files, then the
       # _UNTESTED ones
       - name: Order the files
@@ -528,6 +537,9 @@ jobs:
           LC_ALL=C ls -1 release/Quantum_vKVM-* > order.txt
           cat order.txt
 
+      # Pushing the tag (or running by hand with "replace") publishes the release as
+      # a whole: if it exists, its old files and notes are replaced. Run by hand
+      # without "replace", it only adds files and an existing release keeps its notes.
       - name: Write the release notes
         id: notes
         run: |
@@ -585,7 +597,7 @@ jobs:
         env:
           REPLACE: ${{ inputs.replace }}
 
-      - uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: Quantum vKVM ${{ needs.prepare.outputs.version }}
