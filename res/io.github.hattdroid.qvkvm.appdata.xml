@@ -5,7 +5,7 @@
 <component type="desktop-application">
   <id>io.github.hattdroid.qvkvm</id>
   <metadata_license>FSFAP</metadata_license>
-  <project_license>GPL-2.0</project_license>
+  <project_license>GPL-2.0-only</project_license>
   <name>Quantum vKVM</name>
   <summary>Share mouse and keyboard between multiple computers over the network</summary>
   <developer id="io.github.hattdroid">
@@ -42,8 +42,9 @@
 
   <keywords>
     <keyword translate="no">KVM</keyword>
-    <keyword translate="no">Input</keyword>
-    <keyword translate="no">KVM</keyword>
+    <keyword>keyboard</keyword>
+    <keyword>mouse</keyword>
+    <keyword>sharing</keyword>
   </keywords>
 
   <!-- TODO Review branding colors -->
@@ -59,12 +60,9 @@
     <binary>qvkvms</binary>
   </provides>
 
-
+  <!-- newest first; 3.x and earlier are InputLeap releases -->
   <releases>
-    <release version="3.0.3" date="2025-06-13"/>
-    <release version="3.0.2" date="2024-10-12"/>
-    <release version="3.0.1" date="2024-10-10"/>
-    <release version="3.0.0" date="2024-10-03"/>
+    <release version="4.0.0" date="2026-12-15"/>
   </releases>
 </component>
 

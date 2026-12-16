@@ -32,8 +32,11 @@ if [ -d "$B_MACOS" ]; then
 fi
 
 info "Copying binaries into bundle"
-# Copy the folder instead of globbing unquoted path
-cp -r "$B_BINDIR" "$B_MACOS" || exit 1
+# the programs only: the build folder also holds the test programs
+mkdir -p "$B_MACOS" || exit 1
+for b in qvkvm qvkvms qvkvmc; do
+    cp "$B_BINDIR/$b" "$B_MACOS/" || exit 1
+done
 
 DEPLOYQT=@QT_DEPLOY_TOOL@
 

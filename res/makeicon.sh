@@ -1,4 +1,5 @@
-#!/bin/sh
+#!/bin/bash
+# brace expansion below: bash, not sh (dash on Debian and Ubuntu)
 ICNS_BASE=../dist/macos/bundle/QuantumvKVM.app/Contents/Resources
 if ! which magick >/dev/null 2>&1; then
     echo "Need ImageMagick for this"
@@ -6,7 +7,7 @@ if ! which magick >/dev/null 2>&1; then
 fi
 cd "$(dirname "$0")" || exit $?
 if [ ! -r qvkvm.png ]; then
-    echo "Use inkscape (or another vector graphics editor) to create qvkvm.png from qvkvm.svg first"
+    echo "Use inkscape (or another vector graphics editor) to create qvkvm.png from io.github.hattdroid.qvkvm.svg first"
     exit 10
 fi
 rm -rf work || exit $?

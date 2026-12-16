@@ -9,10 +9,7 @@ Summary: Keyboard and mouse sharing solution
 Name: qvkvm
 Version: %{package_version}
 Release: %{timestamp}.git%{?dist}
-# FIXME: Does not work with RPMs, address later.
-# FIXME: %%{qvkvm_version_desc}%%{?dist}
-License: GPLv2
-Group: System Environment/Daemons
+License: GPL-2.0-only
 URL: https://github.com/HattDroid/quantum-vkvm
 # Run cmake package_source to get this tarball
 Source0: %{tarname}.tar.xz
@@ -48,8 +45,7 @@ Work seamlessly across Windows, macOS and Linux.
     -DQVKVM_VERSION_DESC:STRING=%{qvkvm_version_desc} \
     -DQVKVM_BUILD_LIBEI=ON \
     -DQVKVM_BUILD_TESTS=ON \
-    -DQVKVM_USE_EXTERNAL_GTEST=True \
-    -DQVKVM_VERSION_STAGE:STRING=@QVKVM_VERSION_STAGE@
+    -DQVKVM_USE_EXTERNAL_GTEST=True
 %{cmake_build}
 
 
@@ -66,9 +62,8 @@ desktop-file-install --delete-original \
 desktop-file-validate %{buildroot}/%{_datadir}/applications/%{rdnn_name}.desktop
 
 %files
-# None of the documentation files are actually useful here, they all point to
-# the online website, so include just one, the README
-%doc LICENSE ChangeLog res/Readme.txt doc/%{name}.conf.example*
+%license LICENSE
+%doc ChangeLog res/Readme.txt doc/%{name}.conf.example*
 %{_bindir}/%{name}c
 %{_bindir}/%{name}s
 %{_bindir}/%{name}
@@ -79,6 +74,9 @@ desktop-file-validate %{buildroot}/%{_datadir}/applications/%{rdnn_name}.desktop
 %{_mandir}/man1/%{name}s.1*
 
 %changelog
+* Tue Dec 15 2026 Hatt.Droid <33228236+HattDroid@users.noreply.github.com>
+- First Quantum vKVM release
+
 * Thu Mar 21 2019 wendall911 <wendallc@83864.com>
 - Actual working spec file for Fedora
 

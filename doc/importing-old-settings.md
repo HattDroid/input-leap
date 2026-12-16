@@ -91,6 +91,8 @@ Everything is in one folder:
 | Windows | `%LOCALAPPDATA%\QuantumvKVM\` |
 | macOS | `~/Library/Application Support/QuantumvKVM/` |
 
+The portable Windows version uses its own folder, next to `qvkvm.exe`, instead.
+
 It contains:
 
 - `QuantumvKVM.conf`: all settings. It's a plain text file, and on Windows it
@@ -104,6 +106,10 @@ It contains:
 - `SSL/Fingerprints/`: `Local.txt`, `TrustedServers.txt`, `TrustedClients.txt`.
 - `qvkvm.log`: the default log file, when logging to a file is on.
 - `Backups/`: zip backups made by imports.
+- `ScreenSaverPassword-<computer>-<account>.restore` (Windows), only while a
+  client has the screen saver password turned off: if the client is killed
+  instead of quitting, its next start turns the password back on. It holds no
+  password, only how Windows stores that setting.
 
 On Windows the background service also keeps its own settings (which program
 it starts and for which profile folder, whether it runs elevated, its log level

@@ -16,6 +16,7 @@ Edit the version in these files:
  - `doc/qvkvmc.1`
  - `doc/qvkvms.1`
  - `.github/ISSUE_TEMPLATE/bug_report.yml`
+ - `res/io.github.hattdroid.qvkvm.appdata.xml` (add the release, with its date)
 
 The Debian package takes its version from `cmake/Version.cmake` when it is
 built, so `dist/debian/changelog` does not need editing.

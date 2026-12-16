@@ -2,7 +2,7 @@
 <plist version="1.0">
   <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>English</string>
+    <string>en</string>
     <key>CFBundleDisplayName</key>
     <string>Quantum vKVM</string>
     <key>CFBundleExecutable</key>
@@ -18,15 +18,15 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleSignature</key>
-    <string>SYN1</string>
+    <string>????</string>
     <key>CFBundleShortVersionString</key>
-    <string>@QVKVM_VERSION@</string>
+    <string>@QVKVM_VERSION_MAJOR@.@QVKVM_VERSION_MINOR@.@QVKVM_VERSION_PATCH@</string>
     <key>CFBundleVersion</key>
-    <string>@QVKVM_VERSION@</string>
+    <string>@QVKVM_VERSION_MAJOR@.@QVKVM_VERSION_MINOR@.@QVKVM_VERSION_PATCH@</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSHighResolutionCapable</key>
-    <string>True</string>
+    <true/>
     <key>NSHumanReadableCopyright</key>
     <string>© 2026 Quantum vKVM contributors, © 2021-2023 InputLeap contributors</string>
     <key>LSMinimumSystemVersion</key>

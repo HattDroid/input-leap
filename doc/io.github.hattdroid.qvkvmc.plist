@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+    "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  macOS only: starts the Quantum vKVM client when you log in, without the GUI.
+  Set it up once in the GUI (it saves everything in QuantumvKVM.conf in
+  ~/Library/Application Support/QuantumvKVM), quit the GUI, then copy this
+  file into ~/Library/LaunchAgents and run:
+    launchctl load ~/Library/LaunchAgents/io.github.hattdroid.qvkvmc.plist
+  The path below is that of the app installed in /Applications.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>io.github.hattdroid.qvkvmc</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Applications/QuantumvKVM.app/Contents/MacOS/qvkvmc</string>
+        <!-- in the foreground: launchd follows the process it started -->
+        <string>--no-daemon</string>
+        <!-- everything else comes from the GUI's settings file -->
+        <string>--settings</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <!-- started again if it stops -->
+    <key>KeepAlive</key>
+    <true/>
+</dict>
+</plist>

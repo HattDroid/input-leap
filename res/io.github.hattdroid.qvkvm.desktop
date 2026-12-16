@@ -5,5 +5,5 @@ Comment=Keyboard and mouse sharing solution
 Exec=qvkvm
 Icon=io.github.hattdroid.qvkvm
 Terminal=false
-Categories=Network
+Categories=Network;
 Keywords=keyboard;mouse;sharing;network;share;
