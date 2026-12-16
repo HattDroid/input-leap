@@ -632,6 +632,13 @@ void MainWindow::start_cmd_app()
     // profile dir on launch ensures it uses the same profile dir is used
     // no matter how its relaunched.
     args << "--profile-dir" << QString::fromStdString(qvkvm::DataDirectories::profile().u8string());
+
+    // "elevate as needed": the service elevates at the login and lock
+    // screens only for a command with this (the server or client also reads
+    // it from the settings file, but the service only sees the command)
+    if (!desktopMode && appConfig().elevateMode() == ElevateAsNeeded) {
+        args << "--stop-on-desk-switch";
+    }
 #endif
 
     if ((app_role() == AppRole::Client && !clientArgs(args, app))

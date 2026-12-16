@@ -351,14 +351,52 @@ static fs::path service_program_dir()
     return fs::path(name).parent_path();
 }
 
+// the arguments the GUI passes (MainWindow::startCmdApp(); everything else
+// is in the settings file), and a few harmless ones.  others would have the
+// server or client, possibly running with the service's rights, write or
+// load files where the caller chose (--drop-dir, --plugin-dir, -l, which the
+// service didn't strip as it does --log) or lower its security
+// (--disable-client-cert-checking).
+static bool has_only_gui_arguments(const std::vector<std::string>& args)
+{
+    static const char* const flags[] = {
+        "-f", "--no-daemon", "--no-tray", "--ipc", "--settings", "--stop-on-desk-switch",
+        "-1", "--no-restart", "--restart", "--no-hooks", "--enable-crypto",
+    };
+    static const char* const with_value[] = {
+        "--profile-dir", "--log", "-d", "--debug", "-n", "--name",
+    };
+    auto is_one_of = [](const std::string& arg, const auto& list) {
+        for (const char* item : list) {
+            if (arg == item) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (std::size_t i = 1; i < args.size(); ++i) {
+        if (is_one_of(args[i], flags)) {
+            continue;
+        }
+        if (is_one_of(args[i], with_value) && i + 1 < args.size()) {
+            ++i;
+            continue;
+        }
+        LOG_ERR("refused argument for the server or client: %s", args[i].c_str());
+        return false;
+    }
+    return true;
+}
+
 // The service starts what it is asked to, with its own rights when asked to
 // elevate, and anything on this computer can ask (the IPC port is open to
 // every local program). So it only starts the server or the client next to
-// it, as the GUI asks: true if args[0] is one of them, which it is then set
-// to, so that the command built from args runs exactly that program.
-static bool is_own_program(std::vector<std::string>& args)
+// it, with the arguments the GUI uses: true if args[0] is one of them, which
+// it is then set to, so that the command built from args runs exactly that
+// program.
+static bool is_allowed_command(std::vector<std::string>& args)
 {
-    if (args.empty()) {
+    if (args.empty() || !has_only_gui_arguments(args)) {
         return false;
     }
     const fs::path dir = service_program_dir();
@@ -388,8 +426,8 @@ static std::string checked_command(const std::string& command)
     std::string copy = command;
     std::vector<std::string> args;
     ArgParser::splitCommandString(copy, args);
-    if (!is_own_program(args)) {
-        LOG_ERR("refused to start a program other than Quantum vKVM's server or client: %s",
+    if (!is_allowed_command(args)) {
+        LOG_ERR("refused to start a command other than Quantum vKVM's server or client, as the GUI starts them: %s",
                 command.c_str());
         return {};
     }
@@ -433,8 +471,8 @@ void DaemonApp::handle_ipc_message(const Event& e)
 
                 std::vector<std::string> argsArray;
                 ArgParser::splitCommandString(command, argsArray);
-                if (!is_own_program(argsArray)) {
-                    LOG_ERR("refused to start a program other than Quantum vKVM's server or client: %s",
+                if (!is_allowed_command(argsArray)) {
+                    LOG_ERR("refused to start a command other than Quantum vKVM's server or client, as the GUI starts them: %s",
                             command.c_str());
                     break;
                 }
