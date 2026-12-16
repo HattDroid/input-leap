@@ -116,6 +116,14 @@ void ClientListener::handle_client_connecting()
         return;
     }
 
+    // with the handshake timeout below, this bounds the sockets anyone who
+    // can reach the port can hold open (a real client is accepted at once)
+    static const std::size_t kMaxPendingConnections = 64;
+    if (accept_timers_.size() >= kMaxPendingConnections) {
+        LOG_WARN("too many connections waiting for the secure handshake, dropping a new one");
+        return;
+    }
+
     auto socket_ptr = socket.get();
     client_sockets_.insert(std::move(socket));
 
