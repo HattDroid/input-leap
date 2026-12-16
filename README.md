@@ -107,15 +107,17 @@ and an untested macOS disk image.
 | Windows 10 / 11 (64-bit) | Tested and improved from InputLeap |
 | Linux, X11 | Tested and improved from InputLeap |
 | Linux, Wayland (via `libei` / portal) | Supported; clipboard sharing not available |
-| macOS | Code kept from InputLeap, not part of this rewrite yet |
+| macOS | Fixed and improved like the others, builds on every change; untested on a real Mac |
 
 ### Help wanted: macOS and Wayland
 
 Quantum vKVM is tested on Windows and on Linux with X11 only. **Contributors and
 maintainers are needed for macOS and for Wayland**: people who can build,
-test and fix it there. On macOS the code is InputLeap's, unchanged and
-untested. On Wayland, input sharing works but clipboard sharing still has to be
-written (through the desktop's clipboard portal or the data-control protocol).
+test and fix it there. On macOS the code got the same fixes as the other
+systems (clipboard images and Unicode text, hotkeys, modifiers, leaks) and it
+builds, but nobody has tried it on a Mac yet. On Wayland, input sharing works
+but clipboard sharing still has to be written (through the desktop's clipboard
+portal or the data-control protocol).
 If you can help, please open an issue or a pull request.
 
 ## Usage
