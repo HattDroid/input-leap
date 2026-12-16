@@ -128,7 +128,8 @@ private:
 
     void constructMouseButtonEventMap();
 
-    bool onKey(CGEventRef event);
+    // isHotKey: set to whether the key went off as a hotkey
+    bool onKey(CGEventRef event, bool* isHotKey = nullptr);
 
     void onMediaKey(CGEventRef event);
 

@@ -1239,8 +1239,12 @@ OSXScreen::displayReconfigurationCallback(CGDirectDisplayID displayID, CGDisplay
 }
 
 bool
-OSXScreen::onKey(CGEventRef event)
+OSXScreen::onKey(CGEventRef event, bool* isHotKey)
 {
+	if (isHotKey != nullptr) {
+		*isHotKey = false;
+	}
+
 	CGEventType eventKind = CGEventGetType(event);
 
 	// get the key and active modifiers
@@ -1258,9 +1262,15 @@ OSXScreen::onKey(CGEventRef event)
 		// if the current set of modifiers exactly matches a modifiers-only
 		// hot key then generate a hot key down event.
 		if (m_activeModifierHotKey == 0) {
-			if (m_modifierHotKeys.count(newMask) > 0) {
-				m_activeModifierHotKey     = m_modifierHotKeys[newMask];
-				m_activeModifierHotKeyMask = newMask;
+			// as for other hotkeys, the lock keys count only for a hotkey
+			// that asks for them
+			KeyModifierMask hotKeyMask = newMask;
+			if (m_modifierHotKeys.count(hotKeyMask) == 0) {
+				hotKeyMask &= ~(KeyModifierCapsLock | KeyModifierNumLock | KeyModifierScrollLock);
+			}
+			if (hotKeyMask != 0 && m_modifierHotKeys.count(hotKeyMask) > 0) {
+				m_activeModifierHotKey     = m_modifierHotKeys[hotKeyMask];
+				m_activeModifierHotKeyMask = hotKeyMask;
                 m_events->add_event(EventType::PRIMARY_SCREEN_HOTKEY_DOWN, get_event_target(),
                                     create_event_data<HotKeyInfo>(HotKeyInfo{m_activeModifierHotKey}));
 			}
@@ -1281,7 +1291,14 @@ OSXScreen::onKey(CGEventRef event)
 		return true;
 	}
 
-        auto i = m_hotKeyToIDMap.find(HotKeyItem(virtualKey, m_keyState->mapModifiersToCarbon(macMask) & 0xff00u));
+	// the modifiers of a hotkey.  caps lock counts only for a hotkey that
+	// asks for it: with caps lock on, no other hotkey went off.
+	const std::uint32_t pressedMask = m_keyState->mapModifiersToCarbon(macMask) &
+		(cmdKey | shiftKey | optionKey | controlKey | alphaLock);
+	auto i = m_hotKeyToIDMap.find(HotKeyItem(virtualKey, pressedMask));
+	if (i == m_hotKeyToIDMap.end() && (pressedMask & alphaLock) != 0) {
+		i = m_hotKeyToIDMap.find(HotKeyItem(virtualKey, pressedMask & ~alphaLock));
+	}
 	if (i != m_hotKeyToIDMap.end()) {
 		std::uint32_t id = i->second;
 		// determine event type
@@ -1297,6 +1314,9 @@ OSXScreen::onKey(CGEventRef event)
 			return false;
 		}
         m_events->add_event(type, get_event_target(), create_event_data<HotKeyInfo>(HotKeyInfo{id}));
+		if (isHotKey != nullptr) {
+			*isHotKey = true;
+		}
 		return true;
 	}
 
@@ -1903,8 +1923,17 @@ OSXScreen::handleCGInputEvent(CGEventTapProxy proxy,
 		case kCGEventKeyDown:
 		case kCGEventKeyUp:
 		case kCGEventFlagsChanged:
-			screen->onKey(event);
+		{
+			// a hotkey's key goes no further, also on this screen: it went
+			// on to the app in front, and to the system, where the hotkey is
+			// also registered and could be reported a second time
+			bool isHotKey = false;
+			screen->onKey(event, &isHotKey);
+			if (isHotKey) {
+				return nullptr;
+			}
 			break;
+		}
 		case kCGEventTapDisabledByTimeout:
 			// Re-enable our event-tap
 			CGEventTapEnable(screen->m_eventTapPort, true);
