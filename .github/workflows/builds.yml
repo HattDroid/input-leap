@@ -86,7 +86,7 @@ jobs:
             apt-get install -y libei-dev libportal-dev
           fi
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: qvkvm
           submodules: recursive
@@ -141,7 +141,7 @@ jobs:
       - name: Install the build tools
         run: ${{ matrix.install }} ${{ matrix.tools }} tar gzip findutils
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: qvkvm
           submodules: recursive
@@ -172,7 +172,7 @@ jobs:
     name: Windows
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: qvkvm
           submodules: recursive
@@ -276,7 +276,7 @@ jobs:
           fi
           echo "OPENSSL_ROOT=$dir" >> "$GITHUB_ENV"
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: qvkvm
           submodules: recursive
@@ -303,12 +303,12 @@ jobs:
     # the job had no limit but GitHub's 6 hours
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # compiler cache: only the files that changed are compiled again.  it
       # lives in the workspace, which is copied into the VM and back.
       - name: Cache the compiler output
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .ccache
           key: freebsd-ccache-${{ github.sha }}

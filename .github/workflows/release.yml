@@ -72,7 +72,7 @@ jobs:
         env:
           INPUT_TAG: ${{ inputs.tag }}
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ steps.ref.outputs.ref }}
 
@@ -93,7 +93,7 @@ jobs:
     if: github.event_name == 'push' || inputs.windows
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.ref }}
           path: qvkvm
@@ -144,7 +144,7 @@ jobs:
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-windows
           path: out/*
@@ -217,7 +217,7 @@ jobs:
             apt-get install -y libei-dev libportal-dev
           fi
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.ref }}
           path: qvkvm
@@ -247,7 +247,7 @@ jobs:
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-deb-${{ matrix.name }}
           path: out/*
@@ -287,7 +287,7 @@ jobs:
       - name: Install the build tools
         run: ${{ matrix.install }} ${{ matrix.tools }} tar gzip findutils
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.ref }}
           path: qvkvm
@@ -321,7 +321,7 @@ jobs:
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-rpm-${{ matrix.name }}
           path: out/*
@@ -369,7 +369,7 @@ jobs:
 
       - name: Cache OpenSSL
         id: cache-openssl
-        uses: actions/cache@v4.2.4
+        uses: actions/cache@v6
         with:
           path: ${{ env.OPENSSL_DIR }}
           key: macos-15-intel-openssl-universal-${{ env.OPENSSL_VERSION }}-${{ env.MIN_MACOS }}
@@ -395,7 +395,7 @@ jobs:
           make -j"$(sysctl -n hw.ncpu)"
           make install_sw
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.ref }}
           path: qvkvm
@@ -417,7 +417,7 @@ jobs:
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-macos
           path: out/*
@@ -443,7 +443,7 @@ jobs:
       TAG: ${{ needs.prepare.outputs.tag }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: release-*
           path: release
@@ -537,7 +537,7 @@ jobs:
         env:
           REPLACE: ${{ inputs.replace }}
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: Quantum vKVM ${{ needs.prepare.outputs.version }}
