@@ -155,7 +155,7 @@ jobs:
         shell: bash
         run: |
           [ -f build.log ] || exit 0
-          msg=$( (grep -iE 'error|failed|fatal' build.log | grep -v 'Werror' | tail -n 25; echo '--- last lines:'; tail -n 10 build.log) | tr -d '\r')
+          msg=$( (grep -A12 'Undefined symbols' build.log | head -n 40; grep -iE 'error|failed|fatal' build.log | grep -v 'Werror' | tail -n 25; echo '--- last lines:'; tail -n 10 build.log) | tr -d '\r')
           msg=${msg//'%'/'%25'}; msg=${msg//$'\n'/'%0A'}
           echo "::error title=Windows build error::$msg"
 
@@ -257,7 +257,7 @@ jobs:
         if: failure()
         run: |
           [ -f build.log ] || exit 0
-          msg=$( (grep -iE 'error|failed|fatal' build.log | grep -v 'Werror' | tail -n 25; echo '--- last lines:'; tail -n 10 build.log) | tr -d '\r')
+          msg=$( (grep -A12 'Undefined symbols' build.log | head -n 40; grep -iE 'error|failed|fatal' build.log | grep -v 'Werror' | tail -n 25; echo '--- last lines:'; tail -n 10 build.log) | tr -d '\r')
           msg=${msg//'%'/'%25'}; msg=${msg//$'\n'/'%0A'}
           echo "::error title=${{ matrix.name }} build error::$msg"
 
@@ -331,7 +331,7 @@ jobs:
         if: failure()
         run: |
           [ -f build.log ] || exit 0
-          msg=$( (grep -iE 'error|failed|fatal' build.log | grep -v 'Werror' | tail -n 25; echo '--- last lines:'; tail -n 10 build.log) | tr -d '\r')
+          msg=$( (grep -A12 'Undefined symbols' build.log | head -n 40; grep -iE 'error|failed|fatal' build.log | grep -v 'Werror' | tail -n 25; echo '--- last lines:'; tail -n 10 build.log) | tr -d '\r')
           msg=${msg//'%'/'%25'}; msg=${msg//$'\n'/'%0A'}
           echo "::error title=${{ matrix.name }} build error::$msg"
 
@@ -419,7 +419,7 @@ jobs:
         if: failure()
         run: |
           [ -f build.log ] || exit 0
-          msg=$( (grep -iE 'error|failed|fatal' build.log | grep -v 'Werror' | tail -n 25; echo '--- last lines:'; tail -n 10 build.log) | tr -d '\r')
+          msg=$( (grep -A12 'Undefined symbols' build.log | head -n 40; grep -iE 'error|failed|fatal' build.log | grep -v 'Werror' | tail -n 25; echo '--- last lines:'; tail -n 10 build.log) | tr -d '\r')
           msg=${msg//'%'/'%25'}; msg=${msg//$'\n'/'%0A'}
           echo "::error title=macOS build error::$msg"
 
