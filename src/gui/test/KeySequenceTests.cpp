@@ -128,8 +128,19 @@ INSTANTIATE_TEST_SUITE_P(
 
 TEST(KeySequenceTests, ToString)
 {
+    // the Windows/Super key (Qt's Meta) is the server's Super; on macOS
+    // Qt's Meta is the Control key and its Control is Command (Super)
+#if defined(Q_OS_MAC)
     ASSERT_EQ(keySequenceToString({{Qt::Key_Menu, Qt::MetaModifier}}),
-              "Meta");
+              "Control");
+    ASSERT_EQ(keySequenceToString({{Qt::Key_Menu, Qt::ControlModifier}}),
+              "Super");
+#else
+    ASSERT_EQ(keySequenceToString({{Qt::Key_Menu, Qt::MetaModifier}}),
+              "Super");
+    ASSERT_EQ(keySequenceToString({{Qt::Key_Menu, Qt::ControlModifier}}),
+              "Control");
+#endif
     ASSERT_EQ(keySequenceToString({{Qt::Key_A, 0}, {Qt::Key_B, 0}}),
               "a+b");
     ASSERT_EQ(keySequenceToString({{Qt::Key_A, 0}, {Qt::Key_Comma, 0}, {Qt::Key_B, 0}}),
