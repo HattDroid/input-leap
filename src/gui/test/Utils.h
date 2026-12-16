@@ -30,6 +30,9 @@ struct TestKey
 inline QString getTemporaryFilename()
 {
     QTemporaryFile temp_file;
-    temp_file.open();
+    // newer Qt warns when the result is ignored
+    if (!temp_file.open()) {
+        return QString();
+    }
     return temp_file.fileName();
 }
