@@ -154,7 +154,7 @@ MainWindow::MainWindow(QSettings& settings, AppConfig& appConfig) :
     connect(&m_IpcClient, &IpcClient::infoMessage, this, &MainWindow::appendLogInfo);
     // Stop or Quit may have stopped the service; Start starts it again.
     // a portable copy leaves an installed copy's service alone.
-    if (appConfig().processMode() == Service && isServiceRunning("QuantumvKVM")) {
+    if (appConfig.processMode() == Service && isServiceRunning("QuantumvKVM")) {
         m_IpcClient.connectToHost();
     }
 #endif
