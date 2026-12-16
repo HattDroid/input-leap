@@ -147,14 +147,14 @@ private:
     // map mac scroll wheel value to a Quantum vKVM scroll wheel value
     std::int32_t map_scroll_wheel_from_osx(float) const;
 
-    // map Quantum vKVM scroll wheel value to a mac scroll wheel value
-    std::int32_t map_scroll_wheel_to_osx(float) const;
+    // read the scroll wheel speed setting (see map_scroll_wheel_from_osx())
+    void updateScrollSpeed();
 
     // get the current scroll wheel speed
     double getScrollSpeed() const;
 
-    // get the current scroll wheel speed
-    double getScrollSpeedFactor() const;
+    // start a thread waiting for the drop target, after the previous one
+    void startDropTargetThread();
 
     // enable/disable drag handling for buttons 3 and up
     void enableDragTimer(bool enable);
@@ -194,13 +194,9 @@ private:
                                            CGEventType type,
                                            CGEventRef event,
                                            void* refcon);
-    static CGEventRef handleCGInputEventSecondary(CGEventTapProxy proxy,
-                                                    CGEventType type,
-                                                    CGEventRef event,
-                                                    void* refcon);
 
-    // convert CFString to char*
-    static char*        CFStringRefToUTF8String(CFStringRef aString);
+    // convert a CFString to UTF-8
+    static std::string CFStringRefToUTF8String(CFStringRef aString);
 
     void get_drop_target_thread();
 
@@ -253,7 +249,7 @@ private:
     bool m_isOnScreen;
 
     // IOKit power management assertion, refreshed on every enter()
-    IOPMAssertionID assertionID;
+    IOPMAssertionID assertionID = kIOPMNullAssertionID;
 
     // the display
     CGDirectDisplayID m_displayID;
@@ -264,7 +260,7 @@ private:
     std::int32_t m_xCenter, m_yCenter;
 
     // mouse state
-    mutable std::int32_t m_xCursor, m_yCursor;
+    mutable std::int32_t m_xCursor = 0, m_yCursor = 0;
     mutable bool m_cursorPosValid;
 
     /* FIXME: this data structure is explicitly marked mutable due
@@ -274,8 +270,17 @@ private:
        Evil, and this should be moved to a place where it need not
        be mutable as soon as possible. */
     mutable MouseButtonState m_buttonState;
-    typedef std::map<std::uint16_t, CGEventType> MouseButtonEventMapType;
-    std::vector<MouseButtonEventMapType> MouseButtonEventMap;
+    // the event type of each button for each EMouseButtonState
+    CGEventType m_buttonEventTypes[NumButtonIDs][kMouseButtonStateMax];
+
+    // the scroll wheel speed setting and 10 to its power
+    double m_scrollSpeed = 0.0;
+    double m_scrollSpeedFactor = 1.0;
+
+    // wheel steps (in 1/120) not yet posted: small steps, from high
+    // resolution wheels and touchpads, were each less than a line and lost
+    mutable std::int32_t m_xWheelRemainder = 0;
+    mutable std::int32_t m_yWheelRemainder = 0;
 
     bool m_cursorHidden;
     std::int32_t m_dragNumButtonsDown;
@@ -314,7 +319,7 @@ private:
     Thread* m_pmWatchThread;
     std::condition_variable pm_thread_ready_cv_;
     bool is_pm_thread_ready_ = false;
-    CFRunLoopRef m_pmRunloop;
+    CFRunLoopRef m_pmRunloop = nullptr;
     io_connect_t m_pmRootPort;
 
     // hot key stuff

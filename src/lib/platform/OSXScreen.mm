@@ -38,6 +38,7 @@
 #include "base/IEventQueue.h"
 #include "base/Time.h"
 
+#include <cstring>
 #include <math.h>
 #include <mach-o/dyld.h>
 #include <AvailabilityMacros.h>
@@ -72,7 +73,6 @@ OSXScreen::OSXScreen(IEventQueue* events, bool isPrimary, bool autoShowHideCurso
 	m_isPrimary(isPrimary),
 	m_isOnScreen(m_isPrimary),
 	m_cursorPosValid(false),
-	MouseButtonEventMap(NumButtonIDs),
 	m_cursorHidden(false),
 	m_dragNumButtonsDown(0),
     m_dragTimer(nullptr),
@@ -196,6 +196,16 @@ OSXScreen::~OSXScreen()
 	RemoveEventHandler(m_switchEventHandlerRef);
 
 	CGDisplayRemoveReconfigurationCallback(displayReconfigurationCallback, this);
+
+	if (m_getDropTargetThread != nullptr) {
+		m_getDropTargetThread->wait();
+		delete m_getDropTargetThread;
+		m_getDropTargetThread = nullptr;
+	}
+
+	if (assertionID != kIOPMNullAssertionID) {
+		IOPMAssertionRelease(assertionID);
+	}
 
 	delete m_keyState;
 	delete m_screensaver;
@@ -383,7 +393,7 @@ void OSXScreen::unregisterHotKey(std::uint32_t id)
 void
 OSXScreen::constructMouseButtonEventMap()
 {
-	const CGEventType source[NumButtonIDs][3] = {
+	const CGEventType source[NumButtonIDs][kMouseButtonStateMax] = {
 		{kCGEventLeftMouseUp, kCGEventLeftMouseDragged, kCGEventLeftMouseDown},
 		{kCGEventRightMouseUp, kCGEventRightMouseDragged, kCGEventRightMouseDown},
 		{kCGEventOtherMouseUp, kCGEventOtherMouseDragged, kCGEventOtherMouseDown},
@@ -392,13 +402,11 @@ OSXScreen::constructMouseButtonEventMap()
 		{kCGEventOtherMouseUp, kCGEventOtherMouseDragged, kCGEventOtherMouseDown}
 	};
 
-	for (std::uint16_t button = 0; button < NumButtonIDs; button++) {
-		MouseButtonEventMapType new_map;
-		for (std::uint16_t state = (std::uint32_t) kMouseButtonUp; state < kMouseButtonStateMax; state++) {
-			CGEventType curEvent = source[button][state];
-			new_map[state] = curEvent;
+	// an array: a map of maps was copied on every mouse move
+	for (std::uint32_t button = 0; button < NumButtonIDs; ++button) {
+		for (std::uint32_t state = kMouseButtonUp; state < kMouseButtonStateMax; ++state) {
+			m_buttonEventTypes[button][state] = source[button][state];
 		}
-		MouseButtonEventMap[button] = new_map;
 	}
 }
 
@@ -436,14 +444,18 @@ OSXScreen::postMouseEvent(CGPoint& pos) const
 	}
 
 	CGEventType type = kCGEventMouseMoved;
+	CGMouseButton mouseButton = kCGMouseButtonLeft;
 
 	std::int8_t button = m_buttonState.getFirstButtonDown();
 	if (button != -1) {
-		MouseButtonEventMapType thisButtonType = MouseButtonEventMap[button];
-		type = thisButtonType[kMouseButtonDragged];
+		type = m_buttonEventTypes[button][kMouseButtonDragged];
+		mouseButton = static_cast<CGMouseButton>(button);
 	}
 
-    CGEventRef event = CGEventCreateMouseEvent(nullptr, type, pos, static_cast<CGMouseButton>(button));
+    CGEventRef event = CGEventCreateMouseEvent(nullptr, type, pos, mouseButton);
+    if (event == nullptr) {
+        return;
+    }
 
     // Dragging events also need the click state
     CGEventSetIntegerValueField(event, kCGMouseEventClickState, m_clickState);
@@ -526,10 +538,12 @@ OSXScreen::fakeMouseButton(ButtonID id, bool press)
 
     LOG_DEBUG1("faking mouse button id: %d press: %s", index, press ? "pressed" : "released");
 
-    MouseButtonEventMapType thisButtonMap = MouseButtonEventMap[index];
-    CGEventType type = thisButtonMap[state];
+    CGEventType type = m_buttonEventTypes[index][state];
 
     CGEventRef event = CGEventCreateMouseEvent(nullptr, type, pos, static_cast<CGMouseButton>(index));
+    if (event == nullptr) {
+        return;
+    }
 
     CGEventSetIntegerValueField(event, kCGMouseEventClickState, m_clickState);
 
@@ -544,35 +558,48 @@ OSXScreen::fakeMouseButton(ButtonID id, bool press)
 
 	if (!press && (id == kButtonLeft)) {
 		if (m_fakeDraggingStarted) {
-            m_getDropTargetThread = new Thread([this](){ get_drop_target_thread(); });
+			startDropTargetThread();
 		}
 
 		m_draggingStarted = false;
 	}
 }
 
+void OSXScreen::startDropTargetThread()
+{
+	// the threads were never freed, and one could outlive the screen
+	if (m_getDropTargetThread != nullptr) {
+		m_getDropTargetThread->wait();
+		delete m_getDropTargetThread;
+	}
+	m_getDropTargetThread = new Thread([this](){ get_drop_target_thread(); });
+}
+
 void OSXScreen::get_drop_target_thread()
 {
 #if defined(MAC_OS_X_VERSION_10_7)
-    char* cstr = nullptr;
+	std::string target;
 
-	// wait for 5 secs for the drop destinaiton string to be filled.
-    std::uint32_t timeout = qvkvm::current_time_seconds() + 5;
+	// wait for 5 secs for the drop destination string to be filled.
+	double timeout = qvkvm::current_time_seconds() + 5;
 
-    while (qvkvm::current_time_seconds() < timeout) {
+	while (qvkvm::current_time_seconds() < timeout) {
 		CFStringRef cfstr = getCocoaDropTarget();
-		cstr = CFStringRefToUTF8String(cfstr);
-		CFRelease(cfstr);
+		if (cfstr != nullptr) {
+			target = CFStringRefToUTF8String(cfstr);
+			CFRelease(cfstr);
+		}
 
-        if (cstr != nullptr) {
+		// an empty target isn't one: it was taken as soon as there was any
+		if (!target.empty()) {
 			break;
 		}
 		qvkvm::this_thread_sleep(.1f);
 	}
 
-    if (cstr != nullptr) {
-		LOG_DEBUG("drop target: %s", cstr);
-		m_dropTarget = cstr;
+	if (!target.empty()) {
+		LOG_DEBUG("drop target: %s", target.c_str());
+		m_dropTarget = target;
 	}
 	else {
 		LOG_ERR("failed to get drop target");
@@ -633,13 +660,29 @@ void OSXScreen::fakeMouseRelativeMove(std::int32_t dx, std::int32_t dy) const
 
 void OSXScreen::fakeMouseWheel(std::int32_t xDelta, std::int32_t yDelta) const
 {
-	if (xDelta != 0 || yDelta != 0) {
+	// a line is 120 / 3 of a step.  keep what is left of a line for the next
+	// step in the same direction: each step of less than a line (high
+	// resolution wheels and touchpads send many small ones) was lost.
+	auto lines = [](std::int32_t delta, std::int32_t& remainder) {
+		if ((delta > 0 && remainder < 0) || (delta < 0 && remainder > 0)) {
+			remainder = 0;
+		}
+		remainder += 3 * delta;
+		std::int32_t result = remainder / 120;
+		remainder -= result * 120;
+		return result;
+	};
+	const std::int32_t yLines = lines(yDelta, m_yWheelRemainder);
+	const std::int32_t xLines = lines(xDelta, m_xWheelRemainder);
+
+	if (xLines != 0 || yLines != 0) {
 		// create a scroll event, post it and release it.  not sure if kCGScrollEventUnitLine
 		// is the right choice here over kCGScrollEventUnitPixel
 		CGEventRef scrollEvent = CGEventCreateScrollWheelEvent(
-            nullptr, kCGScrollEventUnitLine, 2,
-            map_scroll_wheel_to_osx(yDelta),
-            -map_scroll_wheel_to_osx(xDelta));
+            nullptr, kCGScrollEventUnitLine, 2, yLines, -xLines);
+		if (scrollEvent == nullptr) {
+			return;
+		}
 
         // Fix for sticky keys
         CGEventFlags modifiers = m_keyState->getModifierStateAsOSXFlags();
@@ -655,14 +698,9 @@ OSXScreen::showCursor()
 {
 	LOG_DEBUG("showing cursor");
 
-    CFStringRef propertyString = CFStringCreateWithCString(nullptr, "SetsCursorInBackground",
-                                                           kCFStringEncodingMacRoman);
-
 	CGSSetConnectionProperty(
 		_CGSDefaultConnection(), _CGSDefaultConnection(),
-		propertyString, kCFBooleanTrue);
-
-	CFRelease(propertyString);
+		CFSTR("SetsCursorInBackground"), kCFBooleanTrue);
 
 	CGError error = CGDisplayShowCursor(m_displayID);
 	if (error != kCGErrorSuccess) {
@@ -682,14 +720,9 @@ OSXScreen::hideCursor()
 {
 	LOG_DEBUG("hiding cursor");
 
-    CFStringRef propertyString = CFStringCreateWithCString(nullptr, "SetsCursorInBackground",
-                                                           kCFStringEncodingMacRoman);
-
 	CGSSetConnectionProperty(
 		_CGSDefaultConnection(), _CGSDefaultConnection(),
-		propertyString, kCFBooleanTrue);
-
-	CFRelease(propertyString);
+		CFSTR("SetsCursorInBackground"), kCFBooleanTrue);
 
 	CGError error = CGDisplayHideCursor(m_displayID);
 	if (error != kCGErrorSuccess) {
@@ -712,6 +745,8 @@ OSXScreen::enable()
 	m_events->add_handler(EventType::TIMER, m_clipboardTimer,
                           [this](const auto& e){ handle_clipboard_check(); });
 
+	updateScrollSpeed();
+
 	if (m_isPrimary) {
 		// FIXME -- start watching jump zones
 
@@ -720,6 +755,18 @@ OSXScreen::enable()
 										kCGEventMaskForAllEvents,
 										handleCGInputEvent,
 										this);
+		if (m_eventTapPort == nullptr) {
+			LOG_ERR("failed to create quartz event tap");
+			return;
+		}
+
+		m_eventTapRLSR = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, m_eventTapPort, 0);
+		if (m_eventTapRLSR == nullptr) {
+			LOG_ERR("failed to create a CFRunLoopSourceRef for the quartz event tap");
+			return;
+		}
+
+		CFRunLoopAddSource(CFRunLoopGetCurrent(), m_eventTapRLSR, kCFRunLoopDefaultMode);
 	}
 	else {
 		// FIXME -- prevent system from entering power save mode
@@ -731,25 +778,10 @@ OSXScreen::enable()
 		// warp the mouse to the cursor center
 		fakeMouseMove(m_xCenter, m_yCenter);
 
-                // there may be a better way to do this, but we register an event handler even if we're
-                // not on the primary display (acting as a client). This way, if a local event comes in
-                // (either keyboard or mouse), we can make sure to show the cursor if we've hidden it.
-		m_eventTapPort = CGEventTapCreate(kCGHIDEventTap, kCGHeadInsertEventTap, kCGEventTapOptionDefault,
-										kCGEventMaskForAllEvents,
-										handleCGInputEventSecondary,
-										this);
+		// no event tap: the one installed here passed every event on
+		// unchanged (its handling was disabled), but all input of the Mac
+		// still went through this program first, and waited when it was busy.
 	}
-
-	if (!m_eventTapPort) {
-		LOG_ERR("failed to create quartz event tap");
-	}
-
-	m_eventTapRLSR = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, m_eventTapPort, 0);
-	if (!m_eventTapRLSR) {
-		LOG_ERR("failed to create a CFRunLoopSourceRef for the quartz event tap");
-	}
-
-	CFRunLoopAddSource(CFRunLoopGetCurrent(), m_eventTapRLSR, kCFRunLoopDefaultMode);
 }
 
 void
@@ -862,6 +894,8 @@ OSXScreen::leave()
 	if (m_isPrimary) {
 		avoidHesitatingCursor();
 
+		// the wheel goes to other screens now: take a changed speed setting
+		updateScrollSpeed();
 	}
 
 	// now off screen
@@ -1055,7 +1089,7 @@ OSXScreen::onMouseMove(CGFloat mx, CGFloat my)
 	CGFloat x = mx - m_xCursor;
 	CGFloat y = my - m_yCursor;
 
-	if ((x == 0 && y == 0) || (mx == m_xCenter && mx == m_yCenter)) {
+	if ((x == 0 && y == 0) || (mx == m_xCenter && my == m_yCenter)) {
 		return true;
 	}
 
@@ -1159,7 +1193,7 @@ bool OSXScreen::onMouseButton(bool pressed, std::uint16_t macButton)
 		}
 		else {
 			if (m_fakeDraggingStarted) {
-                m_getDropTargetThread = new Thread([this](){ get_drop_target_thread(); });
+				startDropTargetThread();
 			}
 
 			m_draggingStarted = false;
@@ -1390,8 +1424,9 @@ ButtonID OSXScreen::map_button_from_osx(std::uint16_t macButton) const
 std::int32_t OSXScreen::map_scroll_wheel_from_osx(float x) const
 {
 	// return accelerated scrolling but not exponentially scaled as it is
-	// on the mac.
-	double d = (1.0 + getScrollSpeed()) * x / getScrollSpeedFactor();
+	// on the mac.  the setting is read in updateScrollSpeed(): it was read
+	// twice for every wheel event.
+	double d = (1.0 + m_scrollSpeed) * x / m_scrollSpeedFactor;
     return static_cast<std::int32_t>(120.0 * d);
 }
 
@@ -1400,6 +1435,13 @@ std::int32_t OSXScreen::map_scroll_wheel_to_osx(float x) const
 	// use server's acceleration with a little boost since other platforms
 	// take one wheel step as a larger step than the mac does.
     return static_cast<std::int32_t>(3.0 * x / 120.0);
+}
+
+void
+OSXScreen::updateScrollSpeed()
+{
+	m_scrollSpeed = getScrollSpeed();
+	m_scrollSpeedFactor = pow(10.0, m_scrollSpeed);
 }
 
 double
@@ -1426,12 +1468,6 @@ OSXScreen::getScrollSpeed() const
 	}
 
 	return scaling;
-}
-
-double
-OSXScreen::getScrollSpeedFactor() const
-{
-	return pow(10.0, getScrollSpeed());
 }
 
 void
@@ -1526,17 +1562,17 @@ OSXScreen::updateScreenShape()
     m_h = (std::int32_t)totalBounds.size.height;
 
 	// get center of default screen
-  CGDirectDisplayID main = CGMainDisplayID();
-  const CGRect rect = CGDisplayBounds(main);
-  m_xCenter = (rect.origin.x + rect.size.width) / 2;
-  m_yCenter = (rect.origin.y + rect.size.height) / 2;
+	CGDirectDisplayID main = CGMainDisplayID();
+	const CGRect rect = CGDisplayBounds(main);
+	m_xCenter = static_cast<std::int32_t>(rect.origin.x + rect.size.width / 2);
+	m_yCenter = static_cast<std::int32_t>(rect.origin.y + rect.size.height / 2);
 
 	delete[] displays;
 	// We want to notify the peer screen whether we are primary screen or not
     sendEvent(EventType::SCREEN_SHAPE_CHANGED);
 
-	LOG_DEBUG("screen shape: center=%d,%d size=%dx%d on %u %s",
-         m_x, m_y, m_w, m_h, displayCount,
+	LOG_DEBUG("screen shape: origin=%d,%d size=%dx%d center=%d,%d on %u %s",
+         m_x, m_y, m_w, m_h, m_xCenter, m_yCenter, displayCount,
          (displayCount == 1) ? "display" : "displays");
 }
 
@@ -1831,34 +1867,6 @@ OSXScreen::HotKeyItem::operator<(const HotKeyItem& x) const
 			(m_keycode == x.m_keycode && m_mask < x.m_mask));
 }
 
-// Quartz event tap support for the secondary display. This makes sure that we
-// will show the cursor if a local event comes in while Quantum vKVM has the cursor
-// off the screen.
-CGEventRef
-OSXScreen::handleCGInputEventSecondary(
-	CGEventTapProxy proxy,
-	CGEventType type,
-	CGEventRef event,
-	void* refcon)
-{
-	// this fix is really screwing with the correct show/hide behavior. it
-	// should be tested better before reintroducing.
-	return event;
-
-	OSXScreen* screen = (OSXScreen*)refcon;
-	if (screen->m_cursorHidden && type == kCGEventMouseMoved) {
-
-		CGPoint pos = CGEventGetLocation(event);
-		if (pos.x != screen->m_xCenter || pos.y != screen->m_yCenter) {
-
-			LOG_DEBUG("show cursor on secondary, type=%d pos=%.2f,%.2f",
-					type, pos.x, pos.y);
-			screen->showCursor();
-		}
-	}
-	return event;
-}
-
 // Quartz event tap support
 CGEventRef
 OSXScreen::handleCGInputEvent(CGEventTapProxy proxy,
@@ -1976,22 +1984,22 @@ std::int8_t OSXScreen::MouseButtonState::getFirstButtonDown() const
 	return -1;
 }
 
-char*
+std::string
 OSXScreen::CFStringRefToUTF8String(CFStringRef aString)
 {
     if (aString == nullptr) {
-        return nullptr;
+        return {};
 	}
 
+	// the buffer was never freed
 	CFIndex length = CFStringGetLength(aString);
-	CFIndex maxSize = CFStringGetMaximumSizeForEncoding(
-		length,
-		kCFStringEncodingUTF8);
-	char* buffer = (char*)malloc(maxSize);
-	if (CFStringGetCString(aString, buffer, maxSize, kCFStringEncodingUTF8)) {
-		return buffer;
+	CFIndex maxSize = CFStringGetMaximumSizeForEncoding(length, kCFStringEncodingUTF8) + 1;
+	std::string buffer(static_cast<std::size_t>(maxSize), '\0');
+	if (!CFStringGetCString(aString, &buffer[0], maxSize, kCFStringEncodingUTF8)) {
+		return {};
 	}
-    return nullptr;
+	buffer.resize(std::strlen(buffer.c_str()));
+	return buffer;
 }
 
 void
@@ -2015,16 +2023,12 @@ std::string& OSXScreen::getDraggingFilename()
 {
 	if (m_draggingStarted) {
 		CFStringRef dragInfo = getDraggedFileURL();
-        char* info = nullptr;
-		info = CFStringRefToUTF8String(dragInfo);
-        if (info == nullptr) {
-			m_draggingFilename.clear();
-		}
-		else {
-			LOG_DEBUG("drag info: %s", info);
+		m_draggingFilename = CFStringRefToUTF8String(dragInfo);
+		if (dragInfo != nullptr) {
 			CFRelease(dragInfo);
-            std::string fileList = info;
-			m_draggingFilename = fileList;
+		}
+		if (!m_draggingFilename.empty()) {
+			LOG_DEBUG("drag info: %s", m_draggingFilename.c_str());
 		}
 
 		// fake a escape key down and up then left mouse button up
@@ -2039,12 +2043,12 @@ void
 OSXScreen::waitForCarbonLoop() const
 {
 #if defined(MAC_OS_X_VERSION_10_7)
+	// read under the lock: the power thread sets it
+    std::unique_lock<std::mutex> lock(carbon_loop_mutex_);
     if (is_carbon_loop_ready_) {
 		LOG_DEBUG("carbon loop already ready");
 		return;
 	}
-
-    std::unique_lock<std::mutex> lock(carbon_loop_mutex_);
 
 	LOG_DEBUG("waiting for carbon loop");
 
