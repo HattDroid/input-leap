@@ -617,7 +617,9 @@ void OSXKeyState::postHIDVirtualKey(const std::uint8_t virtualKeyCode, const boo
         event.key.keyCode = virtualKeyCode;
         kr = IOHIDPostEvent(getEventDriver(), NX_FLAGSCHANGED, loc,
                 &event, kNXEventDataVersion, modifiers, true);
-        assert(KERN_SUCCESS == kr);
+        if (kr != KERN_SUCCESS) {
+            LOG_ERR("cannot post the modifier key 0x%02x: error 0x%x", virtualKeyCode, kr);
+        }
         break;
 
     default:
@@ -628,7 +630,9 @@ void OSXKeyState::postHIDVirtualKey(const std::uint8_t virtualKeyCode, const boo
         kr = IOHIDPostEvent(getEventDriver(),
                 postDown ? NX_KEYDOWN : NX_KEYUP,
                 loc, &event, kNXEventDataVersion, 0, false);
-        assert(KERN_SUCCESS == kr);
+        if (kr != KERN_SUCCESS) {
+            LOG_ERR("cannot post the key 0x%02x: error 0x%x", virtualKeyCode, kr);
+        }
         break;
     }
 }
