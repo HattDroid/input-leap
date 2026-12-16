@@ -72,7 +72,9 @@ jobs:
     steps:
       - name: Install the build tools
         run: |
-          apt-get update -y
+          # the mirrors sometimes fail for a moment (exit code 100): retry
+          echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80retries
+          for i in 1 2 3; do apt-get update -y && break; sleep 20; done
           apt-get dist-upgrade -y
           apt-get install -y \
                   cmake g++ clang git ninja-build \
