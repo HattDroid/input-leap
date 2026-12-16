@@ -15,7 +15,7 @@ name: Release
 # if one of them fails, nothing is published. The others are published when they build.
 #
 # Files that have not been tried on a real machine end in _UNTESTED and are listed last.
-# Tested: the Windows installer and zip, and the Ubuntu 22.04, 24.04 and 26.04 packages.
+# Tested: the Windows installer and portable zip, and the Ubuntu 22.04, 24.04 and 26.04 packages.
 #
 # When a build fails, its last error lines are shown as an annotation on the run.
 on:
@@ -32,7 +32,7 @@ on:
         type: boolean
         default: false
       windows:
-        description: 'Windows installer and zip'
+        description: 'Windows installer and portable zip'
         type: boolean
         default: true
       linux:
@@ -138,8 +138,14 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path out | Out-Null
           Copy-Item build\installer-inno\bin\*.exe out\
-          # the same programs as the installer, to run without installing
-          Compress-Archive -Path build\qvkvm-install\* -DestinationPath "out\QuantumvKVM-$env:VERSION-windows-x64.zip"
+          # the same programs as the installer, to run without installing. the
+          # "portable" file keeps all their files in the program's folder.
+          Set-Content -Encoding ascii -Path build\qvkvm-install\portable -Value @(
+            'This file makes Quantum vKVM portable: its settings, server layout,',
+            'certificate, trusted computers and log are kept in this folder, and',
+            'it runs without the Windows service. Delete it to use the normal',
+            'folders (%LOCALAPPDATA%\QuantumvKVM) instead.')
+          Compress-Archive -Path build\qvkvm-install\* -DestinationPath "out\QuantumvKVM-$env:VERSION-windows-x64_portable.zip"
           Get-ChildItem out
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -492,7 +498,7 @@ jobs:
               f=${f#release/}
               case "$f" in
                 *.exe)            what='Windows 10/11 installer (replaces an InputLeap install)' ;;
-                *windows-x64*.zip) what='Windows 10/11, without installer' ;;
+                *windows-x64*_portable.zip) what='Windows 10/11, portable: no installing, all its files in its own folder' ;;
                 *ubuntu-22-04*)   what='Ubuntu 22.04' ;;
                 *ubuntu-24-04*)   what='Ubuntu 24.04, Linux Mint 22' ;;
                 *ubuntu-26-04*)   what='Ubuntu 26.04 (with Wayland support)' ;;

@@ -26,6 +26,15 @@ namespace qvkvm {
 class DataDirectories
 {
 public:
+    // Windows: true when a file named "portable" is next to the program.
+    // everything is then kept in the program's folder (profile() and
+    // global()), and nothing in the user's or the system's folders.
+    // always false elsewhere.
+    static bool portable();
+
+    // the program's own folder in portable mode, empty otherwise
+    static const fs::path& portable_dir();
+
     static const fs::path& profile();
     static const fs::path& profile(const fs::path& path);
 

@@ -37,11 +37,47 @@ fs::path known_folder_path(const KNOWNFOLDERID& id)
     return path;
 }
 
+const fs::path& DataDirectories::portable_dir()
+{
+    static const fs::path dir = [] {
+        // the folder of the running program, whatever its name's length
+        std::wstring name(MAX_PATH, L'\0');
+        for (;;) {
+            DWORD size = GetModuleFileNameW(nullptr, name.data(),
+                                            static_cast<DWORD>(name.size()));
+            if (size == 0) {
+                return fs::path();
+            }
+            if (size < name.size()) {
+                name.resize(size);
+                break;
+            }
+            name.resize(name.size() * 2);
+        }
+        fs::path folder = fs::path(name).parent_path();
+        std::error_code ec;
+        if (fs::is_regular_file(folder / "portable", ec)) {
+            return folder;
+        }
+        return fs::path();
+    }();
+    return dir;
+}
+
+bool DataDirectories::portable()
+{
+    return !portable_dir().empty();
+}
+
 const fs::path& DataDirectories::profile()
 {
     if (_profile.empty()) {
-        auto basedir = known_folder_path(FOLDERID_LocalAppData);
-        _profile = basedir / "QuantumvKVM";
+        if (portable()) {
+            _profile = portable_dir();
+        } else {
+            auto basedir = known_folder_path(FOLDERID_LocalAppData);
+            _profile = basedir / "QuantumvKVM";
+        }
     }
     return _profile;
 }
@@ -64,8 +100,13 @@ const fs::path& DataDirectories::profile(const fs::path& path)
 
 const fs::path& DataDirectories::global()
 {
-    if (_global.empty())
-        _global = known_folder_path(FOLDERID_ProgramData) / "QuantumvKVM";
+    if (_global.empty()) {
+        if (portable()) {
+            _global = portable_dir();
+        } else {
+            _global = known_folder_path(FOLDERID_ProgramData) / "QuantumvKVM";
+        }
+    }
     return _global;
 }
 const fs::path& DataDirectories::global(const fs::path& path)

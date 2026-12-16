@@ -53,7 +53,9 @@ AppConfig::AppConfig(QSettings* settings) :
     m_Interface(),
     m_LogLevel(0),
     m_WizardLastRun(0),
-    m_ProcessMode(DEFAULT_PROCESS_MODE),
+    // the portable Windows copy has no service: it starts the server and
+    // client itself, as on the other systems
+    m_ProcessMode(qvkvm::DataDirectories::portable() ? Desktop : DEFAULT_PROCESS_MODE),
     m_AutoConfig(true),
     m_ElevateMode(defaultElevateMode),
     m_AutoConfigPrompted(false),

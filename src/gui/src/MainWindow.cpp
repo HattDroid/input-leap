@@ -152,8 +152,9 @@ MainWindow::MainWindow(QSettings& settings, AppConfig& appConfig) :
     connect(&m_IpcClient, &IpcClient::readLogLine, this, &MainWindow::appendLogRaw);
     connect(&m_IpcClient, &IpcClient::errorMessage, this, &MainWindow::appendLogError);
     connect(&m_IpcClient, &IpcClient::infoMessage, this, &MainWindow::appendLogInfo);
-    // Stop or Quit may have stopped the service; Start starts it again
-    if (isServiceRunning("QuantumvKVM")) {
+    // Stop or Quit may have stopped the service; Start starts it again.
+    // a portable copy leaves an installed copy's service alone.
+    if (appConfig().processMode() == Service && isServiceRunning("QuantumvKVM")) {
         m_IpcClient.connectToHost();
     }
 #endif
@@ -612,6 +613,11 @@ void MainWindow::start_cmd_app()
     if (desktopMode)
     {
         cmd_app_process_ = new QProcess(this);
+#if defined(Q_OS_WIN)
+        // the server and client are console programs: no console window
+        cmd_app_process_->setCreateProcessArgumentsModifier(
+            [](QProcess::CreateProcessArguments* a) { a->flags |= CREATE_NO_WINDOW; });
+#endif
     }
     else
     {

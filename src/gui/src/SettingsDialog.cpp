@@ -63,6 +63,11 @@ SettingsDialog::SettingsDialog(QWidget* parent, AppConfig& config) :
 
 #if defined(Q_OS_WIN)
     ui_->m_pComboElevate->setCurrentIndex(static_cast<int>(app_config_.elevateMode()));
+    // elevating is done by the service, which a portable copy doesn't use
+    if (app_config_.processMode() != Service) {
+        ui_->m_pLabelElevate->hide();
+        ui_->m_pComboElevate->hide();
+    }
 #else
     // elevate checkbox is only useful on ms windows.
     ui_->m_pLabelElevate->hide();

@@ -40,7 +40,7 @@ release `Quantum vKVM X.Y.Z`:
 | File | Required |
 | --- | --- |
 | `QuantumvKVMSetup-X.Y.Z-release.exe`, the Windows installer | yes |
-| `QuantumvKVM-X.Y.Z-windows-x64.zip`, the same without installer | yes |
+| `QuantumvKVM-X.Y.Z-windows-x64_portable.zip`, the same programs without installer, kept with all their files in their own folder (see the README) | yes |
 | `qvkvm_X.Y.Z_ubuntu-22-04_amd64.deb`, `..._ubuntu-24-04_...`, `..._debian-12_...` | yes |
 | `qvkvm_X.Y.Z_ubuntu-26-04_amd64.deb`, `..._debian-13_...` (with Wayland support) | no |
 | `qvkvm-X.Y.Z-fedoraNN.x86_64.rpm`, built on the latest Fedora | no |

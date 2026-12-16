@@ -93,6 +93,17 @@ static fs::path old_profile_basedir()
 }
 #endif
 
+bool DataDirectories::portable()
+{
+    return false;
+}
+
+const fs::path& DataDirectories::portable_dir()
+{
+    static const fs::path none;
+    return none;
+}
+
 const fs::path& DataDirectories::profile()
 {
     if (_profile.empty()) {
