@@ -143,6 +143,15 @@ OSXKeyState::OSXKeyState(IEventQueue* events, qvkvm::KeyMap& keyMap) :
 
 OSXKeyState::~OSXKeyState()
 {
+    releaseGroups(m_groups);
+}
+
+void OSXKeyState::releaseGroups(GroupList& groups)
+{
+    for (KeyLayout layout : groups) {
+        CFRelease(layout);
+    }
+    groups.clear();
 }
 
 void
@@ -249,11 +258,16 @@ OSXKeyState::mapKeyFromEvent(KeyIDs& ids,
         return mapVirtualKeyToKeyButton(vkCode);
     }
 
-    // get keyboard info
-    TISInputSourceRef currentKeyboardLayout = TISCopyCurrentKeyboardLayoutInputSource();
-
-    if (currentKeyboardLayout == nullptr) {
-        return kKeyNone;
+    // choose action
+    std::uint16_t action;
+    if (eventKind==kCGEventKeyDown) {
+        action = kUCKeyActionDown;
+    }
+    else if (CGEventGetIntegerValueField(event, kCGKeyboardEventAutorepeat)==1) {
+        action = kUCKeyActionAutoKey;
+    }
+    else {
+        return 0;
     }
 
     // get the event modifiers and remove the command and control
@@ -272,27 +286,23 @@ OSXKeyState::mapKeyFromEvent(KeyIDs& ids,
         modifiers &= ~optionKey;
     //}
 
-    // choose action
-    std::uint16_t action;
-    if (eventKind==kCGEventKeyDown) {
-        action = kUCKeyActionDown;
-    }
-    else if (CGEventGetIntegerValueField(event, kCGKeyboardEventAutorepeat)==1) {
-        action = kUCKeyActionAutoKey;
-    }
-    else {
+    // get keyboard info.  the copy was never released: one leaked with
+    // every key typed.
+    TISInputSourceRef currentKeyboardLayout = TISCopyCurrentKeyboardLayoutInputSource();
+    if (currentKeyboardLayout == nullptr) {
         return 0;
     }
 
     // translate via uchr resource
     CFDataRef ref = (CFDataRef) TISGetInputSourceProperty(currentKeyboardLayout,
                                 kTISPropertyUnicodeKeyLayoutData);
-    const UCKeyboardLayout* layout = (const UCKeyboardLayout*) CFDataGetBytePtr(ref);
-    const bool layoutValid = (layout != nullptr);
+    const UCKeyboardLayout* layout = (ref != nullptr) ?
+        (const UCKeyboardLayout*) CFDataGetBytePtr(ref) : nullptr;
 
-    if (layoutValid) {
+    KeyButton result = 0;
+    if (layout != nullptr) {
         // translate key
-        UniCharCount count;
+        UniCharCount count = 0;
         UniChar chars[2];
         LOG_DEBUG2("modifiers: %08x", modifiers & 0xffu);
         OSStatus status = UCKeyTranslate(layout,
@@ -302,20 +312,28 @@ OSXKeyState::mapKeyFromEvent(KeyIDs& ids,
                             sizeof(chars) / sizeof(chars[0]), &count, chars);
 
         // get the characters
-        if (status == 0) {
-            if (count != 0 || m_deadKeyState == 0) {
-                m_deadKeyState = 0;
-                for (UniCharCount i = 0; i < count; ++i) {
-                    ids.push_back(IOSXKeyResource::unicharToKeyID(chars[i]));
+        if (status == 0 && (count != 0 || m_deadKeyState == 0)) {
+            m_deadKeyState = 0;
+            for (UniCharCount i = 0; i < count; ++i) {
+                // a character outside the BMP (an emoji key) is a pair of
+                // surrogates: send the character, not each half
+                if (i + 1 < count && chars[i] >= 0xd800 && chars[i] <= 0xdbff &&
+                        chars[i + 1] >= 0xdc00 && chars[i + 1] <= 0xdfff) {
+                    ids.push_back(static_cast<KeyID>(0x10000 +
+                        ((static_cast<std::uint32_t>(chars[i]) - 0xd800) << 10) +
+                        (static_cast<std::uint32_t>(chars[i + 1]) - 0xdc00)));
+                    ++i;
+                    continue;
                 }
-                adjustAltGrModifier(ids, maskOut, isCommand);
-                return mapVirtualKeyToKeyButton(vkCode);
+                ids.push_back(IOSXKeyResource::unicharToKeyID(chars[i]));
             }
-            return 0;
+            adjustAltGrModifier(ids, maskOut, isCommand);
+            result = mapVirtualKeyToKeyButton(vkCode);
         }
     }
 
-    return 0;
+    CFRelease(currentKeyboardLayout);
+    return result;
 }
 
 bool
@@ -393,18 +411,36 @@ OSXKeyState::pollActiveModifiers() const
 
 std::int32_t OSXKeyState::pollActiveGroup() const
 {
+    // the copy was never released
     TISInputSourceRef keyboardLayout = TISCopyCurrentKeyboardLayoutInputSource();
+    if (keyboardLayout == nullptr) {
+        return 0;
+    }
     CFDataRef id = (CFDataRef)TISGetInputSourceProperty(
                         keyboardLayout, kTISPropertyInputSourceID);
 
+    std::int32_t group = -1;
     auto i = m_groupMap.find(id);
     if (i != m_groupMap.end()) {
-        return i->second;
+        group = i->second;
     }
+    else if (id != nullptr) {
+        // the same id in another object
+        for (std::size_t g = 0; g < m_groups.size(); ++g) {
+            CFTypeRef groupID = TISGetInputSourceProperty(m_groups[g], kTISPropertyInputSourceID);
+            if (groupID != nullptr && CFEqual(groupID, id)) {
+                group = static_cast<std::int32_t>(g);
+                break;
+            }
+        }
+    }
+    CFRelease(keyboardLayout);
 
-    LOG_DEBUG("can't get the active group, use the first group instead");
-
-    return 0;
+    if (group < 0) {
+        LOG_DEBUG("can't get the active group, use the first group instead");
+        return 0;
+    }
+    return group;
 }
 
 void
@@ -426,7 +462,10 @@ void
 OSXKeyState::getKeyMap(qvkvm::KeyMap& keyMap)
 {
     // update keyboard groups
-    if (getGroups(m_groups)) {
+    GroupList groups;
+    if (getGroups(groups)) {
+        releaseGroups(m_groups);
+        m_groups = groups;
         m_groupMap.clear();
         std::int32_t numGroups = (std::int32_t)m_groups.size();
         for (std::int32_t g = 0; g < numGroups; ++g) {
@@ -804,31 +843,29 @@ void OSXKeyState::handleModifierKeys(const EventTarget* target, std::uint32_t vi
 {
     // compute changed modifiers
     KeyModifierMask changed = (oldMask ^ newMask);
+    static const KeyModifierMask s_modifiers[] = {
+        KeyModifierShift, KeyModifierControl, KeyModifierAlt,
+        KeyModifierSuper, KeyModifierCapsLock, KeyModifierNumLock
+    };
+    if ((changed & (KeyModifierShift | KeyModifierControl | KeyModifierAlt |
+                    KeyModifierSuper | KeyModifierCapsLock | KeyModifierNumLock)) == 0) {
+        return;
+    }
+
+    // a key that isn't a known modifier key (the keypad's numlock state
+    // changing with another key) was looked up anyway, reading past the
+    // end of the map
+    auto key = m_virtualKeyMap.find(virtualKey);
+    if (key == m_virtualKeyMap.end()) {
+        LOG_DEBUG1("modifiers changed by unknown key %u", virtualKey);
+        return;
+    }
 
     // synthesize changed modifier keys
-    if ((changed & KeyModifierShift) != 0) {
-        handleModifierKey(target, virtualKey, m_virtualKeyMap.find(virtualKey)->second,
-                            (newMask & KeyModifierShift) != 0, newMask);
-    }
-    if ((changed & KeyModifierControl) != 0) {
-        handleModifierKey(target, virtualKey, m_virtualKeyMap.find(virtualKey)->second,
-                            (newMask & KeyModifierControl) != 0, newMask);
-    }
-    if ((changed & KeyModifierAlt) != 0) {
-        handleModifierKey(target, virtualKey, m_virtualKeyMap.find(virtualKey)->second,
-                            (newMask & KeyModifierAlt) != 0, newMask);
-    }
-    if ((changed & KeyModifierSuper) != 0) {
-        handleModifierKey(target, virtualKey, m_virtualKeyMap.find(virtualKey)->second,
-                            (newMask & KeyModifierSuper) != 0, newMask);
-    }
-    if ((changed & KeyModifierCapsLock) != 0) {
-        handleModifierKey(target, virtualKey, m_virtualKeyMap.find(virtualKey)->second,
-                            (newMask & KeyModifierCapsLock) != 0, newMask);
-    }
-    if ((changed & KeyModifierNumLock) != 0) {
-        handleModifierKey(target, virtualKey, m_virtualKeyMap.find(virtualKey)->second,
-                            (newMask & KeyModifierNumLock) != 0, newMask);
+    for (KeyModifierMask modifier : s_modifiers) {
+        if ((changed & modifier) != 0) {
+            handleModifierKey(target, virtualKey, key->second, (newMask & modifier) != 0, newMask);
+        }
     }
 }
 
@@ -843,37 +880,46 @@ void OSXKeyState::handleModifierKey(const EventTarget* target, std::uint32_t vir
 bool
 OSXKeyState::getGroups(GroupList& groups) const
 {
-    CFIndex n;
-    bool gotLayouts = false;
-
-    // get number of layouts
+    // the keyboard layouts
     CFStringRef keys[] = { kTISPropertyInputSourceCategory };
     CFStringRef values[] = { kTISCategoryKeyboardInputSource };
-    CFDictionaryRef dict = CFDictionaryCreate(nullptr, (const void **)keys, (const void **)values, 1, nullptr, nullptr);
+    CFDictionaryRef dict = CFDictionaryCreate(nullptr, (const void **)keys, (const void **)values, 1,
+                                              &kCFTypeDictionaryKeyCallBacks,
+                                              &kCFTypeDictionaryValueCallBacks);
+    if (dict == nullptr) {
+        return false;
+    }
     CFArrayRef kbds = TISCreateInputSourceList(dict, false);
-    n = CFArrayGetCount(kbds);
-    gotLayouts = (n != 0);
-
-    if (!gotLayouts) {
+    CFRelease(dict);
+    if (kbds == nullptr) {
         LOG_DEBUG1("can't get keyboard layouts");
         return false;
     }
 
-    // get each layout
+    // each layout is retained: the list and the dictionary were leaked
+    // each time instead, which also kept the layouts
+    CFIndex n = CFArrayGetCount(kbds);
     groups.clear();
     for (CFIndex i = 0; i < n; ++i) {
-        bool addToGroups = true;
         TISInputSourceRef keyboardLayout =
             (TISInputSourceRef)CFArrayGetValueAtIndex(kbds, i);
+        CFRetain(keyboardLayout);
+        groups.push_back(keyboardLayout);
+    }
+    CFRelease(kbds);
 
-        if (addToGroups)
-            groups.push_back(keyboardLayout);
+    if (groups.empty()) {
+        LOG_DEBUG1("can't get keyboard layouts");
+        return false;
     }
     return true;
 }
 
 void OSXKeyState::setGroup(std::int32_t group)
 {
+    if (group < 0 || static_cast<std::size_t>(group) >= m_groups.size()) {
+        return;
+    }
     TISSetInputMethodKeyboardLayoutOverride(m_groups[group]);
 }
 
@@ -883,7 +929,9 @@ OSXKeyState::checkKeyboardLayout()
     // XXX -- should call this when notified that groups have changed.
     // if no notification for that then we should poll.
     GroupList groups;
-    if (getGroups(groups) && groups != m_groups) {
+    bool changed = getGroups(groups) && groups != m_groups;
+    releaseGroups(groups);
+    if (changed) {
         updateKeyMap();
         updateKeyState();
     }

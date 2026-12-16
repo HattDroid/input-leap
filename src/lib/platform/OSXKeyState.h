@@ -115,8 +115,11 @@ private:
     // Convert keyboard resource to a key map
     bool getKeyMap(qvkvm::KeyMap& keyMap, std::int32_t group, const IOSXKeyResource& r) const;
 
-    // Get the available keyboard groups
+    // Get the available keyboard groups, retained (see releaseGroups())
     bool getGroups(GroupList&) const;
+
+    // Release the keyboard groups from getGroups()
+    static void releaseGroups(GroupList&);
 
     // Change active keyboard group to group
     void setGroup(std::int32_t group);

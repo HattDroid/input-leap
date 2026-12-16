@@ -244,8 +244,9 @@ bool OSXUchrKeyResource::getKeyRecord(KeySequence& keys, std::uint16_t index,
         }
     }
     if (!found) {
-        // use a terminator
-        if (m_st != nullptr && state < m_st->keyStateTerminatorCount) {
+        // use a terminator.  states start at 1: the last state's
+        // terminator was never used.
+        if (m_st != nullptr && state >= 1 && state <= m_st->keyStateTerminatorCount) {
             if (!addSequence(keys, m_st->keyStateTerminators[state - 1])) {
                 return false;
             }
