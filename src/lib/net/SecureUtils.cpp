@@ -58,7 +58,9 @@
 #include <stdexcept>
 
 #if !defined(_WIN32)
+#include <fcntl.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 namespace qvkvm {
@@ -218,16 +220,28 @@ void generate_pem_self_signed_cert(const std::string& path)
         throw std::runtime_error("Could not sign certificate");
     }
 
+#if !defined(_WIN32)
+    // the file holds the private key: created readable by its owner only.
+    // (created with the default permissions, usually readable by every local
+    // user, and restricted afterwards, it could be opened in between.)  an
+    // existing file keeps its permissions, so they are restricted too.
+    int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, S_IRUSR | S_IWUSR);
+    if (fd < 0) {
+        throw std::runtime_error("Could not open certificate output path");
+    }
+    fchmod(fd, S_IRUSR | S_IWUSR);
+    std::FILE* fp = fdopen(fd, "w");
+    if (!fp) {
+        ::close(fd);
+        throw std::runtime_error("Could not open certificate output path");
+    }
+#else
     auto fp = fopen_utf8_path(fs::u8path(path), "w");
     if (!fp) {
         throw std::runtime_error("Could not open certificate output path");
     }
-    auto file_close = finally([fp]() { std::fclose(fp); });
-#if !defined(_WIN32)
-    // the file holds the private key: it was created with the default
-    // permissions, usually readable by every local user
-    fchmod(fileno(fp), S_IRUSR | S_IWUSR);
 #endif
+    auto file_close = finally([fp]() { std::fclose(fp); });
 
     if (!PEM_write_PrivateKey(fp, private_key, nullptr, nullptr, 0, nullptr, nullptr) ||
         !PEM_write_X509(fp, cert) || std::fflush(fp) != 0) {

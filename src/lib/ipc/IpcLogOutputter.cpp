@@ -40,10 +40,8 @@ enum EIpcLogOutputter {
 
 IpcLogOutputter::IpcLogOutputter(IpcServer& ipcServer, EIpcClientType clientType, bool useThread) :
     m_ipcServer(ipcServer),
-    m_sending(false),
     m_bufferThread(nullptr),
     m_running(useThread),
-    m_bufferWaiting(false),
     m_bufferThreadId(0),
     m_bufferMaxSize(kBufferMaxSize),
     m_bufferRateWriteLimit(kBufferRateWriteLimit),
@@ -210,9 +208,7 @@ IpcLogOutputter::sendBuffer()
     }
 
     IpcLogLineMessage message(getChunk(kMaxSendLines));
-    m_sending = true;
-    m_ipcServer.send(message, kIpcClientGui);
-    m_sending = false;
+    m_ipcServer.send(message, m_clientType);
 }
 
 void IpcLogOutputter::bufferMaxSize(std::uint16_t bufferMaxSize)

@@ -33,7 +33,6 @@
 #include <openssl/err.h>
 #include <cstring>
 #include <cstdlib>
-#include <memory>
 #include <fstream>
 #include <memory>
 
@@ -372,12 +371,13 @@ SecureSocket::initContext(bool server)
         showSecureLibInfo();
     }
 
-    // SSLv23_method uses TLSv1, with the ability to fall back to SSLv3
+    // the highest TLS version both sides have (OpenSSL 1.1.1 or later is
+    // required, see CMakeLists.txt)
     if (server) {
-        method = SSLv23_server_method();
+        method = TLS_server_method();
     }
     else {
-        method = SSLv23_client_method();
+        method = TLS_client_method();
     }
 
     // create new context from method
@@ -390,8 +390,9 @@ SecureSocket::initContext(bool server)
         return;
     }
 
-    // drop SSLv3 support
-    SSL_CTX_set_options(m_ssl->m_context, SSL_OP_NO_SSLv3);
+    // TLS 1.2 at least: 1.0 and 1.1 are deprecated and weak (only SSLv3 was
+    // refused). InputLeap and Barrier, with OpenSSL 1.0.2 or later, have 1.2.
+    SSL_CTX_set_min_proto_version(m_ssl->m_context, TLS1_2_VERSION);
 
     if (security_level_ == ConnectionSecurityLevel::ENCRYPTED_AUTHENTICATED) {
         // We want to ask for peer certificate, but not verify it. If we don't ask for peer

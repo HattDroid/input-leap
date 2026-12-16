@@ -107,16 +107,14 @@ private:
     IpcServer& m_ipcServer;
     Buffer m_buffer;
     std::mutex m_bufferMutex;
-    bool m_sending;
     Thread* m_bufferThread;
     std::atomic<bool> m_running;
     std::condition_variable notify_cv_;
     std::mutex notify_mutex_;
     // guarded by notify_mutex_: a notification not yet seen by the thread
     bool m_notified = false;
-    bool m_bufferWaiting;
-    IArchMultithread::ThreadID
- m_bufferThreadId;
+    // set by the buffer thread, read by every thread that logs
+    std::atomic<IArchMultithread::ThreadID> m_bufferThreadId;
     std::uint16_t m_bufferMaxSize;
     std::uint16_t m_bufferRateWriteLimit;
     double m_bufferRateTimeLimit;
