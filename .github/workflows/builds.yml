@@ -211,8 +211,23 @@ jobs:
         continue-on-error: true
         run: |
           $ErrorActionPreference = "Continue"
-          ctest --test-dir build -C Debug --output-on-failure 2>&1 | Tee-Object -FilePath build.log -Append
+          ctest --test-dir build -C Debug --output-on-failure 2>&1 | Tee-Object -FilePath test.log
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      # the step above doesn't fail the run, so list what failed where it can
+      # be read without logging in (the run's annotations)
+      - name: Show the failed tests
+        if: always()
+        shell: bash
+        run: |
+          [ -f test.log ] || exit 0
+          grep -q 'FAILED' test.log || exit 0
+          msg=$( (grep -E '^\[  FAILED  \] [^ ]+\.[^ ]+ \(' test.log | head -n 60
+                  echo '--- first failures:'
+                  grep -B2 -A6 -E 'Failure$|error: |Expected|Which is|Value of' test.log | head -n 120
+                  echo '--- last lines:'; tail -n 15 test.log) | tr -d '\r')
+          msg=${msg//'%'/'%25'}; msg=${msg//$'\n'/'%0A'}
+          echo "::warning title=Windows tests::$msg"
 
       - name: Show the error
         if: failure()
@@ -241,7 +256,25 @@ jobs:
           cache: true
           cache-key-prefix: macos-15-intel-Qt6.8
 
-      - run: brew install ninja openssl@3
+      # ninja from its release: Homebrew no longer ships packages for Intel
+      # Macs and built it (and its dependencies) from source on every run
+      - name: Install ninja
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -fsSL -o ninja-mac.zip https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-mac.zip
+          unzip -o -q ninja-mac.zip -d "$HOME/bin"
+          rm ninja-mac.zip
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      # the OpenSSL 3 the runner image comes with; installing it again made
+      # Homebrew upgrade and build it from source
+      - name: Find OpenSSL
+        run: |
+          dir="$(brew --prefix)/opt/openssl@3"
+          if [ ! -d "$dir" ]; then
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1 brew install openssl@3
+          fi
+          echo "OPENSSL_ROOT=$dir" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v5
         with:
@@ -251,7 +284,7 @@ jobs:
       - name: Build
         run: |
           cmake -S qvkvm -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_UNITY_BUILD=1 \
-                -DOpenSSL_ROOT="$(brew --prefix openssl@3)" \
+                -DOpenSSL_ROOT="$OPENSSL_ROOT" \
                 -DQT_DEFAULT_MAJOR_VERSION=6 -DQVKVM_VERSION_DESC=git 2>&1 | tee -a build.log
           cmake --build build --parallel 2>&1 | tee -a build.log
 
@@ -267,19 +300,40 @@ jobs:
     name: FreeBSD
     runs-on: ubuntu-latest
     continue-on-error: true
+    # the job had no limit but GitHub's 6 hours
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+
+      # compiler cache: only the files that changed are compiled again.  it
+      # lives in the workspace, which is copied into the VM and back.
+      - name: Cache the compiler output
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: freebsd-ccache-${{ github.sha }}
+          restore-keys: freebsd-ccache-
+
       - name: Build on FreeBSD
         uses: vmactions/freebsd-vm@v1
         with:
-          usesh: true
+          # keep the VM with its packages installed: Qt and the rest were
+          # installed again on every run.  a new image is made when this
+          # list changes.
+          cache-after-prepare: true
+          copyback: true
           prepare: |
             pkg install -y \
                 cmake-core pkgconf git avahi-libdns \
                 libSM libXinerama libXrandr libXtst libxkbcommon \
-                glib ninja qt6-base qt6-tools qt6-declarative
+                glib ninja qt6-base qt6-tools qt6-declarative ccache
           run: |
             git config --global --add safe.directory '*'
             git submodule update --init --recursive
-            cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_UNITY_BUILD=1 -DQVKVM_BUILD_INSTALLER=OFF
-            cmake --build build --parallel
+            export CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=500M
+            # built outside the workspace, so it isn't copied back
+            cmake -S . -B /tmp/build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_UNITY_BUILD=1 \
+                  -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+                  -DQVKVM_BUILD_INSTALLER=OFF
+            cmake --build /tmp/build --parallel
+            ccache -s

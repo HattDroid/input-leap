@@ -190,12 +190,12 @@ jobs:
             wayland: true
             optional: true
           - name: debian-12
-            tested: false
+            tested: true
             image: "debian:bookworm"
             wayland: false
             optional: false
           - name: debian-13
-            tested: false
+            tested: true
             image: "debian:trixie"
             wayland: true
             optional: true
@@ -357,7 +357,15 @@ jobs:
           cache: true
           cache-key-prefix: macos-15-intel-Qt6.8
 
-      - run: brew install ninja
+      # ninja from its release: Homebrew no longer ships packages for Intel
+      # Macs and built it (and its dependencies) from source on every run
+      - name: Install ninja
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -fsSL -o ninja-mac.zip https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-mac.zip
+          unzip -o -q ninja-mac.zip -d "$HOME/bin"
+          rm ninja-mac.zip
+          echo "$HOME/bin" >> "$GITHUB_PATH"
 
       - name: Cache OpenSSL
         id: cache-openssl

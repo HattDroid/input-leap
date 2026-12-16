@@ -47,9 +47,9 @@ release `Quantum vKVM X.Y.Z`:
 | `qvkvm-X.Y.Z-opensuse-tumbleweed.x86_64.rpm` | no |
 | `QuantumvKVM-X.Y.Z-macos-universal.dmg`, untested and unsigned | no |
 
-Every file except the Windows installer and zip and the Ubuntu 22.04, 24.04
-and 26.04 packages ends in `_UNTESTED` and is listed after the tested ones (e.g. `qvkvm_X.Y.Z_debian-12_amd64_UNTESTED.deb`): it is built the
-same way but nobody has tried it on a real machine yet. To mark a Debian or
+Files ending in `_UNTESTED` are not currently tested: they are built the
+same way but nobody has tried them on a real machine yet, and they are listed
+after the tested ones. To mark a Debian or
 Ubuntu package as tested, set `tested: true` for it in
 `.github/workflows/release.yml`; for the others, remove `_UNTESTED` from
 the file name there.
