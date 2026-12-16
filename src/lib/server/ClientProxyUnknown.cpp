@@ -162,6 +162,21 @@ void ClientProxyUnknown::handle_data()
             throw XBadClient();
         }
 
+        // the name comes from the other computer and goes into the logs,
+        // which the GUI reads: one with line breaks could add lines of its
+        // own.  a screen name is at most 255 printable characters.
+        bool name_ok = !name.empty() && name.size() <= 255;
+        for (unsigned char c : name) {
+            if (c < 0x20 || c == 0x7f) {
+                name_ok = false;
+                break;
+            }
+        }
+        if (!name_ok) {
+            name = "<invalid name>";
+            throw XBadClient();
+        }
+
         // disallow invalid version numbers, and versions we have no proxy
         // for.  (checked before the stream is handed to the proxy: once it
         // was, the reply below wrote to a null stream and crashed.)
