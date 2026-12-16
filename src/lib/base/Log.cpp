@@ -73,11 +73,6 @@ Log::Log()
     s_log = this;
 }
 
-Log::Log(Log* src)
-{
-    s_log = src;
-}
-
 Log::~Log()
 {
     // clean up
@@ -107,6 +102,9 @@ Log::getFilterName(int level) const
 {
     if (level < 0) {
         return "Message";
+    }
+    if (level >= g_numPriority) {
+        level = g_numPriority - 1;
     }
     return g_priority[level];
 }
@@ -189,15 +187,6 @@ Log::insert(ILogOutputter* outputter, bool alwaysAtHead)
     }
 
     outputter->open(kAppVersion);
-
-    // Issue 41
-    // don't show log unless user requests it, as some users find this
-    // feature irritating (i.e. when they lose network connectivity).
-    // in windows the log window can be displayed by selecting "show log"
-    // from the Quantum vKVM system tray icon.
-    // if this causes problems for other architectures, then a different
-    // work around should be attempted.
-    //outputter->show(false);
 }
 
 void
@@ -237,6 +226,12 @@ Log::setFilter(const char* maxPriority)
 void
 Log::setFilter(int maxPriority)
 {
+    // a level past the table would make getFilterName() read beyond it
+    if (maxPriority < kFATAL) {
+        maxPriority = kFATAL;
+    } else if (maxPriority >= g_numPriority) {
+        maxPriority = g_numPriority - 1;
+    }
     m_maxPriority = maxPriority;
 }
 

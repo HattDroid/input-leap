@@ -55,6 +55,7 @@ std::string vformat(const char* fmt, va_list);
 /*!
 Equivalent to sprintf() except the result is returned as a std::string.
 */
+QVKVM_ATTRIBUTE_PRINTF(1, 2)
 std::string sprintf(const char* fmt, ...);
 
 //! Find and replace all

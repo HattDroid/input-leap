@@ -19,26 +19,32 @@
 #include "arch/win32/XArchWindows.h"
 #include "arch/win32/ArchNetworkWinsock.h"
 #include "base/String.h"
+#include "common/win32/encoding_utilities.h"
 
 namespace qvkvm {
 
 std::string error_code_to_string_windows(DWORD err)
 {
-    char* cmsg;
-    if (FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER |
-                            FORMAT_MESSAGE_IGNORE_INSERTS |
-                            FORMAT_MESSAGE_FROM_SYSTEM,
-                            0,
-                            err,
-                            MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
-                            (LPTSTR)&cmsg,
-                            0,
-                            nullptr) == 0) {
-        cmsg = nullptr;
-        return qvkvm::string::sprintf("Unknown error, code %d", err);
+    // the wide version: the ANSI one gives the text in the local code page,
+    // which the UTF-8 logs garbled on Windows in other languages
+    wchar_t* wmsg = nullptr;
+    if (FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER |
+                       FORMAT_MESSAGE_IGNORE_INSERTS |
+                       FORMAT_MESSAGE_FROM_SYSTEM,
+                       nullptr,
+                       err,
+                       MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+                       reinterpret_cast<LPWSTR>(&wmsg),
+                       0,
+                       nullptr) == 0) {
+        return qvkvm::string::sprintf("Unknown error, code %lu", static_cast<unsigned long>(err));
     }
-    std::string smsg(cmsg);
-    LocalFree(cmsg);
+    std::string smsg = win_wchar_to_utf8(wmsg);
+    LocalFree(wmsg);
+    // system messages end with a line break
+    while (!smsg.empty() && (smsg.back() == '\n' || smsg.back() == '\r')) {
+        smsg.pop_back();
+    }
     return smsg;
 }
 

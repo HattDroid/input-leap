@@ -20,6 +20,9 @@
 #include "arch/Arch.h"
 #include "base/String.h"
 #include "io/filesystem.h"
+#if SYSAPI_WIN32
+#include "common/win32/encoding_utilities.h"
+#endif
 #include <fstream>
 #include <iostream>
 
@@ -94,12 +97,12 @@ ConsoleLogOutputter::show(bool showIfEmpty)
 bool
 ConsoleLogOutputter::write(ELevel level, const char* msg)
 {
+    // flushed per line: the GUI shows a child's output as it comes.
+    // cerr is unbuffered.
     if ((level >= kFATAL) && (level <= kWARNING))
-        std::cerr << msg << std::endl;
+        std::cerr << msg << '\n';
     else
         std::cout << msg << std::endl;
-
-    std::cout.flush();
     return true;
 }
 
@@ -369,7 +372,10 @@ MesssageBoxLogOutputter::write(ELevel level, const char* msg)
     }
 
 #if SYSAPI_WIN32
-    MessageBox(nullptr, msg, CLOG->getFilterName(level), MB_OK);
+    // the log is UTF-8: the ANSI MessageBox garbled anything not ASCII
+    auto text = utf8_to_win_char(msg);
+    auto title = utf8_to_win_char(CLOG->getFilterName(level));
+    MessageBoxW(nullptr, text.data(), title.data(), MB_OK);
 #endif
 
     return true;

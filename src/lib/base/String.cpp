@@ -24,11 +24,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <algorithm>
-#include <stdio.h>
 #include <cstdarg>
 #include <sstream>
 #include <iomanip>
-#include <algorithm>
 #include <cerrno>
 #include <vector>
 
@@ -109,8 +107,9 @@ vformat(const char* fmt, va_list args)
                 errno = 0;
                 long i = strtol(scan + 1, &end, 10);
                 if (errno || (i < 0) || (*end != '}')) {
-                    // invalid index -- ignore
-                    scan = end - 1; // BUG if there are digits?
+                    // invalid index -- ignore it, going on after what
+                    // strtol read
+                    scan = end - 1;
                 }
                 else {
                     index.push_back(i);
@@ -193,6 +192,10 @@ findReplaceAll(
     const std::string& find,
     const std::string& replace)
 {
+    // an empty string is found everywhere: it looped forever
+    if (find.empty()) {
+        return;
+    }
     size_t pos = 0;
     while ((pos = subject.find(find, pos)) != std::string::npos) {
          subject.replace(pos, find.length(), replace);

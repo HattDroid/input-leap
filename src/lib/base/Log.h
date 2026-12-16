@@ -45,7 +45,6 @@ LOG_INFO() etc. provide convenient access.
 class Log {
 public:
     Log();
-    Log(Log* src);
     ~Log();
 
     //! @name manipulators
@@ -143,23 +142,10 @@ private:
     std::atomic<int> m_maxPriority;
 };
 
-/*!
-\def LOG(arg)
-Write to the log. This should be invoked like so:
-\code
-LOG(CLOG_XXX "%d and %d are %s", x, y, x == y ? "equal" : "not equal");
-\endcode
-Note that there is no comma after the \c CLOG_XXX.  The \c XXX should be
-replaced by one of enumerants in \c Log::ELevel without the leading
-\c k.  For example, \c CLOG_INFO.  The special \c CLOG_PRINT level will
-not be filtered and is never prefixed by the filename and line number.
-
-If \c NOLOGGING is defined during the build then this macro expands to
-nothing.  If \c NDEBUG is defined during the build then it expands to a
-call to Log::print.  Otherwise it expands to a call to Log::printt,
-which includes the filename and line number.
-*/
-
+// LOG(kXXX, format, ...) writes to the log; LOG_XXX(format, ...) are the
+// shortcuts.  kPRINT (LOG_PRINT) is never filtered and has no time or level
+// prefix.  debug builds add the source file and line.  defining NOLOGGING
+// removes all logging.
 // the level is checked before the arguments are evaluated, so that a
 // filtered message costs nothing, e.g. building a name for a debug message
 // on every mouse motion
@@ -172,11 +158,6 @@ which includes the filename and line number.
 #define LOG(pri_, ...) do { if ((pri_) <= CLOG->getFilter()) \
     CLOG->print(pri_, __FILE__, __LINE__, __VA_ARGS__); } while (0)
 #endif
-
-// the CLOG_* defines %z and an octal number (060=0, 071=9),
-// but the limitation is that once we run out of numbers at either
-// end, then we resort to using non-numerical chars. this still works (since
-// to deduce the number we subtract octal \060, so '/' is -1, and ':' is 10
 
 #define LOG_PRINT(...)  LOG(kPRINT, __VA_ARGS__)
 #define LOG_CRIT(...)   LOG(kFATAL, __VA_ARGS__)

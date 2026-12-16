@@ -30,8 +30,9 @@
 #include "base/Log.h"
 #include "base/EventQueue.h"
 #include "base/log_outputters.h"
-#include "base/Log.h"
 #include "common/DataDirectories.h"
+#include "common/win32/encoding_utilities.h"
+#include "io/filesystem.h"
 
 #include "arch/win32/ArchMiscWindows.h"
 #include "arch/win32/XArchWindows.h"
@@ -40,7 +41,6 @@
 #include "platform/MSWindowsDebugOutputter.h"
 #include "platform/MSWindowsWatchdog.h"
 #include "platform/MSWindowsEventQueueBuffer.h"
-#include "platform/MSWindowsUtil.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
@@ -287,7 +287,16 @@ DaemonApp::mainLoop(bool daemonized)
 void
 DaemonApp::foregroundError(const char* message)
 {
-    MessageBox(nullptr, message, "Quantum vKVM Service", MB_OK | MB_ICONERROR);
+    // UTF-8, as everything: the ANSI MessageBox garbled anything not ASCII
+    auto text = utf8_to_win_char(message);
+    MessageBoxW(nullptr, text.data(), L"Quantum vKVM Service", MB_OK | MB_ICONERROR);
+}
+
+// the folder of a log file (UTF-8), created if missing
+static void create_log_folder(const std::string& logFilename)
+{
+    std::error_code ec;
+    fs::create_directories(fs::u8path(logFilename).parent_path(), ec);
 }
 
 std::string
@@ -296,7 +305,7 @@ DaemonApp::logFilename()
     std::string logFilename = ARCH->setting("LogFilename");
     if (logFilename.empty())
         return defaultLogFilename();
-    MSWindowsUtil::createDirectory(logFilename, true);
+    create_log_folder(logFilename);
     return logFilename;
 }
 
@@ -304,7 +313,7 @@ std::string
 DaemonApp::defaultLogFilename()
 {
     std::string logFilename = (qvkvm::DataDirectories::global() / LOG_FILENAME).u8string();
-    MSWindowsUtil::createDirectory(logFilename, true);
+    create_log_folder(logFilename);
     return logFilename;
 }
 
