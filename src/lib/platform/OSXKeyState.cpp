@@ -314,17 +314,9 @@ OSXKeyState::mapKeyFromEvent(KeyIDs& ids,
         // get the characters
         if (status == 0 && (count != 0 || m_deadKeyState == 0)) {
             m_deadKeyState = 0;
+            // a character outside the BMP comes as two surrogates, sent one
+            // after the other: the protocol has 16 bits for a key
             for (UniCharCount i = 0; i < count; ++i) {
-                // a character outside the BMP (an emoji key) is a pair of
-                // surrogates: send the character, not each half
-                if (i + 1 < count && chars[i] >= 0xd800 && chars[i] <= 0xdbff &&
-                        chars[i + 1] >= 0xdc00 && chars[i + 1] <= 0xdfff) {
-                    ids.push_back(static_cast<KeyID>(0x10000 +
-                        ((static_cast<std::uint32_t>(chars[i]) - 0xd800) << 10) +
-                        (static_cast<std::uint32_t>(chars[i + 1]) - 0xdc00)));
-                    ++i;
-                    continue;
-                }
                 ids.push_back(IOSXKeyResource::unicharToKeyID(chars[i]));
             }
             adjustAltGrModifier(ids, maskOut, isCommand);
