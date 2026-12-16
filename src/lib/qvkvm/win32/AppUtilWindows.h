@@ -58,7 +58,14 @@ private:
     AppExitMode m_exitMode;
     IEventQueue* m_events;
 
+    // "Local\QuantumvKVM-stop-<process id>": set by the GUI to stop the
+    // program the way the service does (it quits and restores what it
+    // changed, such as the screen saver), instead of killing it
+    HANDLE m_stopEvent = nullptr;
+    HANDLE m_stopWait = nullptr;
+
     static BOOL WINAPI consoleHandler(DWORD Event);
+    static VOID CALLBACK stopRequested(PVOID, BOOLEAN);
 };
 
 } // namespace qvkvm

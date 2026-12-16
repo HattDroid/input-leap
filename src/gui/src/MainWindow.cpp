@@ -935,6 +935,17 @@ void MainWindow::stopDesktop()
 #if SYSAPI_UNIX
         kill(cmd_app_process_->processId(), SIGTERM);
         cmd_app_process_->waitForFinished(5000);
+#elif defined(Q_OS_WIN)
+        // ask it to quit, as the service does: killed, it couldn't restore
+        // what it changed, such as the screen saver and its password
+        const std::wstring stop_name = L"Local\\QuantumvKVM-stop-" +
+            std::to_wstring(static_cast<unsigned long>(cmd_app_process_->processId()));
+        HANDLE stop = OpenEventW(EVENT_MODIFY_STATE, FALSE, stop_name.c_str());
+        if (stop != nullptr) {
+            SetEvent(stop);
+            CloseHandle(stop);
+            cmd_app_process_->waitForFinished(5000);
+        }
 #endif
         cmd_app_process_->close();
     }

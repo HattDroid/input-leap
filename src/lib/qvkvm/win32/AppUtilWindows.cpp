@@ -34,6 +34,7 @@
 #include "common/Version.h"
 
 #include <sstream>
+#include <string>
 #include <iostream>
 #include <conio.h>
 #include <VersionHelpers.h>
@@ -48,10 +49,32 @@ AppUtilWindows::AppUtilWindows(IEventQueue* events) :
     {
         throw std::runtime_error(error_code_to_string_windows(GetLastError()));
     }
+
+    // the GUI started without the service has no console to send a signal
+    // to: it sets this event instead
+    std::wstring name = L"Local\\QuantumvKVM-stop-" + std::to_wstring(GetCurrentProcessId());
+    m_stopEvent = CreateEventW(nullptr, TRUE, FALSE, name.c_str());
+    if (m_stopEvent != nullptr &&
+            !RegisterWaitForSingleObject(&m_stopWait, m_stopEvent, &stopRequested,
+                                         nullptr, INFINITE, WT_EXECUTEONLYONCE)) {
+        m_stopWait = nullptr;
+    }
 }
 
 AppUtilWindows::~AppUtilWindows()
 {
+    if (m_stopWait != nullptr) {
+        // waits for a callback still running
+        UnregisterWaitEx(m_stopWait, INVALID_HANDLE_VALUE);
+    }
+    if (m_stopEvent != nullptr) {
+        CloseHandle(m_stopEvent);
+    }
+}
+
+VOID CALLBACK AppUtilWindows::stopRequested(PVOID, BOOLEAN)
+{
+    consoleHandler(0);
 }
 
 BOOL WINAPI AppUtilWindows::consoleHandler(DWORD)
