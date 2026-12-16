@@ -74,21 +74,34 @@ jobs:
     steps:
       - name: Install the build tools
         run: |
-          # the mirrors sometimes fail for a moment (exit code 100): retry
+          # the mirrors sometimes fail for a while (apt exit code 100): retry
+          # the whole install; "Show the error" shows its output if it fails
           echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80retries
-          for i in 1 2 3; do apt-get update -y && break; sleep 20; done
-          apt-get dist-upgrade -y
-          apt-get install -y \
+          install_tools() {
+            apt-get update -y &&
+            apt-get dist-upgrade -y &&
+            apt-get install -y \
                   cmake g++ clang git ninja-build \
                   libavahi-compat-libdnssd-dev \
                   libgtest-dev libgmock-dev \
                   libgl-dev libice-dev libsm-dev libssl-dev \
                   libxinerama-dev libxrandr-dev libxtst-dev libxkbcommon-dev \
                   libglib2.0-dev \
-                  qt6-base-dev qt6-l10n-tools qt6-tools-dev-tools qt6-tools-dev
-          if [ "${{ matrix.wayland }}" = true ]; then
-            apt-get install -y libei-dev libportal-dev
-          fi
+                  qt6-base-dev qt6-l10n-tools qt6-tools-dev-tools qt6-tools-dev &&
+            if [ "${{ matrix.wayland }}" = true ]; then
+              apt-get install -y libei-dev libportal-dev
+            fi
+          }
+          for i in 1 2 3; do
+            if install_tools >> "$GITHUB_WORKSPACE/install.log" 2>&1; then
+              exit 0
+            fi
+            echo "installing the build tools failed (attempt $i of 3)"
+            sleep 60
+          done
+          tail -n 40 "$GITHUB_WORKSPACE/install.log"
+          cp "$GITHUB_WORKSPACE/install.log" "$GITHUB_WORKSPACE/build.log"
+          exit 1
 
       - uses: actions/checkout@v7
         with:
