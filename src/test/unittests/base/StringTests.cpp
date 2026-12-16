@@ -19,7 +19,8 @@
 
 #include <gtest/gtest.h>
 
-using namespace qvkvm;
+namespace qvkvm {
+
 
 TEST(StringTests, format_formatWithArguments_formatedString)
 {
@@ -201,3 +202,5 @@ TEST(StringTests, splitString_headAndTailSeparators_returnTwoParts)
     EXPECT_EQ("stub1", results[0]);
     EXPECT_EQ("stub2", results[1]);
 }
+
+} // namespace qvkvm

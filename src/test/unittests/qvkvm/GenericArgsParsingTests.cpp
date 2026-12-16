@@ -21,7 +21,8 @@
 
 #include <gtest/gtest.h>
 
-using namespace qvkvm;
+namespace qvkvm {
+
 using ::testing::_;
 using ::testing::Invoke;
 using ::testing::NiceMock;
@@ -313,3 +314,5 @@ TEST(GenericArgsParsingTests, parseGenericArgs_dragDropCmdOnLinux_enableDragDrop
     EXPECT_EQ(a.size(), 0); // all args consumed
 }
 #endif
+
+} // namespace qvkvm
