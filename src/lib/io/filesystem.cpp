@@ -33,13 +33,9 @@ namespace {
 template<class Stream>
 void open_utf8_path_impl(Stream& stream, const fs::path& path, std::ios_base::openmode mode)
 {
-#if SYSAPI_WIN32
-    // on Windows we need to use a non-standard constructor from wchar_t* string
-    // which fs::path::native() returns
+    // native(): on Windows the wide string, for the non-standard wchar_t*
+    // overload of open() that reaches any path
     stream.open(path.native().c_str(), mode);
-#else
-    stream.open(path.native().c_str(), mode);
-#endif
 }
 
 } // namespace

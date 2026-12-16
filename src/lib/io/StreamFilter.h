@@ -32,11 +32,8 @@ to the wrapped stream, typically performing some filtering.
 */
 class StreamFilter : public IStream, public EventTarget {
 public:
-    /*!
-    Create a wrapper around \c stream.  Iff \c adoptStream is true then
-    this object takes ownership of the stream and will delete it in the
-    d'tor.
-    */
+    //! Create a wrapper around \c stream, which it owns
+
     StreamFilter(IEventQueue* events, std::unique_ptr<IStream> stream);
     ~StreamFilter() override;
 

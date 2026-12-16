@@ -20,6 +20,7 @@
 #include "../DataDirectories.h"
 
 #include <unistd.h>    // sysconf
+#include <cerrno>      // ERANGE
 #include <cstdlib>     // getenv
 #include <sys/types.h> // getpwuid(_r)
 #include <pwd.h>       // getpwuid(_r)
@@ -37,30 +38,48 @@ static std::string pw_dir(struct passwd* pwentp)
 
 #ifdef HAVE_GETPWUID_R
 
-static fs::path unix_home()
+static std::string passwd_home()
 {
     long size = -1;
 #if defined(_SC_GETPW_R_SIZE_MAX)
     size = sysconf(_SC_GETPW_R_SIZE_MAX);
 #endif
-    if (size == -1)
+    if (size <= 0)
         size = BUFSIZ;
 
-    struct passwd pwent;
-    struct passwd* pwentp;
-    std::string buffer(size, 0);
-    getpwuid_r(getuid(), &pwent, &buffer[0], size, &pwentp);
-    return fs::u8path(pw_dir(pwentp));
+    // the suggested size is only a hint: grow while the entry doesn't fit
+    for (int tries = 0; tries < 8; ++tries, size *= 2) {
+        struct passwd pwent;
+        struct passwd* pwentp = nullptr;
+        std::string buffer(static_cast<size_t>(size), 0);
+        int err = getpwuid_r(getuid(), &pwent, &buffer[0], buffer.size(), &pwentp);
+        if (err != ERANGE)
+            return pw_dir(pwentp);
+    }
+    return "";
 }
 
 #else // not HAVE_GETPWUID_R
 
-static fs::path unix_home()
+static std::string passwd_home()
 {
-    return fs::u8path(pw_dir(getpwuid(getuid())));
+    return pw_dir(getpwuid(getuid()));
 }
 
 #endif // HAVE_GETPWUID_R
+
+static fs::path unix_home()
+{
+    std::string home = passwd_home();
+    if (home.empty()) {
+        // no passwd entry (some containers): an empty home made the profile
+        // folder relative to the current directory
+        const char* env = std::getenv("HOME");
+        if (env != nullptr)
+            home = env;
+    }
+    return fs::u8path(home);
+}
 
 static fs::path profile_basedir()
 {

@@ -24,7 +24,7 @@
 
 namespace qvkvm {
 
-fs::path known_folder_path(const KNOWNFOLDERID& id)
+static fs::path known_folder_path(const KNOWNFOLDERID& id)
 {
     fs::path path;
     WCHAR* buffer = nullptr;

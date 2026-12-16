@@ -97,7 +97,6 @@ if (UNIX)
     include (FindPkgConfig)
 
     check_include_files (sys/socket.h HAVE_SYS_SOCKET_H)
-    check_include_files (sys/utsname.h HAVE_SYS_UTSNAME_H)
 
     check_function_exists (getpwuid_r HAVE_GETPWUID_R)
 
@@ -190,7 +189,7 @@ if (UNIX)
             check_symbol_exists(xdp_input_capture_session_connect_to_eis "libportal/inputcapture.h" HAVE_LIBPORTAL_INPUTCAPTURE)
             # check_symbol_exists can’t check for enum values
             check_cxx_source_compiles("#include <libportal/portal.h>
-                int main() { XdpOutputType out = XDP_OUTPUT_NONE; }
+                int main() { XdpOutputType out = XDP_OUTPUT_NONE; (void)out; return 0; }
             " HAVE_LIBPORTAL_OUTPUT_NONE)
             cmake_pop_check_state()
         endif()
@@ -204,9 +203,6 @@ if (UNIX)
     # For config.h, set some static values; it may be a good idea to make
     # these values dynamic for non-standard UNIX compilers.
     set (ACCEPT_TYPE_ARG3 socklen_t)
-    set (SELECT_TYPE_ARG1 int)
-    set (SELECT_TYPE_ARG234 " (fd_set *)")
-    set (SELECT_TYPE_ARG5 " (struct timeval *)")
 
     add_definitions (-DSYSAPI_UNIX=1)
 

@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <iosfwd>
 #include <ios>
+#include <string>
 #if QVKVM_USE_GULRAK_FILESYSTEM
 #include <ghc/fs_fwd.hpp>
 #else
