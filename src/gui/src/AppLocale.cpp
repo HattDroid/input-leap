@@ -31,7 +31,10 @@ void AppLocale::loadLanguages()
     // read through QFile, which decompresses: QResource::data() gives the
     // stored bytes, compressed whenever rcc chose to compress the file
     QFile file(":/res/lang/Languages.xml");
-    file.open(QIODevice::ReadOnly);
+    if (!file.open(QIODevice::ReadOnly)) {
+        qCritical() << "can't read the language list:" << file.errorString();
+        return;
+    }
     QByteArray bytes = file.readAll();
     QXmlStreamReader xml(bytes);
 
