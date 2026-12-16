@@ -58,8 +58,10 @@ Over 240 changes so far. The ones you are most likely to notice:
 - Hotkeys survive a configuration reload.
 
 **Connection and reliability**
-- The server keeps trying to listen after a failed bind and after waking from
-  sleep, instead of giving up.
+- Computers reconnect after sleep: the server no longer stays stopped when it
+  wakes up, and a connection that died during sleep is noticed and remade
+  instead of hanging forever.
+- The server keeps trying to listen after a failed bind instead of giving up.
 - Disconnects, half-finished TLS handshakes and broken messages are handled
   cleanly instead of hanging or crashing.
 - Dozens of crashes, deadlocks, race conditions and memory leaks fixed across
