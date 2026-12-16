@@ -91,6 +91,15 @@ int ClipboardChunk::assemble(qvkvm::IStream* stream, std::string& dataCached,
         expectedSize = qvkvm::string::stringToSizeType(data);
         LOG_DEBUG("start receiving clipboard data");
         dataCached.clear();
+        // the size comes from the other computer: without a limit it could
+        // send until memory ran out
+        static const std::size_t kMaxClipboardSize = 1024 * 1024 * 1024;
+        if (expectedSize > kMaxClipboardSize) {
+            LOG_ERR("refused clipboard data of %zu bytes, more than the limit of %zu",
+                    expectedSize, kMaxClipboardSize);
+            expectedSize = 0;
+            return kError;
+        }
         // make room for all of it at once: growing it chunk by chunk copied
         // a large image many times and left up to twice the memory in use.
         // (bounded, since the size comes from the other computer.)

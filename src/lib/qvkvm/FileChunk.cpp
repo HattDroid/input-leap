@@ -28,6 +28,9 @@
 
 namespace qvkvm {
 
+// the largest file accepted from the other computer (held in memory)
+static const std::size_t kMaxFileSize = static_cast<std::size_t>(2) * 1024 * 1024 * 1024 - 1;
+
 static const std::uint16_t kIntervalThreshold = 1;
 
 FileChunk FileChunk::start(std::size_t size)
@@ -70,6 +73,14 @@ int FileChunk::assemble(qvkvm::IStream* stream, std::string& dataReceived, size_
     case kDataStart:
         dataReceived.clear();
         expectedSize = qvkvm::string::stringToSizeType(content);
+        // the size comes from the other computer, and the file is held in
+        // memory: without a limit it could send until memory ran out
+        if (expectedSize > kMaxFileSize) {
+            LOG_ERR("refused a file transfer of %zu bytes, more than the limit of %zu",
+                    expectedSize, kMaxFileSize);
+            expectedSize = 0;
+            return kError;
+        }
         receivedDataSize = 0;
         elapsedTime = 0;
         stopwatch.reset();
