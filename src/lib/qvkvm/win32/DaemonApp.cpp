@@ -107,6 +107,138 @@ static void allowInteractiveUsersToControlService()
     CloseServiceHandle(manager);
 }
 
+// the folder of a log file (UTF-8), created if missing
+static void create_log_folder(const std::string& logFilename)
+{
+    std::error_code ec;
+    fs::create_directories(fs::u8path(logFilename).parent_path(), ec);
+}
+
+// runs fn with the rights of the user signed in at the console, for a log
+// file that user chose: with the service's own rights it could be any file.
+// false if nobody is signed in or the rights couldn't be taken.
+static bool as_console_user(const std::function<void()>& fn)
+{
+    HANDLE token = nullptr;
+    if (!WTSQueryUserToken(WTSGetActiveConsoleSessionId(), &token)) {
+        return false;
+    }
+    const bool impersonated = ImpersonateLoggedOnUser(token) != FALSE;
+    if (impersonated) {
+        try {
+            fn();
+        }
+        catch (...) {
+            RevertToSelf();
+            CloseHandle(token);
+            throw;
+        }
+        RevertToSelf();
+    }
+    CloseHandle(token);
+    return impersonated;
+}
+
+static fs::path service_program_dir()
+{
+    std::wstring name(MAX_PATH, L'\0');
+    for (;;) {
+        DWORD size = GetModuleFileNameW(nullptr, name.data(), static_cast<DWORD>(name.size()));
+        if (size == 0) {
+            return {};
+        }
+        if (size < name.size()) {
+            name.resize(size);
+            break;
+        }
+        name.resize(name.size() * 2);
+    }
+    return fs::path(name).parent_path();
+}
+
+// the arguments the GUI passes (MainWindow::startCmdApp(); everything else
+// is in the settings file), and a few harmless ones.  others would have the
+// server or client, possibly running with the service's rights, write or
+// load files where the caller chose (--drop-dir, --plugin-dir, -l, which the
+// service didn't strip as it does --log) or lower its security
+// (--disable-client-cert-checking).
+static bool has_only_gui_arguments(const std::vector<std::string>& args)
+{
+    static const char* const flags[] = {
+        "-f", "--no-daemon", "--no-tray", "--ipc", "--settings", "--stop-on-desk-switch",
+        "-1", "--no-restart", "--restart", "--no-hooks", "--enable-crypto",
+    };
+    static const char* const with_value[] = {
+        "--profile-dir", "--log", "-d", "--debug", "-n", "--name",
+    };
+    auto is_one_of = [](const std::string& arg, const auto& list) {
+        for (const char* item : list) {
+            if (arg == item) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (std::size_t i = 1; i < args.size(); ++i) {
+        if (is_one_of(args[i], flags)) {
+            continue;
+        }
+        if (is_one_of(args[i], with_value) && i + 1 < args.size()) {
+            ++i;
+            continue;
+        }
+        LOG_ERR("refused argument for the server or client: %s", args[i].c_str());
+        return false;
+    }
+    return true;
+}
+
+// The service starts what it is asked to, with its own rights when asked to
+// elevate, and anything on this computer can ask (the IPC port is open to
+// every local program). So it only starts the server or the client next to
+// it, with the arguments the GUI uses: true if args[0] is one of them, which
+// it is then set to, so that the command built from args runs exactly that
+// program.
+static bool is_allowed_command(std::vector<std::string>& args)
+{
+    if (args.empty() || !has_only_gui_arguments(args)) {
+        return false;
+    }
+    const fs::path dir = service_program_dir();
+    if (dir.empty()) {
+        return false;
+    }
+    std::error_code ec;
+    const fs::path requested = fs::weakly_canonical(fs::u8path(args[0]), ec);
+    if (ec) {
+        return false;
+    }
+    for (const char* name : {"qvkvms.exe", "qvkvmc.exe"}) {
+        const fs::path allowed = fs::weakly_canonical(dir / name, ec);
+        if (!ec && CompareStringOrdinal(requested.c_str(), -1, allowed.c_str(), -1, TRUE) == CSTR_EQUAL) {
+            args[0] = allowed.u8string();
+            return true;
+        }
+    }
+    return false;
+}
+
+// the command, rebuilt from its checked parts: Windows splits a command
+// line its own way, so the one checked is the one that runs. empty if it
+// isn't the server or the client next to the service.
+static std::string checked_command(const std::string& command)
+{
+    std::string copy = command;
+    std::vector<std::string> args;
+    ArgParser::splitCommandString(copy, args);
+    if (!is_allowed_command(args)) {
+        LOG_ERR("refused to start a command other than Quantum vKVM's server or client, as the GUI starts them: %s",
+                command.c_str());
+        return {};
+    }
+    return ArgParser::assembleCommand(args);
+}
+
 DaemonApp* DaemonApp::s_instance = nullptr;
 
 int
@@ -300,138 +432,6 @@ DaemonApp::foregroundError(const char* message)
     // UTF-8, as everything: the ANSI MessageBox garbled anything not ASCII
     auto text = utf8_to_win_char(message);
     MessageBoxW(nullptr, text.data(), L"Quantum vKVM Service", MB_OK | MB_ICONERROR);
-}
-
-// the folder of a log file (UTF-8), created if missing
-static void create_log_folder(const std::string& logFilename)
-{
-    std::error_code ec;
-    fs::create_directories(fs::u8path(logFilename).parent_path(), ec);
-}
-
-// runs fn with the rights of the user signed in at the console, for a log
-// file that user chose: with the service's own rights it could be any file.
-// false if nobody is signed in or the rights couldn't be taken.
-static bool as_console_user(const std::function<void()>& fn)
-{
-    HANDLE token = nullptr;
-    if (!WTSQueryUserToken(WTSGetActiveConsoleSessionId(), &token)) {
-        return false;
-    }
-    const bool impersonated = ImpersonateLoggedOnUser(token) != FALSE;
-    if (impersonated) {
-        try {
-            fn();
-        }
-        catch (...) {
-            RevertToSelf();
-            CloseHandle(token);
-            throw;
-        }
-        RevertToSelf();
-    }
-    CloseHandle(token);
-    return impersonated;
-}
-
-static fs::path service_program_dir()
-{
-    std::wstring name(MAX_PATH, L'\0');
-    for (;;) {
-        DWORD size = GetModuleFileNameW(nullptr, name.data(), static_cast<DWORD>(name.size()));
-        if (size == 0) {
-            return {};
-        }
-        if (size < name.size()) {
-            name.resize(size);
-            break;
-        }
-        name.resize(name.size() * 2);
-    }
-    return fs::path(name).parent_path();
-}
-
-// the arguments the GUI passes (MainWindow::startCmdApp(); everything else
-// is in the settings file), and a few harmless ones.  others would have the
-// server or client, possibly running with the service's rights, write or
-// load files where the caller chose (--drop-dir, --plugin-dir, -l, which the
-// service didn't strip as it does --log) or lower its security
-// (--disable-client-cert-checking).
-static bool has_only_gui_arguments(const std::vector<std::string>& args)
-{
-    static const char* const flags[] = {
-        "-f", "--no-daemon", "--no-tray", "--ipc", "--settings", "--stop-on-desk-switch",
-        "-1", "--no-restart", "--restart", "--no-hooks", "--enable-crypto",
-    };
-    static const char* const with_value[] = {
-        "--profile-dir", "--log", "-d", "--debug", "-n", "--name",
-    };
-    auto is_one_of = [](const std::string& arg, const auto& list) {
-        for (const char* item : list) {
-            if (arg == item) {
-                return true;
-            }
-        }
-        return false;
-    };
-    for (std::size_t i = 1; i < args.size(); ++i) {
-        if (is_one_of(args[i], flags)) {
-            continue;
-        }
-        if (is_one_of(args[i], with_value) && i + 1 < args.size()) {
-            ++i;
-            continue;
-        }
-        LOG_ERR("refused argument for the server or client: %s", args[i].c_str());
-        return false;
-    }
-    return true;
-}
-
-// The service starts what it is asked to, with its own rights when asked to
-// elevate, and anything on this computer can ask (the IPC port is open to
-// every local program). So it only starts the server or the client next to
-// it, with the arguments the GUI uses: true if args[0] is one of them, which
-// it is then set to, so that the command built from args runs exactly that
-// program.
-static bool is_allowed_command(std::vector<std::string>& args)
-{
-    if (args.empty() || !has_only_gui_arguments(args)) {
-        return false;
-    }
-    const fs::path dir = service_program_dir();
-    if (dir.empty()) {
-        return false;
-    }
-    std::error_code ec;
-    const fs::path requested = fs::weakly_canonical(fs::u8path(args[0]), ec);
-    if (ec) {
-        return false;
-    }
-    for (const char* name : {"qvkvms.exe", "qvkvmc.exe"}) {
-        const fs::path allowed = fs::weakly_canonical(dir / name, ec);
-        if (!ec && CompareStringOrdinal(requested.c_str(), -1, allowed.c_str(), -1, TRUE) == CSTR_EQUAL) {
-            args[0] = allowed.u8string();
-            return true;
-        }
-    }
-    return false;
-}
-
-// the command, rebuilt from its checked parts: Windows splits a command
-// line its own way, so the one checked is the one that runs. empty if it
-// isn't the server or the client next to the service.
-static std::string checked_command(const std::string& command)
-{
-    std::string copy = command;
-    std::vector<std::string> args;
-    ArgParser::splitCommandString(copy, args);
-    if (!is_allowed_command(args)) {
-        LOG_ERR("refused to start a command other than Quantum vKVM's server or client, as the GUI starts them: %s",
-                command.c_str());
-        return {};
-    }
-    return ArgParser::assembleCommand(args);
 }
 
 std::string
