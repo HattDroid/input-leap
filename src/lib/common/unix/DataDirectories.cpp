@@ -87,9 +87,9 @@ static fs::path profile_basedir()
     // linux/bsd adheres to freedesktop standards
     // https://standards.freedesktop.org/basedir-spec/basedir-spec-latest.html
     const char* dir = std::getenv("XDG_CONFIG_HOME");
-    // set but empty counts as unset (as the basedir spec says): it made
-    // the profile relative to the current directory
-    if (dir != nullptr && dir[0] != '\0')
+    // set but empty, or relative, counts as unset (as the basedir spec
+    // says): it made the profile relative to the current directory
+    if (dir != nullptr && dir[0] == '/')
         return fs::u8path(dir);
     return unix_home() / ".config";
 #else
@@ -104,9 +104,9 @@ static fs::path old_profile_basedir()
 {
     // The following was used before 3.0.0
     const char* dir = std::getenv("XDG_DATA_HOME");
-    // set but empty counts as unset (as the basedir spec says): it made
-    // the profile relative to the current directory
-    if (dir != nullptr && dir[0] != '\0')
+    // set but empty, or relative, counts as unset (as the basedir spec
+    // says): it made the profile relative to the current directory
+    if (dir != nullptr && dir[0] == '/')
         return fs::u8path(dir);
     return unix_home() / ".local/share";
 }

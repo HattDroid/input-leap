@@ -35,6 +35,12 @@ bool DataDirectories::remove_old_profiles(OldApp app)
 {
     bool ok = true;
     for (const auto& dir : old_profile_dirs(app)) {
+        // only a full path to the old program's own folder: a relative one
+        // would be taken from wherever the program was started
+        if (!dir.is_absolute() || !dir.has_parent_path() || dir.parent_path() == dir.root_path()) {
+            ok = false;
+            continue;
+        }
         std::error_code ec;
         fs::remove_all(dir, ec);
         if (ec) {
