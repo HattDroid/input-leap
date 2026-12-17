@@ -23,6 +23,7 @@
 #include "qvkvm/key_types.h"
 #include "net/XSocket.h"
 
+#include <cerrno>
 #include <cstdlib>
 
 namespace qvkvm {
@@ -1177,7 +1178,7 @@ void Config::parseAction(ConfigReadContext& s, const std::string& name,
 			direction = kBottom;
 		}
 		else {
-			throw XConfigRead(s, "unknown direction \"%{1}\" in switchToScreen", args[0]);
+			throw XConfigRead(s, "unknown direction \"%{1}\" in switchInDirection", args[0]);
 		}
 
         action = new InputFilter::SwitchInDirectionAction(direction);
@@ -1934,6 +1935,7 @@ OptionValue ConfigReadContext::parseInt(const std::string& arg) const
 {
 	const char* s = arg.c_str();
 	char* end;
+	errno = 0;
 	long tmp      = strtol(s, &end, 10);
 	// (an empty argument was taken for 0)
 	if (end == s || *end != '\0') {
@@ -1941,7 +1943,9 @@ OptionValue ConfigReadContext::parseInt(const std::string& arg) const
 		throw XConfigRead(*this, "invalid integer argument \"%{1}\"", arg);
 	}
 	OptionValue value = static_cast<OptionValue>(tmp);
-	if (value != tmp) {
+	// (where long is 32 bits, as on Windows, an overflow came back as the
+	// largest value, which fits)
+	if (errno == ERANGE || value != tmp) {
 		// out of range
 		throw XConfigRead(*this, "integer argument \"%{1}\" out of range", arg);
 	}
@@ -2227,15 +2231,17 @@ IPlatformScreen::ButtonInfo ConfigReadContext::parseMouse(const std::string& mou
 	}
 
 	char* end;
-    ButtonID button = static_cast<ButtonID>(strtol(s.c_str(), &end, 10));
+	const long value = strtol(s.c_str(), &end, 10);
 	if (*end != '\0') {
 		throw XConfigRead(*this, "unable to parse button");
 	}
-	if (s.empty() || button <= 0) {
+
+	// (the id is a byte: 257 was taken for button 1)
+	if (s.empty() || value <= 0 || value > 255) {
 		throw XConfigRead(*this, "invalid button");
 	}
 
-    return IPlatformScreen::ButtonInfo{button, mask};
+    return IPlatformScreen::ButtonInfo{static_cast<ButtonID>(value), mask};
 }
 
 KeyModifierMask ConfigReadContext::parseModifier(const std::string& modifiers) const
