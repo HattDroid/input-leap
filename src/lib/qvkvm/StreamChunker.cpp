@@ -23,13 +23,14 @@
 #include "base/EventTypes.h"
 #include "base/Event.h"
 #include "base/IEventQueue.h"
-#include "base/EventTypes.h"
 #include "base/Log.h"
 #include "base/String.h"
 #include "io/filesystem.h"
 
+#include <algorithm>
 #include <fstream>
 #include <stdexcept>
+#include <vector>
 
 namespace qvkvm {
 
@@ -58,20 +59,27 @@ void StreamChunker::sendFile(const char* filename, IEventQueue* events,
     }
 
     // check file size
-    file.seekg (0, std::ios::end);
-    size_t size = static_cast<size_t>(file.tellg());
+    file.seekg(0, std::ios::end);
+    const std::streamoff fileEnd = file.tellg();
+    if (fileEnd < 0) {
+        s_isChunkingFile = false;
+        throw std::runtime_error("failed to get the file size");
+    }
+    const size_t size = static_cast<size_t>(fileEnd);
 
     // send first message (file size)
     auto size_message = FileChunk::start(size);
-
     events->add_event(EventType::FILE_CHUNK_SENDING, event_target,
                       create_event_data<FileChunk>(size_message));
 
-    // send chunk messages with a fixed chunk size
+    // send chunk messages with a fixed chunk size, read into one buffer.
+    // (a buffer was allocated for each chunk, and a read that came up short
+    // because the file shrank or failed sent the rest of it uninitialized:
+    // whatever the heap held went to the other computer.)
     size_t sentLength = 0;
-    size_t chunkSize = g_chunkSize;
-    file.seekg (0, std::ios::beg);
-
+    std::vector<char> buffer(g_chunkSize);
+    std::size_t chunkCount = 0;
+    file.seekg(0, std::ios::beg);
     while (true) {
         if (s_interruptFile) {
             s_interruptFile = false;
@@ -79,24 +87,24 @@ void StreamChunker::sendFile(const char* filename, IEventQueue* events,
             break;
         }
 
-        events->add_event(EventType::FILE_KEEPALIVE, event_target);
-
-        // make sure we don't read too much from the mock data.
-        if (sentLength + chunkSize > size) {
-            chunkSize = size - sentLength;
+        // as for the clipboard, see sendClipboard()
+        if (chunkCount++ % g_chunksPerKeepAlive == 0) {
+            events->add_event(EventType::FILE_KEEPALIVE, event_target);
         }
 
-        char* chunkData = new char[chunkSize];
-        file.read(chunkData, chunkSize);
-        std::uint8_t* data = reinterpret_cast<std::uint8_t*>(chunkData);
-        FileChunk fileChunk = FileChunk::data(data, chunkSize);
-        delete[] chunkData;
+        const size_t chunkSize = (std::min)(g_chunkSize, size - sentLength);
+        file.read(buffer.data(), static_cast<std::streamsize>(chunkSize));
+        if (static_cast<size_t>(file.gcount()) != chunkSize) {
+            // the receiver drops a transfer that ends short
+            LOG_ERR("failed to read the dragged file");
+            break;
+        }
 
+        FileChunk fileChunk = FileChunk::data(reinterpret_cast<std::uint8_t*>(buffer.data()),
+                                              chunkSize);
         events->add_event(EventType::FILE_CHUNK_SENDING, event_target,
                           create_event_data<FileChunk>(fileChunk));
-
         sentLength += chunkSize;
-        file.seekg (sentLength, std::ios::beg);
 
         if (sentLength == size) {
             break;

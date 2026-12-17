@@ -113,15 +113,25 @@ std::string DragInformation::getDragFileExtension(std::string filename)
 int
 DragInformation::setupDragInfo(DragFileList& fileList, std::string& output)
 {
-    int size = static_cast<int>(fileList.size());
-    for (int i = 0; i < size; ++i) {
-        output.append(fileList.at(i).getFilename());
+    // a file that can't be read (gone, or not allowed) is left out: the
+    // exception ended the server, from the thread this runs in
+    int count = 0;
+    for (auto& file : fileList) {
+        std::string filesize;
+        try {
+            filesize = getFileSize(file.getFilename());
+        }
+        catch (const std::runtime_error&) {
+            LOG_WARN("cannot read the dragged file \"%s\"", file.getFilename().c_str());
+            continue;
+        }
+        output.append(file.getFilename());
         output.append(",");
-        std::string filesize = getFileSize(fileList.at(i).getFilename());
         output.append(filesize);
         output.append(",");
+        ++count;
     }
-    return size;
+    return count;
 }
 
 bool DragInformation::isFileValid(std::string filename)
@@ -135,8 +145,6 @@ bool DragInformation::isFileValid(std::string filename)
     if (file.is_open()) {
         result = true;
     }
-
-    file. close();
 
     return result;
 }
@@ -161,15 +169,12 @@ std::string DragInformation::getFileSize(std::string& filename)
     }
 
     // check file size
-    file.seekg (0, std::ios::end);
-    size_t size = static_cast<size_t>(file.tellg());
-
-    std::stringstream ss;
-    ss << size;
-
-    file. close();
-
-    return ss.str();
+    file.seekg(0, std::ios::end);
+    const std::streamoff size = file.tellg();
+    if (size < 0) {
+        throw std::runtime_error("failed to get file size");
+    }
+    return std::to_string(size);
 }
 
 } // namespace qvkvm

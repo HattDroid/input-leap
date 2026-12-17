@@ -42,7 +42,8 @@ Clipboard::clear()
 
     // clear all data
     for (std::int32_t index = 0; index < kNumFormats; ++index) {
-        m_data[index]  = "";
+        // freed, not just emptied: an image could keep its memory
+        std::string().swap(m_data[index]);
         m_added[index] = false;
     }
 

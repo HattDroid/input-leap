@@ -878,12 +878,14 @@ OSXScreen::leave()
 				dragFileList.push_back(di);
                 std::string info;
 				std::uint32_t fileCount = DragInformation::setupDragInfo(dragFileList, info);
-				client->sendDragInfo(fileCount, info, info.size());
-				LOG_DEBUG("send dragging file to server");
+				if (fileCount > 0) {
+					client->sendDragInfo(fileCount, info, info.size());
+					LOG_DEBUG("send dragging file to server");
 
-				// TODO: what to do with multiple file or even
-				// a folder
-				client->sendFileToServer(fileList.c_str());
+					// TODO: what to do with multiple file or even
+					// a folder
+					client->sendFileToServer(fileList.c_str());
+				}
 			}
 		}
 		m_draggingStarted = false;

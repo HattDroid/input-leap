@@ -394,16 +394,24 @@ void MSWindowsScreen::finishSendDragThread()
 void MSWindowsScreen::send_drag_thread()
 {
     std::string& draggingFilename = getDraggingFilename();
-    size_t size = draggingFilename.size();
 
     if (draggingFilename.empty() == false) {
-        ClientApp& app = ClientApp::instance();
-        Client* client = app.getClientPtr();
-        std::uint32_t fileCount = 1;
-        LOG_DEBUG("send dragging info to server: %s", draggingFilename.c_str());
-        client->sendDragInfo(fileCount, draggingFilename, size);
-        LOG_DEBUG("send dragging file to server");
-        client->sendFileToServer(draggingFilename.c_str());
+        // "name,size," as the server reads it (see DragInformation): the
+        // bare path was sent, which the server found no file in
+        DragInformation di;
+        di.setFilename(draggingFilename);
+        DragFileList dragFileList;
+        dragFileList.push_back(di);
+        std::string info;
+        std::uint32_t fileCount = DragInformation::setupDragInfo(dragFileList, info);
+        if (fileCount > 0) {
+            ClientApp& app = ClientApp::instance();
+            Client* client = app.getClientPtr();
+            LOG_DEBUG("send dragging info to server: %s", info.c_str());
+            client->sendDragInfo(fileCount, info, info.size());
+            LOG_DEBUG("send dragging file to server");
+            client->sendFileToServer(draggingFilename.c_str());
+        }
     }
 
     m_draggingStarted = false;
