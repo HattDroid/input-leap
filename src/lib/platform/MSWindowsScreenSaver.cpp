@@ -29,9 +29,7 @@
 
 #include <fstream>
 #include <Lmcons.h>
-#include <malloc.h>
 #include <string>
-#include <tchar.h>
 
 #if !defined(SPI_GETSCREENSAVERRUNNING)
 #define SPI_GETSCREENSAVERRUNNING 114
@@ -67,7 +65,6 @@ static fs::path secure_restore_path()
 }
 
 static const TCHAR* g_isSecureNT = "ScreenSaverIsSecure";
-static const TCHAR* g_isSecure9x = "ScreenSaveUsePassword";
 static const TCHAR* const g_pathScreenSaverIsSecure[] = {
     "Control Panel",
     "Desktop",
@@ -81,7 +78,6 @@ static const TCHAR* const g_pathScreenSaverIsSecure[] = {
 MSWindowsScreenSaver::MSWindowsScreenSaver() :
     m_wasSecure(false),
     m_wasSecureAnInt(false),
-    m_process(nullptr),
     m_watch(nullptr),
     m_threadID(0),
     m_msg(0),
@@ -265,7 +261,7 @@ MSWindowsScreenSaver::deactivate()
 bool
 MSWindowsScreenSaver::isActive() const
 {
-    BOOL running;
+    BOOL running = FALSE;
     SystemParametersInfo(SPI_GETSCREENSAVERRUNNING, 0, &running, 0);
     return (running != FALSE);
 }
@@ -296,34 +292,15 @@ MSWindowsScreenSaver::watchDesktop()
 }
 
 void
-MSWindowsScreenSaver::watchProcess(HANDLE process)
-{
-    // stop watching previous process/desktop
-    unwatchProcess();
-
-    // watch new process in another thread
-    if (process != nullptr) {
-        LOG_DEBUG("watching screen saver process");
-        m_process = process;
-        m_active  = true;
-        m_watch   = new Thread([this](){ watch_process_thread(); });
-    }
-}
-
-void
 MSWindowsScreenSaver::unwatchProcess()
 {
     if (m_watch != nullptr) {
-        LOG_DEBUG("stopped watching screen saver process/desktop");
+        LOG_DEBUG("stopped watching screen saver desktop");
         m_watch->cancel();
         m_watch->wait();
         delete m_watch;
         m_watch = nullptr;
         m_active = false;
-    }
-    if (m_process != nullptr) {
-        CloseHandle(m_process);
-        m_process = nullptr;
     }
 }
 
@@ -337,7 +314,8 @@ void MSWindowsScreenSaver::watch_desktop_thread()
         // wait a bit
         qvkvm::this_thread_sleep(0.2);
 
-        BOOL running;
+        // (a failed query reads as stopped rather than as garbage)
+        BOOL running = FALSE;
         SystemParametersInfo(SPI_GETSCREENSAVERRUNNING, 0, &running, 0);
         if (running) {
             continue;
@@ -347,22 +325,6 @@ void MSWindowsScreenSaver::watch_desktop_thread()
         m_active = false;
         PostThreadMessage(m_threadID, m_msg, m_wParam, m_lParam);
         return;
-    }
-}
-
-void MSWindowsScreenSaver::watch_process_thread()
-{
-    for (;;) {
-        Thread::testCancel();
-        if (WaitForSingleObject(m_process, 50) == WAIT_OBJECT_0) {
-            // process terminated
-            LOG_DEBUG("screen saver died");
-
-            // send screen saver deactivation message
-            m_active = false;
-            PostThreadMessage(m_threadID, m_msg, m_wParam, m_lParam);
-            return;
-        }
     }
 }
 

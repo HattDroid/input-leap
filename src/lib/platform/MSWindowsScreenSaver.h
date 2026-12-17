@@ -56,19 +56,11 @@ public:
     virtual bool isActive() const;
 
 private:
-    class FindScreenSaverInfo {
-    public:
-        HDESK m_desktop;
-        HWND m_window;
-    };
-
     static BOOL CALLBACK killScreenSaverFunc(HWND hwnd, LPARAM lParam);
 
     void watchDesktop();
-    void watchProcess(HANDLE process);
     void unwatchProcess();
     void watch_desktop_thread();
-    void watch_process_thread();
 
     void setSecure(bool secure, bool saveSecureAsInt);
     bool isSecure(bool* wasSecureAnInt) const;
@@ -78,11 +70,10 @@ private:
     // ended without turning it on again
     void restoreLeftOverSecure();
 
-    BOOL m_wasEnabled;
+    BOOL m_wasEnabled = FALSE;
     bool m_wasSecure;
     bool m_wasSecureAnInt;
 
-    HANDLE m_process;
     Thread* m_watch;
     DWORD m_threadID;
     UINT m_msg;
