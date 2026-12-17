@@ -145,7 +145,10 @@ void AppConfig::loadSettings()
         elevateMode = settings().value ("elevateMode",
                                         QVariant(static_cast<int>(defaultElevateMode)));
     }
-    m_ElevateMode = static_cast<ElevateMode>(elevateMode.toInt());
+    // (from the settings, which may hold anything: it indexes the combo box)
+    m_ElevateMode = static_cast<ElevateMode>(qBound(static_cast<int>(ElevateAsNeeded),
+                                                    elevateMode.toInt(),
+                                                    static_cast<int>(ElevateNever)));
     m_AutoConfigPrompted = settings().value("autoConfigPrompted", false).toBool();
     m_CryptoEnabled = settings().value("cryptoEnabled", true).toBool();
     // TODO: set default value of requireClientCertificate to true on Quantum vKVM 3.0.0

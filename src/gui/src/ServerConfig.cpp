@@ -151,8 +151,10 @@ void ServerConfig::loadSettings()
 {
     settings().beginGroup("internalConfig");
 
-    setNumColumns(settings().value("numColumns", 5).toInt());
-    setNumRows(settings().value("numRows", 3).toInt());
+    // (from the settings, which may hold anything: no columns divided by
+    // zero laying out the grid and finding neighbours)
+    setNumColumns(qBound(1, settings().value("numColumns", 5).toInt(), 64));
+    setNumRows(qBound(1, settings().value("numRows", 3).toInt(), 64));
 
     // we need to know the number of columns and rows before we can set up ourselves
     init();
@@ -440,7 +442,7 @@ int ServerConfig::showAddClientDialog(const QString& clientName)
     return result;
 }
 
-void::ServerConfig::addToFirstEmptyGrid(const QString &clientName)
+void ServerConfig::addToFirstEmptyGrid(const QString &clientName)
 {
     for (std::size_t i = 0; i < screens().size(); i++) {
         if (screens()[i].isNull()) {

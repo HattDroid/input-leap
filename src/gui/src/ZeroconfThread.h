@@ -34,5 +34,4 @@ Q_SIGNALS:
 
 private:
     qintptr m_SocketDescriptor;
-    QString m_Text;
 };

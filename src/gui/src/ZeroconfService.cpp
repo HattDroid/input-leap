@@ -34,12 +34,6 @@
 #include <stdlib.h>
 #endif
 
-static const QStringList preferedIPAddress(
-                QStringList() <<
-                "192.168." <<
-                "10." <<
-                "172.");
-
 const char* ZeroconfService:: m_ServerServiceName = "_qvkvmServerZeroconf._tcp";
 const char* ZeroconfService:: m_ClientServiceName = "_qvkvmClientZeroconf._tcp";
 

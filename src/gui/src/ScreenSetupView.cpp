@@ -237,6 +237,9 @@ void ScreenSetupView::startDrag(Qt::DropActions)
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 void ScreenSetupView::initViewItemOption(QStyleOptionViewItem *option) const
 {
+    // the defaults first (font, palette, state, icon size), as viewOptions()
+    // does with Qt 5: they were left unset
+    QTableView::initViewItemOption(option);
     option->showDecorationSelected = true;
     option->decorationPosition = QStyleOptionViewItem::Top;
     option->displayAlignment = Qt::AlignCenter;
