@@ -17,8 +17,6 @@
 #include "base/Log.h"
 #include "platform/PortalRemoteDesktop.h"
 
-#include <sys/un.h> // for EIS fd hack, remove
-#include <sys/socket.h> // for EIS fd hack, remove
 
 namespace qvkvm {
 
@@ -56,11 +54,6 @@ PortalRemoteDesktop::~PortalRemoteDesktop()
     g_object_unref(portal_);
 
     free(session_restore_token_);
-}
-
-gboolean PortalRemoteDesktop::timeout_handler()
-{
-    return true; // keep re-triggering
 }
 
 void PortalRemoteDesktop::reconnect(unsigned int timeout)
@@ -182,7 +175,8 @@ xdp_portal_create_remote_desktop_session_full(XdpPortal              *portal,
 
 gboolean PortalRemoteDesktop::init_remote_desktop_session()
 {
-    LOG_DEBUG("Setting up the RemoteDesktop session with restore token %s", session_restore_token_);
+    LOG_DEBUG("Setting up the RemoteDesktop session with restore token %s",
+              session_restore_token_ != nullptr ? session_restore_token_ : "(none)");
     xdp_portal_create_remote_desktop_session_full(
                 portal_,
                 static_cast<XdpDeviceType>(XDP_DEVICE_POINTER | XDP_DEVICE_KEYBOARD),

@@ -39,7 +39,6 @@ public:
 
 private:
     void glib_thread();
-    gboolean timeout_handler();
     gboolean init_remote_desktop_session();
     void cb_init_remote_desktop_session(GObject* object, GAsyncResult* res);
     void cb_session_started(GObject* object, GAsyncResult* res);

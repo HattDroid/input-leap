@@ -41,7 +41,6 @@ public:
 
 private:
     void glib_thread();
-    gboolean timeout_handler();
     gboolean init_input_capture_session();
     void cb_init_input_capture_session(GObject* object, GAsyncResult *res);
     void cb_set_pointer_barriers(GObject* object, GAsyncResult *res);

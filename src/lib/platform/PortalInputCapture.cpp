@@ -86,11 +86,6 @@ PortalInputCapture::~PortalInputCapture()
     g_object_unref(portal_);
 }
 
-gboolean PortalInputCapture::timeout_handler()
-{
-    return true; // keep re-triggering
-}
-
 int PortalInputCapture::fake_eis_fd()
 {
     auto path = std::getenv("LIBEI_SOCKET");
@@ -100,7 +95,7 @@ int PortalInputCapture::fake_eis_fd()
         return -1;
     }
 
-    auto sock = socket(AF_UNIX, SOCK_STREAM|SOCK_NONBLOCK, 0);
+    auto sock = socket(AF_UNIX, SOCK_STREAM|SOCK_NONBLOCK|SOCK_CLOEXEC, 0);
     if (sock < 0) {
         LOG_DEBUG("Cannot fake EIS socket: %s", strerror(errno));
         return -1;
@@ -240,9 +235,12 @@ gboolean PortalInputCapture::init_input_capture_session()
     return false;
 }
 
+// these are called before the session exists too (e.g. entering the screen
+// while the portal is still setting up): libportal asserts on a null session
+
 void PortalInputCapture::enable()
 {
-    if (!enabled_) {
+    if (!enabled_ && session_ != nullptr) {
         LOG_DEBUG("Enabling the InputCapture session");
         xdp_input_capture_session_enable(session_);
         enabled_ = true;
@@ -251,7 +249,7 @@ void PortalInputCapture::enable()
 
 void PortalInputCapture::disable()
 {
-    if (enabled_) {
+    if (enabled_ && session_ != nullptr) {
         LOG_DEBUG("Disabling the InputCapture session");
         xdp_input_capture_session_disable(session_);
         enabled_ = false;
@@ -260,6 +258,9 @@ void PortalInputCapture::disable()
 
 void PortalInputCapture::release()
 {
+    if (session_ == nullptr) {
+        return;
+    }
     LOG_DEBUG("Releasing InputCapture with activation id %d", activation_id_);
     xdp_input_capture_session_release(session_, activation_id_);
     is_active_ = false;
@@ -267,6 +268,9 @@ void PortalInputCapture::release()
 
 void PortalInputCapture::release(double x, double y)
 {
+    if (session_ == nullptr) {
+        return;
+    }
     LOG_DEBUG("Releasing InputCapture with activation id %d at (%.1f,%.1f)", activation_id_, x, y);
     xdp_input_capture_session_release_at(session_, activation_id_, x, y);
     is_active_ = false;
