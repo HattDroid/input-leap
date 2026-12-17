@@ -177,7 +177,6 @@ private:
 
     // sleep / wakeup support
     void watchSystemPowerThread();
-    static void testCanceled(CFRunLoopTimerRef timer, void*info);
     static void powerChangeCallback(void* refcon, io_service_t service,
                             natural_t messageType, void* messageArgument);
     void handlePowerChangeRequest(natural_t messageType,
