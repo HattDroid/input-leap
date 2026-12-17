@@ -45,6 +45,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 #include <WtsApi32.h>
+#include <ShlObj.h>
+#include <KnownFolders.h>
 
 #include <sddl.h>
 
@@ -156,13 +158,46 @@ static fs::path service_program_dir()
     return fs::path(name).parent_path();
 }
 
+// the profile folder the GUI passes: the console user's own, or the portable
+// folder.  the server or client, possibly running with the service's rights,
+// reads its settings there and writes to it (the screen saver restore note).
+static bool is_allowed_profile_dir(const std::string& value)
+{
+    std::vector<fs::path> allowed;
+    if (DataDirectories::portable()) {
+        allowed.push_back(DataDirectories::portable_dir());
+    }
+    HANDLE token = nullptr;
+    if (WTSQueryUserToken(WTSGetActiveConsoleSessionId(), &token)) {
+        PWSTR folder = nullptr;
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, token, &folder))) {
+            allowed.push_back(fs::path(folder) / "QuantumvKVM");
+        }
+        CoTaskMemFree(folder);
+        CloseHandle(token);
+    }
+
+    std::error_code ec;
+    const fs::path requested = fs::weakly_canonical(fs::u8path(value), ec);
+    if (ec) {
+        return false;
+    }
+    for (const auto& dir : allowed) {
+        const fs::path canonical = fs::weakly_canonical(dir, ec);
+        if (!ec && CompareStringOrdinal(requested.c_str(), -1, canonical.c_str(), -1, TRUE) == CSTR_EQUAL) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // the arguments the GUI passes (MainWindow::startCmdApp(); everything else
 // is in the settings file), and a few harmless ones.  others would have the
 // server or client, possibly running with the service's rights, write or
 // load files where the caller chose (--drop-dir, --plugin-dir, -l, which the
 // service didn't strip as it does --log) or lower its security
 // (--disable-client-cert-checking).
-static bool has_only_gui_arguments(const std::vector<std::string>& args)
+static bool has_only_gui_arguments(const std::vector<std::string>& args, bool check_profile)
 {
     static const char* const flags[] = {
         "-f", "--no-daemon", "--no-tray", "--ipc", "--settings", "--stop-on-desk-switch",
@@ -184,6 +219,10 @@ static bool has_only_gui_arguments(const std::vector<std::string>& args)
             continue;
         }
         if (is_one_of(args[i], with_value) && i + 1 < args.size()) {
+            if (check_profile && args[i] == "--profile-dir" && !is_allowed_profile_dir(args[i + 1])) {
+                LOG_ERR("refused profile folder for the server or client: %s", args[i + 1].c_str());
+                return false;
+            }
             ++i;
             continue;
         }
@@ -199,9 +238,9 @@ static bool has_only_gui_arguments(const std::vector<std::string>& args)
 // it, with the arguments the GUI uses: true if args[0] is one of them, which
 // it is then set to, so that the command built from args runs exactly that
 // program.
-static bool is_allowed_command(std::vector<std::string>& args)
+static bool is_allowed_command(std::vector<std::string>& args, bool check_profile)
 {
-    if (args.empty() || !has_only_gui_arguments(args)) {
+    if (args.empty() || !has_only_gui_arguments(args, check_profile)) {
         return false;
     }
     const fs::path dir = service_program_dir();
@@ -231,7 +270,10 @@ static std::string checked_command(const std::string& command)
     std::string copy = command;
     std::vector<std::string> args;
     ArgParser::splitCommandString(copy, args);
-    if (!is_allowed_command(args)) {
+    // (the profile isn't checked: the stored command was checked when it
+    // came, it is in a file only the service and administrators may write,
+    // and at startup nobody may be signed in yet to check it against)
+    if (!is_allowed_command(args, false)) {
         LOG_ERR("refused to start a command other than Quantum vKVM's server or client, as the GUI starts them: %s",
                 command.c_str());
         return {};
@@ -471,7 +513,7 @@ void DaemonApp::handle_ipc_message(const Event& e)
 
                 std::vector<std::string> argsArray;
                 ArgParser::splitCommandString(command, argsArray);
-                if (!is_allowed_command(argsArray)) {
+                if (!is_allowed_command(argsArray, true)) {
                     LOG_ERR("refused to start a command other than Quantum vKVM's server or client, as the GUI starts them: %s",
                             command.c_str());
                     break;
