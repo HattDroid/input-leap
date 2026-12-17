@@ -91,7 +91,7 @@ public:
     static void removeDoubleQuotes(std::string& arg);
     static const char** getArgv(std::vector<std::string>& argsArray);
     static std::string assembleCommand(std::vector<std::string>& argsArray,
-                                       std::string ignoreArg = "", int parametersRequired = 0);
+                                       const std::string& ignoreArg = std::string(), int parametersRequired = 0);
 
     static std::string parse_exename(const char* arg);
 

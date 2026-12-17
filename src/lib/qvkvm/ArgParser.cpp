@@ -166,7 +166,7 @@ ArgParser::parseServerArgs(ServerArgs& args, int argc, const char* const* argv)
                 throw XArgvParserError("unrecognized option `%s'", a.peek());
             }
         }
-    } catch (XArgvParserError e) {
+    } catch (const XArgvParserError& e) {
         LOG_PRINT("%s: %s" BYE, a.exename().c_str(), e.message.c_str(), a.exename().c_str());
         return false;
     }
@@ -224,13 +224,10 @@ ArgParser::parseClientArgs(ClientArgs& args, int argc, const char* const* argv)
         if (args.network_address.empty() && !args.m_shouldExit)
             throw XArgvParserError("a server address or name is required");
 
-    } catch (XArgvParserError e) {
+    } catch (const XArgvParserError& e) {
         LOG_PRINT("%s: %s" BYE, a.exename().c_str(), e.message.c_str(), a.exename().c_str());
         return false;
     }
-
-    if (args.m_shouldExit)
-        return true;
 
     return true;
 }
@@ -260,7 +257,7 @@ ArgParser::parseMSWindowsArg(ArgsBase& argsBase, Argv& argv)
 
 #if WINAPI_CARBON
 bool
-ArgParser::parseCarbonArg(ArgsBase& argsBase, Argv& argv)
+ArgParser::parseCarbonArg(ArgsBase&, Argv&)
 {
     // no options for carbon
     return false;
@@ -581,7 +578,7 @@ const char** ArgParser::getArgv(std::vector<std::string>& argsArray)
 }
 
 std::string ArgParser::assembleCommand(std::vector<std::string>& argsArray,
-                                       std::string ignoreArg, int parametersRequired)
+                                       const std::string& ignoreArg, int parametersRequired)
 {
     std::string result;
 
@@ -603,7 +600,7 @@ std::string ArgParser::assembleCommand(std::vector<std::string>& argsArray,
         }
 
         result.append(*it);
-        // add space to saperate args
+        // add space to separate args
         result.append(" ");
     }
 
