@@ -62,9 +62,8 @@ Thread::operator=(const Thread& thread)
 }
 
 void
-Thread::exit(void* result)
+Thread::exit(void*)
 {
-    (void) result;
     throw XThreadExit();
 }
 

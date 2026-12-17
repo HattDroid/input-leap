@@ -38,7 +38,8 @@
 
 namespace qvkvm {
 
-#define MAX_ERROR_SIZE 65535
+// (OpenSSL error strings fit in 256 bytes: this was 64 KiB on the stack)
+#define MAX_ERROR_SIZE 256
 
 static const std::size_t MAX_INPUT_BUFFER_SIZE = 1024 * 1024;
 
@@ -597,7 +598,7 @@ SecureSocket::checkResult(int status, int& retry)
                 LOG_ERR("eof violates ssl protocol");
             }
             else if (status == -1) {
-                // underlying socket I/O reproted an error
+                // underlying socket I/O reported an error
                 try {
                     ARCH->throwErrorOnSocket(getSocket());
                 }
@@ -791,7 +792,7 @@ MultiplexerJobStatus SecureSocket::serviceAccept(ISocketMultiplexerJob* job,
     };
 }
 
-void
+static void
 showCipherStackDesc(STACK_OF(SSL_CIPHER) * stack) {
     char msg[kMsgSize] = {};
     int i = 0;
@@ -825,14 +826,8 @@ SecureSocket::showSecureCipherInfo()
         showCipherStackDesc(sStack);
     }
 
-#if OPENSSL_VERSION_NUMBER < 0x10100000L
-	// m_ssl->m_ssl->session->ciphers is not forward compatible,
-	// In future release of OpenSSL, it's not visible,
-    STACK_OF(SSL_CIPHER) * cStack = m_ssl->m_ssl->session->ciphers;
-#else
-	// Use SSL_get_client_ciphers() for newer versions
-	STACK_OF(SSL_CIPHER) * cStack = SSL_get_client_ciphers(m_ssl->m_ssl);
-#endif
+    // (OpenSSL 1.1.1 or later is required)
+    STACK_OF(SSL_CIPHER) * cStack = SSL_get_client_ciphers(m_ssl->m_ssl);
 	if (cStack == nullptr) {
         LOG_DEBUG1("remote cipher list not available");
     }

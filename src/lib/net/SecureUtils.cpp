@@ -164,25 +164,20 @@ void generate_pem_self_signed_cert(const std::string& path)
     constexpr unsigned key_bits = 2048;
 
 #if OPENSSL_VERSION_NUMBER < 0x30000000L
+    // OpenSSL 1.1.1 (the oldest supported) to 3
     EVP_PKEY* private_key = EVP_PKEY_new();
     if (!private_key) {
         throw std::runtime_error("Could not allocate private key for certificate");
     }
-# if OPENSSL_VERSION_NUMBER < 0x00908000L
-    RSA* rsa = RSA_generate_key(key_bits, RSA_F4, nullptr, nullptr);
-    if (!rsa) {
-        throw std::runtime_error("Failed to generate RSA key");
-    }
-# else // OpenSSL ≥ 0.9.8 and < 3
     BIGNUM *bignum = BN_new();
     auto bignum_free = finally([bignum](){ BN_free(bignum); });
 
     RSA* rsa = RSA_new();
     if (!BN_set_word(bignum, RSA_F4) || !RSA_generate_key_ex(rsa, key_bits, bignum, nullptr)) {
         RSA_free(rsa);  // This is the only case where *rsa is not owned by *private_key
+        EVP_PKEY_free(private_key);  // (its free comes after this)
         throw std::runtime_error("Failed to generate RSA key");
     }
-# endif
     EVP_PKEY_assign_RSA(private_key, rsa);
 #else // OpenSSL ≥ 3
     EVP_PKEY* private_key = EVP_RSA_gen(key_bits);
