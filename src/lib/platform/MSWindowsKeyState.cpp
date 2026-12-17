@@ -1274,17 +1274,16 @@ MSWindowsKeyState::getGroups(GroupList& groups) const
 		LOG_DEBUG1("can't get keyboard layouts");
 		return false;
 	}
-	HKL* newLayouts = new HKL[newNumLayouts];
-	newNumLayouts = GetKeyboardLayoutList(newNumLayouts, newLayouts);
+	GroupList newLayouts(newNumLayouts);
+	newNumLayouts = GetKeyboardLayoutList(static_cast<int>(newLayouts.size()),
+	                                      newLayouts.data());
 	if (newNumLayouts == 0) {
 		LOG_DEBUG1("can't get keyboard layouts");
-		delete[] newLayouts;
 		return false;
 	}
 
-	groups.clear();
-	groups.insert(groups.end(), newLayouts, newLayouts + newNumLayouts);
-	delete[] newLayouts;
+	newLayouts.resize(newNumLayouts);
+	groups.swap(newLayouts);
 	return true;
 }
 
