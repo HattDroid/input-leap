@@ -1,13 +1,9 @@
 name: Build tests
 
-# Debug builds with the tests, on every push to master and every pull request.
-# Packages for a release are built by the Release workflow. A commit pushed
-# together with a release tag (v*) is built and tested by that workflow, so
-# here only FreeBSD, which it doesn't build, runs for it: not everything twice.
+# Debug builds with the tests, for pull requests and when run by hand
+# (Actions -> Build tests -> Run workflow).  Pushes are built by the Release
+# workflow, from the release tag pushed with them: one run per commit, not two.
 on:
-  push:
-    branches: [ master ]
-    paths-ignore: [ '**.md', 'doc/**', 'scripts/**', 'LICENSE', 'ChangeLog' ]
   pull_request:
     branches: [ master ]
     paths-ignore: [ '**.md', 'doc/**', 'scripts/**', 'LICENSE', 'ChangeLog' ]
@@ -27,27 +23,8 @@ env:
   DEBIAN_FRONTEND: noninteractive
 
 jobs:
-  # whether a release tag points at this commit
-  release:
-    name: Release tag
-    runs-on: ubuntu-latest
-    outputs:
-      tagged: ${{ steps.tag.outputs.tagged }}
-    steps:
-      - id: tag
-        run: |
-          tagged=false
-          if [ "$GITHUB_EVENT_NAME" = push ] &&
-             git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY" 'refs/tags/v*' | grep -q "^$GITHUB_SHA"; then
-            tagged=true
-            echo "a release tag points at $GITHUB_SHA: the Release workflow builds and tests it"
-          fi
-          echo "tagged=$tagged" >> "$GITHUB_OUTPUT"
-
   linux:
     name: ${{ matrix.name }}
-    needs: release
-    if: needs.release.outputs.tagged != 'true'
     runs-on: ubuntu-latest
     # images from Amazon's mirror of Docker Hub and the distributions' own
     # registries: pulls from Docker Hub once failed for every job at once
@@ -163,8 +140,6 @@ jobs:
 
   rpm:
     name: ${{ matrix.name }}
-    needs: release
-    if: needs.release.outputs.tagged != 'true'
     runs-on: ubuntu-latest
     # images from Amazon's mirror of Docker Hub and the distributions' own
     # registries: pulls from Docker Hub once failed for every job at once
@@ -245,8 +220,6 @@ jobs:
 
   windows:
     name: Windows
-    needs: release
-    if: needs.release.outputs.tagged != 'true'
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v7
@@ -321,8 +294,6 @@ jobs:
   # untested platforms: their failure does not fail the run
   macos:
     name: macOS
-    needs: release
-    if: needs.release.outputs.tagged != 'true'
     runs-on: macos-15-intel
     continue-on-error: true
     defaults:
@@ -359,9 +330,7 @@ jobs:
           path: qvkvm
           submodules: recursive
 
-      # the release's OpenSSL, cached on master: built here, a release of any
-      # tag finds it instead of building it (caches of a tag are seen only by
-      # that tag), and these runs keep it from expiring
+      # the same OpenSSL as the release, under the same cache key
       - name: Cache OpenSSL
         id: cache-openssl
         uses: actions/cache@v6

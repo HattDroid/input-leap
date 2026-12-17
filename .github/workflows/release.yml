@@ -19,6 +19,8 @@ name: Release
 # release's files by name, and that puts them after the tested ones.
 # Tested: the Windows installer and portable zip, and the Ubuntu and Debian packages.
 #
+# FreeBSD is only built, as a check: no package is made for it.
+#
 # When a build fails, its last error lines are shown as an annotation on the run.
 on:
   push:
@@ -47,6 +49,10 @@ on:
         default: true
       macos:
         description: 'macOS disk image (untested)'
+        type: boolean
+        default: true
+      freebsd:
+        description: 'FreeBSD build check (nothing published)'
         type: boolean
         default: true
 
@@ -492,6 +498,51 @@ jobs:
           msg=$( (grep -A12 'Undefined symbols' build.log | head -n 40; grep -iE 'error|failed|fatal' build.log | grep -v 'Werror' | tail -n 25; echo '--- last lines:'; tail -n 10 build.log) | tr -d '\r')
           msg=${msg//'%'/'%25'}; msg=${msg//$'\n'/'%0A'}
           echo "::error title=macOS build error::$msg"
+
+  # builds on FreeBSD to catch breakage there; no package, not published
+  freebsd:
+    name: FreeBSD
+    runs-on: ubuntu-latest
+    needs: prepare
+    if: github.event_name == 'push' || inputs.freebsd
+    continue-on-error: true
+    # the job had no limit but GitHub's 6 hours
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      # compiler cache: only the files that changed are compiled again.  it
+      # lives in the workspace, which is copied into the VM and back.
+      - name: Cache the compiler output
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: freebsd-ccache-${{ github.sha }}
+          restore-keys: freebsd-ccache-
+
+      - name: Build on FreeBSD
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1
+        with:
+          # keep the VM with its packages installed: Qt and the rest were
+          # installed again on every run.  a new image is made when this
+          # list changes.
+          cache-after-prepare: true
+          copyback: true
+          prepare: |
+            pkg install -y \
+                cmake-core pkgconf git avahi-libdns \
+                libSM libXinerama libXrandr libXtst libxkbcommon \
+                glib ninja qt6-base qt6-tools qt6-declarative ccache
+          run: |
+            git config --global --add safe.directory '*'
+            git submodule update --init --recursive
+            export CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=500M
+            # built outside the workspace, so it isn't copied back
+            cmake -S . -B /tmp/build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_UNITY_BUILD=1 \
+                  -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+                  -DQVKVM_BUILD_INSTALLER=OFF
+            cmake --build /tmp/build --parallel
+            ccache -s
 
   publish:
     name: Publish the release
