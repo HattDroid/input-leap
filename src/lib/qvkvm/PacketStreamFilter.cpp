@@ -131,12 +131,15 @@ std::uint32_t PacketStreamFilter::getSize() const
 bool
 PacketStreamFilter::isReadyNoLock() const
 {
-    return (m_size != 0 && m_buffer.getSize() >= m_size);
+    return (!m_formatError && m_size != 0 && m_buffer.getSize() >= m_size);
 }
 
 bool PacketStreamFilter::readPacketSize()
 {
     // note -- mutex_ must be locked on entry
+    if (m_formatError) {
+        return false;
+    }
 
     if (m_size == 0 && m_buffer.getSize() >= 4) {
         std::uint8_t buffer[4];
@@ -148,6 +151,11 @@ bool PacketStreamFilter::readPacketSize()
                   static_cast<std::uint32_t>(buffer[3]);
 
         if (m_size > PROTOCOL_MAX_MESSAGE_LENGTH) {
+            // the size was checked only when read: whatever came next was
+            // still buffered, up to the size announced (4 GiB), until the
+            // connection was closed
+            m_formatError = true;
+            m_buffer.pop(m_buffer.getSize());
             m_events->add_event(EventType::STREAM_INPUT_FORMAT_ERROR, get_event_target());
             return false;
         }
@@ -160,6 +168,14 @@ PacketStreamFilter::readMore()
 {
     // note if we have whole packet
     bool wasReady = isReadyNoLock();
+
+    if (m_formatError) {
+        // discard what comes until the connection is closed
+        char discard[4096];
+        while (getStream()->read(discard, sizeof(discard)) > 0) {
+        }
+        return false;
+    }
 
     // read more data
     char buffer[4096];

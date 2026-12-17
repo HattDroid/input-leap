@@ -495,6 +495,13 @@ Client::setupConnection()
                           [this](const auto& e){ handle_output_error(); });
     m_events->add_handler(EventType::STREAM_INPUT_SHUTDOWN, m_stream->get_event_target(),
                           [this](const auto& e){ handle_disconnected(); });
+    // a message larger than the protocol allows: the server handled this,
+    // the client didn't, and stayed connected to a stream it can't read
+    m_events->add_handler(EventType::STREAM_INPUT_FORMAT_ERROR, m_stream->get_event_target(),
+                          [this](const auto& e){
+                              LOG_ERR("the server sent a message that is too large");
+                              handle_disconnected();
+                          });
     m_events->add_handler(EventType::STREAM_OUTPUT_SHUTDOWN, m_stream->get_event_target(),
                           [this](const auto& e){ handle_disconnected(); });
     m_events->add_handler(EventType::SOCKET_STOP_RETRY, m_stream->get_event_target(),
@@ -545,6 +552,7 @@ Client::cleanupConnection()
         m_events->remove_handler(EventType::STREAM_INPUT_READY, m_stream->get_event_target());
         m_events->remove_handler(EventType::STREAM_OUTPUT_ERROR, m_stream->get_event_target());
         m_events->remove_handler(EventType::STREAM_INPUT_SHUTDOWN, m_stream->get_event_target());
+        m_events->remove_handler(EventType::STREAM_INPUT_FORMAT_ERROR, m_stream->get_event_target());
         m_events->remove_handler(EventType::STREAM_OUTPUT_SHUTDOWN, m_stream->get_event_target());
         m_events->remove_handler(EventType::SOCKET_DISCONNECTED, m_stream->get_event_target());
         m_events->remove_handler(EventType::SOCKET_STOP_RETRY, m_stream->get_event_target());

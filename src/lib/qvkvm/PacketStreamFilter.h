@@ -58,6 +58,8 @@ private:
     std::uint32_t m_size;
     StreamBuffer m_buffer;
     bool m_inputShutdown;
+    // a message too large was announced: nothing is read any more
+    bool m_formatError = false;
     IEventQueue* m_events;
 };
 
