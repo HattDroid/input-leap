@@ -70,12 +70,12 @@ std::string XWindowsClipboardTIFConverter::toIClipboard(const std::string& tiffd
     // check TIFF file header, verify if Big or Little Endian
     const std::uint8_t* rawTIFHeader = reinterpret_cast<const std::uint8_t*>(tiffdata.data());
 
-    // Prepare Tiff (BE)
+    // "II": little-endian TIFF
     if (rawTIFHeader[0] == 0x49 && rawTIFHeader[1] == 0x49 && rawTIFHeader[2] == 0x2a && rawTIFHeader[3] == 0x00) {
         return tiffdata;
     }
 
-    // Prepare Tiff (LE)
+    // "MM": big-endian TIFF
     if (rawTIFHeader[0] == 0x4D && rawTIFHeader[1] == 0x4D && rawTIFHeader[2] == 0x00 && rawTIFHeader[3] == 0x2a) {
         return tiffdata;
     }

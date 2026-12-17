@@ -67,7 +67,7 @@ std::string XWindowsClipboardWEBPConverter::toIClipboard(const std::string& webp
         return {};
     }
 
-    // check WEBPF file header, veirfy if Big or Little Endian
+    // check the WebP file header: "RIFF", the size, "WEBP"
     const std::uint8_t* rawWEBPHeader = reinterpret_cast<const std::uint8_t*>(webpdata.data());
 
     if (rawWEBPHeader[0] == 'R' && rawWEBPHeader[1] == 'I' && rawWEBPHeader[2] == 'F' && rawWEBPHeader[3] == 'F' &&
