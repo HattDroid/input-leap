@@ -37,6 +37,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <algorithm>
+#include <vector>
 
 #define SCROLL_LOCK_EXCLUDE_MASK 0xDFFF
 // To ignore scroll lock state for hotkeys, as it is used for alternate keyboard layout indication
@@ -606,7 +607,11 @@ std::uint32_t XWindowsScreen::registerHotKey(KeyID key, KeyModifierMask mask)
 			};
 
             XModifierKeymap* modKeymap = m_impl->XGetModifierMapping(m_display);
-			for (size_t j = 0; j < sizeof(s_hotKeyModifiers) /
+            // (null if the request fails: it was used anyway)
+            if (modKeymap == nullptr) {
+                err = true;
+            }
+			for (size_t j = 0; modKeymap != nullptr && j < sizeof(s_hotKeyModifiers) /
 									sizeof(s_hotKeyModifiers[0]) && !err; ++j) {
 				// skip modifier if not in mask
 				if ((mask & s_hotKeyModifiers[j]) == 0) {
@@ -677,7 +682,9 @@ std::uint32_t XWindowsScreen::registerHotKey(KeyID key, KeyModifierMask mask)
 					}
 				}
 			}
-            m_impl->XFreeModifiermap(modKeymap);
+            if (modKeymap != nullptr) {
+                m_impl->XFreeModifiermap(modKeymap);
+            }
 		}
 
 		// a non-modifier key must be insensitive to CapsLock, NumLock and
@@ -1022,6 +1029,10 @@ XWindowsScreen::openWindow() const
 							CWDontPropagate | CWEventMask |
 							CWOverrideRedirect | CWCursor,
 							&attr);
+	// the window holds its own reference: this one was never freed
+	if (attr.cursor != None) {
+		XFreeCursor(m_display, attr.cursor);
+	}
 	if (window == None) {
 		throw XScreenOpenFailure();
 	}
@@ -1739,7 +1750,9 @@ XWindowsScreen::ioErrorHandler(Display*)
 	// we'll pretend as if we won't exit so we try to make sure we
 	// don't access the display anymore.
 	LOG_CRIT("X display has unexpectedly disconnected");
-	s_screen->onError();
+	if (s_screen != nullptr) {
+		s_screen->onError();
+	}
 	return 0;
 }
 
@@ -1778,8 +1791,12 @@ XWindowsScreen::doSelectEvents(Window w) const
        // Avoid selecting PointerMotionMask unless some other client selected
        // it already.
        long mask = SubstructureNotifyMask;
+       // (the window can be gone already: its attributes were then read
+       // uninitialized)
        XWindowAttributes attr;
-       m_impl->XGetWindowAttributes(m_display, w, &attr);
+       if (m_impl->XGetWindowAttributes(m_display, w, &attr) == 0) {
+               return;
+       }
        if ((attr.all_event_masks & PointerMotionMask) == PointerMotionMask) {
                mask |= PointerMotionMask;
        }
@@ -1891,7 +1908,7 @@ void XWindowsScreen::warpCursorNoFlush(std::int32_t x, std::int32_t y)
 	assert(m_window != None);
 
 	// send an event that we can recognize before the mouse warp
-	XEvent eventBefore;
+	XEvent eventBefore = {};
 	eventBefore.type                = MotionNotify;
 	eventBefore.xmotion.display     = m_display;
 	eventBefore.xmotion.window      = m_window;
@@ -1923,8 +1940,8 @@ XWindowsScreen::updateButtons()
 {
 	// query the button mapping
     std::uint32_t numButtons = m_impl->XGetPointerMapping(m_display, nullptr, 0);
-	unsigned char* tmpButtons = new unsigned char[numButtons];
-    m_impl->XGetPointerMapping(m_display, tmpButtons, numButtons);
+	std::vector<unsigned char> tmpButtons(numButtons);
+    m_impl->XGetPointerMapping(m_display, tmpButtons.data(), numButtons);
 
 	// find the largest logical button id
 	unsigned char maxButton = 0;
@@ -1944,9 +1961,6 @@ XWindowsScreen::updateButtons()
     for (std::uint32_t i = 0; i < numButtons; ++i) {
         m_buttons[tmpButtons[i]] = i;
 	}
-
-	// clean up
-	delete[] tmpButtons;
 }
 
 bool
