@@ -47,20 +47,15 @@ static int (PASCAL FAR *getsockerror_winsock)(void);
 static int (PASCAL FAR *getsockopt_winsock)(SOCKET s, int level, int optname, void FAR * optval, int FAR *optlen);
 static u_short (PASCAL FAR *htons_winsock)(u_short v);
 static char FAR * (PASCAL FAR *inet_ntoa_winsock)(struct in_addr in);
-static unsigned long (PASCAL FAR *inet_addr_winsock)(const char FAR * cp);
 static int (PASCAL FAR *ioctl_winsock)(SOCKET s, int cmd, void FAR * data);
 static int (PASCAL FAR *listen_winsock)(SOCKET s, int backlog);
 static u_short (PASCAL FAR *ntohs_winsock)(u_short v);
 static int (PASCAL FAR *recv_winsock)(SOCKET s, void FAR * buf, int len, int flags);
-static int (PASCAL FAR *select_winsock)(int nfds, fd_set FAR *readfds, fd_set FAR *writefds, fd_set FAR *exceptfds, const struct timeval FAR *timeout);
 static int (PASCAL FAR *send_winsock)(SOCKET s, const void FAR * buf, int len, int flags);
 static int (PASCAL FAR *setsockopt_winsock)(SOCKET s, int level, int optname, const void FAR * optval, int optlen);
 static int (PASCAL FAR *shutdown_winsock)(SOCKET s, int how);
 static SOCKET (PASCAL FAR *socket_winsock)(int af, int type, int protocol);
-static struct hostent FAR * (PASCAL FAR *gethostbyaddr_winsock)(const char FAR * addr, int len, int type);
-static struct hostent FAR * (PASCAL FAR *gethostbyname_winsock)(const char FAR * name);
 static int (PASCAL FAR *WSACleanup_winsock)(void);
-static int (PASCAL FAR *WSAFDIsSet_winsock)(SOCKET, fd_set FAR * fdset);
 static WSAEVENT (PASCAL FAR *WSACreateEvent_winsock)(void);
 static BOOL (PASCAL FAR *WSACloseEvent_winsock)(WSAEVENT);
 static BOOL (PASCAL FAR *WSASetEvent_winsock)(WSAEVENT);
@@ -69,8 +64,6 @@ static int (PASCAL FAR *WSAEventSelect_winsock)(SOCKET, WSAEVENT, long);
 static DWORD (PASCAL FAR *WSAWaitForMultipleEvents_winsock)(DWORD, const WSAEVENT FAR*, BOOL, DWORD, BOOL);
 static int (PASCAL FAR *WSAEnumNetworkEvents_winsock)(SOCKET, WSAEVENT, LPWSANETWORKEVENTS);
 
-#undef FD_ISSET
-#define FD_ISSET(fd, set) WSAFDIsSet_winsock((SOCKET)(fd), (fd_set FAR *)(set))
 
 #define setfunc(var, name, type) var = (type)netGetProcAddress(module, #name)
 
@@ -156,14 +149,18 @@ ArchNetworkWinsock::initModule(HMODULE module)
 
     // startup network library
     WORD version = MAKEWORD(2 /*major*/, 2 /*minor*/);
-    WSADATA data;
+    WSADATA data = {};
     int err = startup(version, &data);
-    if (data.wVersion != version) {
-        throw XArchNetworkSupport(error_code_to_string_winsock(err));
-    }
+    // the error first: the data isn't filled in when it fails
     if (err != 0) {
-        // some other initialization error
         throwError(err);
+    }
+    if (data.wVersion != version) {
+        // started, so it must be cleaned up
+        int (PASCAL FAR *cleanup)(void);
+        setfunc(cleanup, WSACleanup, int (PASCAL FAR *)(void));
+        cleanup();
+        throw XArchNetworkSupport("winsock 2.2 is not available");
     }
 
     // get function addresses
@@ -176,20 +173,15 @@ ArchNetworkWinsock::initModule(HMODULE module)
     setfunc(getsockopt_winsock, getsockopt, int (PASCAL FAR *)(SOCKET s, int level, int optname, void FAR * optval, int FAR *optlen));
     setfunc(htons_winsock, htons, u_short (PASCAL FAR *)(u_short v));
     setfunc(inet_ntoa_winsock, inet_ntoa, char FAR * (PASCAL FAR *)(struct in_addr in));
-    setfunc(inet_addr_winsock, inet_addr, unsigned long (PASCAL FAR *)(const char FAR * cp));
     setfunc(ioctl_winsock, ioctlsocket, int (PASCAL FAR *)(SOCKET s, int cmd, void FAR *));
     setfunc(listen_winsock, listen, int (PASCAL FAR *)(SOCKET s, int backlog));
     setfunc(ntohs_winsock, ntohs, u_short (PASCAL FAR *)(u_short v));
     setfunc(recv_winsock, recv, int (PASCAL FAR *)(SOCKET s, void FAR * buf, int len, int flags));
-    setfunc(select_winsock, select, int (PASCAL FAR *)(int nfds, fd_set FAR *readfds, fd_set FAR *writefds, fd_set FAR *exceptfds, const struct timeval FAR *timeout));
     setfunc(send_winsock, send, int (PASCAL FAR *)(SOCKET s, const void FAR * buf, int len, int flags));
     setfunc(setsockopt_winsock, setsockopt, int (PASCAL FAR *)(SOCKET s, int level, int optname, const void FAR * optval, int optlen));
     setfunc(shutdown_winsock, shutdown, int (PASCAL FAR *)(SOCKET s, int how));
     setfunc(socket_winsock, socket, SOCKET (PASCAL FAR *)(int af, int type, int protocol));
-    setfunc(gethostbyaddr_winsock, gethostbyaddr, struct hostent FAR * (PASCAL FAR *)(const char FAR * addr, int len, int type));
-    setfunc(gethostbyname_winsock, gethostbyname, struct hostent FAR * (PASCAL FAR *)(const char FAR * name));
     setfunc(WSACleanup_winsock, WSACleanup, int (PASCAL FAR *)(void));
-    setfunc(WSAFDIsSet_winsock, __WSAFDIsSet, int (PASCAL FAR *)(SOCKET, fd_set FAR *));
     setfunc(WSACreateEvent_winsock, WSACreateEvent, WSAEVENT (PASCAL FAR *)(void));
     setfunc(WSACloseEvent_winsock, WSACloseEvent, BOOL (PASCAL FAR *)(WSAEVENT));
     setfunc(WSASetEvent_winsock, WSASetEvent, BOOL (PASCAL FAR *)(WSAEVENT));
@@ -752,7 +744,8 @@ ArchNetworkWinsock::nameToAddr(const std::string& name)
     hints.ai_family = AF_UNSPEC;
     int ret = -1;
 
-    std::lock_guard<std::mutex> lock(mutex_);
+    // (getaddrinfo() is thread safe: holding the lock over a name lookup,
+    // which can take seconds, stalled closing and copying sockets)
     if ((ret = getaddrinfo(name.c_str(), nullptr, &hints, &p)) != 0) {
         free(addr);
         throwNameError(ret);

@@ -458,7 +458,8 @@ ArchMiscWindows::wasLaunchedAsService()
         return false;
     }
 
-    return (name == SERVICE_LAUNCHER);
+    // (file names are not case sensitive)
+    return _stricmp(name.c_str(), SERVICE_LAUNCHER) == 0;
 }
 
 bool ArchMiscWindows::getParentProcessName(std::string &name)

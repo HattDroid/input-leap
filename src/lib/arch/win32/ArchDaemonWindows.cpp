@@ -348,9 +348,9 @@ ArchDaemonWindows::doRunDaemon(RunFunc run)
             }
             catch (...) {
                 lock.lock();
-                setStatusError(0);
+                // (reported by serviceMain(), which reports the error: the
+                // status after stopping is the last one sent)
                 m_serviceState = SERVICE_STOPPED;
-                setStatus(m_serviceState);
                 service_cv_.notify_all();
                 throw;
             }
@@ -524,23 +524,33 @@ ArchDaemonWindows::serviceMain(DWORD argc, LPTSTR* argvIn)
     }
 
     m_commandLine = commandLine;
+    DWORD failure = 0;
 
     try {
         // invoke daemon function
         m_daemonResult = m_daemonFunc(static_cast<int>(argc), argv);
     }
     catch (XArchDaemonRunFailed& e) {
-        setStatusError(e.m_result);
+        failure = e.m_result != 0 ? static_cast<DWORD>(e.m_result) : 1;
         m_daemonResult = -1;
     }
     catch (...) {
-        setStatusError(1);
+        failure = 1;
         m_daemonResult = -1;
     }
 
-    // we're going to exit now, so set status to stopped
-    m_serviceState = SERVICE_STOPPED;
-    setStatus(m_serviceState, 0, 10000);
+    // we're going to exit now, so set status to stopped: once, with the
+    // error if any (it was reported, then replaced by a stop with no error)
+    {
+        std::lock_guard<std::mutex> lock(service_mutex_);
+        m_serviceState = SERVICE_STOPPED;
+    }
+    if (failure != 0) {
+        setStatusError(failure);
+    }
+    else {
+        setStatus(SERVICE_STOPPED);
+    }
 }
 
 void WINAPI

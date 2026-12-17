@@ -51,7 +51,11 @@ ArchTaskBarWindows::ArchTaskBarWindows() :
 ArchTaskBarWindows::~ArchTaskBarWindows()
 {
     if (m_thread != nullptr) {
-        PostMessage(m_hwnd, WM_QUIT, 0, 0);
+        // (with no window the thread has ended: a null window posted the
+        // quit to this thread's own queue instead)
+        if (m_hwnd != nullptr) {
+            PostMessage(m_hwnd, WM_QUIT, 0, 0);
+        }
         ARCH->wait(m_thread, -1.0);
         ARCH->closeThread(m_thread);
     }
