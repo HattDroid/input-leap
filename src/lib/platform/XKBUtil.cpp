@@ -79,7 +79,9 @@ namespace qvkvm {
 struct codepair {
     KeySym                keysym;
     std::uint32_t ucs4;
-} s_keymap[] = {
+};
+// (internal and read-only: it was a writable global visible to the linker)
+static const codepair s_keymap[] = {
 { XK_Aogonek,                     0x0104 }, /* LATIN CAPITAL LETTER A WITH OGONEK */
 { XK_breve,                       0x02d8 }, /* BREVE */
 { XK_Lstroke,                     0x0141 }, /* LATIN CAPITAL LETTER L WITH STROKE */
