@@ -24,6 +24,7 @@
 #include "Ipc.h"
 #include <QMutex>
 #include <QByteArray>
+#include <cstdint>
 #include <cstring>
 
 #ifdef QVKVM_IPC_VERBOSE
@@ -70,8 +71,10 @@ void IpcReader::read()
             m_Buffer.clear();
             return;
         }
+        // (log lines are short: a bigger length was buffered for, up to 2 GB)
+        const int kMaxLength = 1024 * 1024;
         int len = bytesToInt(m_Buffer.constData() + 4, 4);
-        if (len < 0) {
+        if (len < 0 || len > kMaxLength) {
             IPC_LOG(std::cerr << "aborting, length invalid" << std::endl);
             m_Buffer.clear();
             return;
@@ -106,11 +109,13 @@ int IpcReader::bytesToInt(const char *buffer, int size)
               static_cast<unsigned char>(buffer[1]);
     }
     else if (size == 4) {
-        return
-            ((static_cast<unsigned char>(buffer[0])) << 24) +
-            ((static_cast<unsigned char>(buffer[1])) << 16) +
-            ((static_cast<unsigned char>(buffer[2])) << 8) +
-              static_cast<unsigned char>(buffer[3]);
+        // unsigned: shifting into the sign bit of an int is undefined
+        const std::uint32_t value =
+            (static_cast<std::uint32_t>(static_cast<unsigned char>(buffer[0])) << 24) |
+            (static_cast<std::uint32_t>(static_cast<unsigned char>(buffer[1])) << 16) |
+            (static_cast<std::uint32_t>(static_cast<unsigned char>(buffer[2])) << 8) |
+             static_cast<std::uint32_t>(static_cast<unsigned char>(buffer[3]));
+        return value > 0x7fffffffu ? -1 : static_cast<int>(value);
     }
     else {
         return 0;

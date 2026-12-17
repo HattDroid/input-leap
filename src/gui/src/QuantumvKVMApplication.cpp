@@ -21,6 +21,7 @@
 
 #include <QtCore>
 #include <QtGui>
+#include <QSessionManager>
 
 QuantumvKVMApplication* QuantumvKVMApplication::s_Instance = nullptr;
 
@@ -28,6 +29,12 @@ QuantumvKVMApplication::QuantumvKVMApplication(int& argc, char** argv) :
     QApplication(argc, argv)
 {
     s_Instance = this;
+#ifndef QT_NO_SESSIONMANAGER
+    // commitData() was a virtual of Qt 4 that Qt 5 and 6 never call: the
+    // settings weren't saved when the session ended with the GUI open
+    connect(this, &QGuiApplication::commitDataRequest, this,
+            [this](QSessionManager& manager) { commitData(manager); });
+#endif
 }
 
 QuantumvKVMApplication::~QuantumvKVMApplication() = default;
