@@ -810,9 +810,15 @@ ServerApp::mainLoop()
     Thread thread([this](){ run_events_loop(); });
 
     // wait until carbon loop is ready
-    OSXScreen* screen = dynamic_cast<OSXScreen*>(
-        server_screen_->getPlatformScreen());
-    screen->waitForCarbonLoop();
+    // (there's no screen while one is waiting to be retried, and with debug
+    // logging it is wrapped: either way the cast crashed)
+    IPlatformScreen* platform_screen = server_screen_ ? server_screen_->getPlatformScreen() : nullptr;
+    if (auto* wrapper = dynamic_cast<PlatformScreenLoggingWrapper*>(platform_screen)) {
+        platform_screen = wrapper->wrapped();
+    }
+    if (auto* screen = dynamic_cast<OSXScreen*>(platform_screen)) {
+        screen->waitForCarbonLoop();
+    }
 
     runCocoaApp();
 #else

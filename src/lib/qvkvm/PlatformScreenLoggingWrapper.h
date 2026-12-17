@@ -24,6 +24,9 @@ namespace qvkvm {
 class PlatformScreenLoggingWrapper : public IPlatformScreen
 {
 public:
+    //! The screen whose calls are logged
+    IPlatformScreen* wrapped() const { return screen_.get(); }
+
     PlatformScreenLoggingWrapper(std::unique_ptr<IPlatformScreen> screen);
 
     // IPlatformScreen

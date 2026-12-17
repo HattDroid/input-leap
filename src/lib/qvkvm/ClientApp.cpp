@@ -169,7 +169,7 @@ const char*
 ClientApp::daemonInfo() const
 {
 #if SYSAPI_WIN32
-    return "Allows another computer to share it's keyboard and mouse with this computer.";
+    return "Allows another computer to share its keyboard and mouse with this computer.";
 #elif SYSAPI_UNIX
     return "";
 #endif
@@ -203,8 +203,7 @@ void ClientApp::updateStatus(const std::string& msg)
 void
 ClientApp::resetRestartTimeout()
 {
-    // retry time can nolonger be changed
-    //s_retryTime = 0.0;
+    // the retry time doesn't change (see nextRestartTimeout())
 }
 
 
@@ -213,21 +212,6 @@ ClientApp::nextRestartTimeout()
 {
     // retry at a constant rate (Issue 52)
     return RETRY_TIME;
-
-    /*
-    // choose next restart timeout.  we start with rapid retries
-    // then slow down.
-    if (s_retryTime < 1.0) {
-    s_retryTime = 1.0;
-    }
-    else if (s_retryTime < 3.0) {
-    s_retryTime = 3.0;
-    }
-    else {
-    s_retryTime = 5.0;
-    }
-    return s_retryTime;
-    */
 }
 
 
@@ -332,9 +316,9 @@ Client* ClientApp::openClient(const std::string& name, const NetworkAddress& add
         m_events->add_handler(EventType::CLIENT_DISCONNECTED, client->get_event_target(),
                               [this](const auto& e) { handle_client_disconnected(); });
 
-    } catch (std::bad_alloc &ba) {
+    } catch (std::bad_alloc&) {
         delete client;
-        throw ba;
+        throw;
     }
 
     return client;
@@ -461,9 +445,15 @@ ClientApp::mainLoop()
     Thread thread([this](){ run_events_loop(); });
 
     // wait until carbon loop is ready
-    OSXScreen* screen = dynamic_cast<OSXScreen*>(
-        m_clientScreen->getPlatformScreen());
-    screen->waitForCarbonLoop();
+    // (there's no screen while one is waiting to be retried, and with debug
+    // logging it is wrapped: either way the cast crashed)
+    IPlatformScreen* platform_screen = m_clientScreen ? m_clientScreen->getPlatformScreen() : nullptr;
+    if (auto* wrapper = dynamic_cast<PlatformScreenLoggingWrapper*>(platform_screen)) {
+        platform_screen = wrapper->wrapped();
+    }
+    if (auto* screen = dynamic_cast<OSXScreen*>(platform_screen)) {
+        screen->waitForCarbonLoop();
+    }
 
     runCocoaApp();
 #else

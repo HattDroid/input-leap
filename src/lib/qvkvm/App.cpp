@@ -252,23 +252,15 @@ MinimalApp::~MinimalApp()
 }
 
 int
-MinimalApp::standardStartup(int argc, char** argv)
+MinimalApp::standardStartup(int, char**)
 {
-    (void) argc;
-    (void) argv;
-
-    return 0;
+return 0;
 }
 
 int
-MinimalApp::runInner(int argc, char** argv, ILogOutputter* outputter, StartupFunc startup)
+MinimalApp::runInner(int, char**, ILogOutputter*, StartupFunc)
 {
-    (void) argc;
-    (void) argv;
-    (void) outputter;
-    (void) startup;
-
-    return 0;
+return 0;
 }
 
 void
@@ -283,12 +275,9 @@ MinimalApp::mainLoop()
 }
 
 int
-MinimalApp::foregroundStartup(int argc, char** argv)
+MinimalApp::foregroundStartup(int, char**)
 {
-    (void) argc;
-    (void) argv;
-
-    return 0;
+return 0;
 }
 
 std::unique_ptr<Screen> MinimalApp::create_screen()
@@ -301,11 +290,9 @@ MinimalApp::loadConfig()
 {
 }
 
-bool MinimalApp::loadConfig(const std::string& pathname)
+bool MinimalApp::loadConfig(const std::string&)
 {
-    (void) pathname;
-
-    return false;
+return false;
 }
 
 const char*
@@ -321,10 +308,8 @@ MinimalApp::daemonName() const
 }
 
 void
-MinimalApp::parseArgs(int argc, const char* const* argv)
+MinimalApp::parseArgs(int, const char* const*)
 {
-    (void) argc;
-    (void) argv;
 }
 
 } // namespace qvkvm
