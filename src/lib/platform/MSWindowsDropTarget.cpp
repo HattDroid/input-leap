@@ -21,7 +21,7 @@
 #include "common/common.h"
 #include "common/win32/encoding_utilities.h"
 
-#include <stdio.h>
+#include <algorithm>
 #include <string>
 #include <vector>
 #include <Shlobj.h>
@@ -41,6 +41,9 @@ MSWindowsDropTarget::MSWindowsDropTarget() :
 
 MSWindowsDropTarget::~MSWindowsDropTarget()
 {
+    if (s_instance == this) {
+        s_instance = nullptr;
+    }
 }
 
 MSWindowsDropTarget&
@@ -125,12 +128,33 @@ getDropData(IDataObject* dataObject)
         if (dataObject->GetData(&fmtEtc, &stgMed) == S_OK) {
             // get data here
             const DROPFILES* dropFiles = static_cast<const DROPFILES*>(GlobalLock(stgMed.hGlobal));
+            // the data comes from another program: the name must start
+            // after the header and end inside the block
+            SIZE_T size = dropFiles != nullptr ? GlobalSize(stgMed.hGlobal) : 0;
+            bool valid = dropFiles != nullptr && size >= sizeof(DROPFILES) &&
+                         dropFiles->pFiles >= sizeof(DROPFILES) && dropFiles->pFiles < size;
+            if (valid) {
+                const BYTE* begin = reinterpret_cast<const BYTE*>(dropFiles) + dropFiles->pFiles;
+                const BYTE* end = reinterpret_cast<const BYTE*>(dropFiles) + size;
+                valid = false;
+                if (dropFiles->fWide) {
+                    for (const BYTE* p = begin; p + 1 < end; p += sizeof(wchar_t)) {
+                        if (*reinterpret_cast<const wchar_t*>(p) == L'\0') {
+                            valid = true;
+                            break;
+                        }
+                    }
+                }
+                else {
+                    valid = std::find(begin, end, 0) != end;
+                }
+            }
 
             // data object global handler contains:
             // DROPFILES, then the file names, each null terminated, from
             // the offset it gives (assumed to directly follow it before)
             // TODO: get multiple filenames
-            if (dropFiles != nullptr && dropFiles->fWide) {
+            if (valid && dropFiles->fWide) {
                 const wchar_t* wcData = reinterpret_cast<const wchar_t*>(
                     reinterpret_cast<const BYTE*>(dropFiles) + dropFiles->pFiles);
 
@@ -141,7 +165,7 @@ getDropData(IDataObject* dataObject)
                 std::string filename = win_wchar_to_utf8(wcData);
                 MSWindowsDropTarget::instance().setDraggingFilename(&filename[0]);
             }
-            else if (dropFiles != nullptr) {
+            else if (valid) {
                 // ANSI names, in the system code page: to UTF-8 as well
                 const char* name = reinterpret_cast<const char*>(dropFiles) + dropFiles->pFiles;
                 int length = MultiByteToWideChar(CP_ACP, 0, name, -1, nullptr, 0);
