@@ -25,6 +25,8 @@
 #include "common/DataDirectories.h"
 #include "base/Log.h"
 
+#include <atomic>
+
 #ifndef WM_MOUSEHWHEEL
 #define WM_MOUSEHWHEEL 0x020E
 #endif
@@ -44,13 +46,14 @@ static const DWORD      g_threadID = GetCurrentThreadId();
 static WindowsHookResource  g_hkMessage;
 static WindowsHookResource  g_hkKeyboard;
 static WindowsHookResource  g_hkMouse;
-static EHookMode        g_mode = kHOOK_DISABLE;
-static std::uint32_t g_zoneSides = 0;
-static std::int32_t g_zoneSize = 0;
-static std::int32_t g_xScreen = 0;
-static std::int32_t g_yScreen = 0;
-static std::int32_t g_wScreen = 0;
-static std::int32_t g_hScreen = 0;
+// set by the screen's thread, read by the hooks on the desk threads
+static std::atomic<EHookMode> g_mode{kHOOK_DISABLE};
+static std::atomic<std::uint32_t> g_zoneSides{0};
+static std::atomic<std::int32_t> g_zoneSize{0};
+static std::atomic<std::int32_t> g_xScreen{0};
+static std::atomic<std::int32_t> g_yScreen{0};
+static std::atomic<std::int32_t> g_wScreen{0};
+static std::atomic<std::int32_t> g_hScreen{0};
 static WPARAM            g_deadVirtKey = 0;
 static WPARAM            g_deadRelease = 0;
 static LPARAM            g_deadLParam = 0;
@@ -119,7 +122,7 @@ keyboardGetState(BYTE keys[256], DWORD vkCode, bool kf_up)
     // we don't pass through most keys so the event synchronous state
     // doesn't get updated.  we do that because certain modifier keys have
     // side effects, like alt and the windows key.
-    if (vkCode < 0 || vkCode >= 256) {
+    if (vkCode >= 256) {
         return;
     }
 
@@ -256,7 +259,7 @@ keyboardHookHandler(WPARAM wParam, LPARAM lParam)
         // state of the numlock key is.  we'll hard code the scan codes
         // instead.  hopefully this works across all keyboards.
         UINT sc = (lParam & 0x01ff0000u) >> 16;
-        if (menu &&
+        if ((menu & 0x80) != 0 &&
             (sc >= 0x47u && sc <= 0x52u && sc != 0x4au && sc != 0x4eu)) {
             return false;
         }
