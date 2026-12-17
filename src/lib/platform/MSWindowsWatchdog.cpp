@@ -35,6 +35,7 @@
 #include "common/Version.h"
 
 #include <sstream>
+#include <vector>
 #include <UserEnv.h>
 #include <Shellapi.h>
 
@@ -423,11 +424,37 @@ BOOL MSWindowsWatchdog::doStartProcessAsUser(std::string& command, HANDLE userTo
         CREATE_NO_WINDOW |
         CREATE_UNICODE_ENVIRONMENT;
 
+    // the child inherits only the write end of the output pipe: with every
+    // inheritable handle of the service it also got, for example, its log
+    // file, which the user could then write to
+    STARTUPINFOEX six;
+    ZeroMemory(&six, sizeof(six));
+    six.StartupInfo = si;
+    SIZE_T attributeSize = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &attributeSize);
+    std::vector<char> attributeBuffer(attributeSize);
+    auto attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attributeBuffer.data());
+    HANDLE inherited[] = { m_stdOutWrite };
+    bool haveAttributes = attributeSize != 0 &&
+        InitializeProcThreadAttributeList(attributes, 1, 0, &attributeSize);
+    if (haveAttributes) {
+        if (UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                      inherited, sizeof(inherited), nullptr, nullptr)) {
+            six.lpAttributeList = attributes;
+            six.StartupInfo.cb = sizeof(six);
+            creationFlags |= EXTENDED_STARTUPINFO_PRESENT;
+        }
+    }
+
     // re-launch in current active user session
     LOG_INFO("starting new process as privileged user");
     BOOL createRet = CreateProcessAsUser(userToken, nullptr, LPSTR(command.c_str()),
                                          sa, nullptr, TRUE, creationFlags,
-                                         environment, nullptr, &si, &m_processInfo);
+                                         environment, nullptr,
+                                         reinterpret_cast<LPSTARTUPINFO>(&six), &m_processInfo);
+    if (haveAttributes) {
+        DeleteProcThreadAttributeList(attributes);
+    }
 
     DestroyEnvironmentBlock(environment);
     CloseHandle(userToken);
