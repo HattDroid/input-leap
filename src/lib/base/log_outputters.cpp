@@ -130,12 +130,20 @@ SystemLogOutputter::~SystemLogOutputter()
 void
 SystemLogOutputter::open(const char* title)
 {
+    // once: SystemLogger opens it with the program's name, then inserting
+    // it in the log opens it again with the version string, which on unix
+    // replaced the name syslog shows (later calls to openlog() win)
+    if (opened_) {
+        return;
+    }
+    opened_ = true;
     ARCH->openLog(title);
 }
 
 void
 SystemLogOutputter::close()
 {
+    opened_ = false;
     ARCH->closeLog();
 }
 

@@ -119,6 +119,10 @@ public:
     void close() override;
     void show(bool showIfEmpty) override;
     bool write(ELevel level, const char* message) override;
+
+private:
+    // the first title is kept (see open())
+    bool opened_ = false;
 };
 
 //! Write log to system log only
