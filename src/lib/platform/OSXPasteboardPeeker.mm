@@ -31,10 +31,12 @@ getDraggedFileURL()
 		NSString* pbName = NSDragPboard;
 		NSPasteboard* pboard = [NSPasteboard pasteboardWithName:pbName];
 
+		// the first file only: a drag carries one file name.  each name was
+		// followed by @"\0", which is an empty string, so several files
+		// became one path that doesn't exist
 		NSArray* files = [pboard propertyListForType:NSFilenamesPboardType];
-		for (id file in files) {
-			[string appendString: (NSString*)file];
-			[string appendString: @"\0"];
+		if ([files count] > 0) {
+			[string appendString: (NSString*)[files objectAtIndex:0]];
 		}
 	}
 

@@ -51,13 +51,12 @@ private:
         reinterpret_cast<PortalRemoteDesktop*>(data)->cb_session_closed(session);
     }
 
-    int fake_eis_fd();
 
 private:
     EiScreen* screen_;
     IEventQueue* events_;
 
-    Thread* glib_thread_;
+    Thread* glib_thread_ = nullptr;
     GMainLoop* glib_main_loop_ = nullptr;
 
     XdpPortal* portal_ = nullptr;
