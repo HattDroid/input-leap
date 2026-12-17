@@ -240,10 +240,6 @@ Bool XWindowsImpl::XkbSelectEventDetails(Display* display,
 Bool XWindowsImpl::XRRQueryExtension(Display* display, int* event_base_return,
                                      int* error_base_return)
 {
-    (void) display;
-    (void) event_base_return;
-    (void) error_base_return;
-
     return ::XRRQueryExtension(display, event_base_return, error_base_return);
 }
 

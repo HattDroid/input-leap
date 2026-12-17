@@ -31,6 +31,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <map>
+#include <vector>
 
 namespace qvkvm {
 
@@ -69,9 +70,6 @@ XWindowsKeyState::~XWindowsKeyState()
 void
 XWindowsKeyState::init(Display* display, bool useXKB)
 {
-    (void) display;
-    (void) useXKB;
-
     XGetKeyboardControl(m_display, &m_keyboardState);
     if (useXKB) {
         m_xkb = m_impl->XkbGetMap(m_display,
@@ -335,22 +333,14 @@ XWindowsKeyState::updateKeysymMap(qvkvm::KeyMap& keyMap)
     }
 
     // it's more convenient to always have maxKeysyms KeySyms per key
-    {
-        KeySym* tmpKeysyms = new KeySym[maxKeysyms * numKeycodes];
-        for (int i = 0; i < numKeycodes; ++i) {
-            for (int j = 0; j < maxKeysyms; ++j) {
-                if (j < keysymsPerKeycode) {
-                    tmpKeysyms[maxKeysyms * i + j] =
-                        allKeysyms[keysymsPerKeycode * i + j];
-                }
-                else {
-                    tmpKeysyms[maxKeysyms * i + j] = NoSymbol;
-                }
-            }
+    std::vector<KeySym> keysymTable(static_cast<std::size_t>(maxKeysyms) * numKeycodes,
+                                    NoSymbol);
+    for (int i = 0; i < numKeycodes; ++i) {
+        for (int j = 0; j < maxKeysyms && j < keysymsPerKeycode; ++j) {
+            keysymTable[maxKeysyms * i + j] = allKeysyms[keysymsPerKeycode * i + j];
         }
-        m_impl->XFree(allKeysyms);
-        allKeysyms = tmpKeysyms;
     }
+    m_impl->XFree(allKeysyms);
 
     // get the buttons assigned to modifiers.  X11 does not predefine
     // the meaning of any modifiers except shift, caps lock, and the
@@ -370,15 +360,18 @@ XWindowsKeyState::updateKeysymMap(qvkvm::KeyMap& keyMap)
     // going to ignore all KeySyms except the first modifier KeySym,
     // which means button 1 above won't map to Meta, just Alt.
     std::map<KeyCode, unsigned int> modifierButtons;
+    // (null if the request fails: it was used anyway)
     XModifierKeymap* modifiers = m_impl->XGetModifierMapping(m_display);
-    for (unsigned int i = 0; i < 8; ++i) {
-        const KeyCode* buttons =
-            modifiers->modifiermap + i * modifiers->max_keypermod;
-        for (int j = 0; j < modifiers->max_keypermod; ++j) {
-            modifierButtons.insert(std::make_pair(buttons[j], i));
+    if (modifiers != nullptr) {
+        for (unsigned int i = 0; i < 8; ++i) {
+            const KeyCode* buttons =
+                modifiers->modifiermap + i * modifiers->max_keypermod;
+            for (int j = 0; j < modifiers->max_keypermod; ++j) {
+                modifierButtons.insert(std::make_pair(buttons[j], i));
+            }
         }
+        XFreeModifiermap(modifiers);
     }
-    XFreeModifiermap(modifiers);
     modifierButtons.erase(0);
 
     // Hack to deal with VMware.  When a VMware client grabs input the
@@ -398,7 +391,7 @@ XWindowsKeyState::updateKeysymMap(qvkvm::KeyMap& keyMap)
     // add entries for each keycode
     qvkvm::KeyMap::KeyItem item;
     for (int i = 0; i < numKeycodes; ++i) {
-        KeySym* keysyms = allKeysyms + maxKeysyms * i;
+        KeySym* keysyms = keysymTable.data() + maxKeysyms * i;
         KeyCode keycode = static_cast<KeyCode>(i + minKeycode);
         item.m_button   = static_cast<KeyButton>(keycode);
         item.m_client   = 0;
@@ -542,8 +535,6 @@ XWindowsKeyState::updateKeysymMap(qvkvm::KeyMap& keyMap)
             }
         }
     }
-
-    delete[] allKeysyms;
 }
 
 void
@@ -786,11 +777,9 @@ XWindowsKeyState::updateKeysymMapXKB(qvkvm::KeyMap& keyMap)
     keyMap.allowGroupSwitchDuringCompose();
 }
 
-void XWindowsKeyState::remapKeyModifiers(KeyID id, std::int32_t group,
+void XWindowsKeyState::remapKeyModifiers(KeyID, std::int32_t group,
                                          qvkvm::KeyMap::KeyItem& item, void* vself)
 {
-    (void) id;
-
     XWindowsKeyState* self = static_cast<XWindowsKeyState*>(vself);
     item.m_required  =
         self->mapModifiersFromX(XkbBuildCoreState(item.m_required, group));
@@ -831,7 +820,6 @@ XWindowsKeyState::hasModifiersXKB() const
 int
 XWindowsKeyState::getEffectiveGroup(KeyCode keycode, int group) const
 {
-    (void)keycode;
     // get effective group for key
     int numGroups = m_impl->do_XkbKeyNumGroups(m_xkb, keycode);
     if (group >= numGroups) {
