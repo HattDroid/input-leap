@@ -57,22 +57,6 @@ bool checkMacAssistiveDevices();
 
 int main(int argc, char* argv[])
 {
-#if (defined(WINAPI_XWINDOWS) || \
-    (defined(HAVE_LIBPORTAL_INPUTCAPTURE) || \
-    defined(HAVE_LIBPORTAL_SESSION_CONNECT_TO_EIS)))
-    const auto platformType = QGuiApplication::platformName();
-
-    if (platformType == "xcb") {
-        // We're running on X11, all good.
-        // Continue running.
-    } else if (platformType == "wayland") {
-        QMessageBox::information(nullptr, "Quantum vKVM",
-                                 "You are using Wayland. Quantum vKVM supports Wayland via `libei` "
-                                 "but not all desktop environment/window managers support our "
-                                 "implementation at this time. Therefore, your mileage may vary.");
-    }
-#endif
-
 #if defined(Q_OS_DARWIN) && QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
     /* Workaround for QTBUG-40332 - "High ping when QNetworkAccessManager is
        instantiated"; Qt 6 has no bearer polling */
@@ -86,6 +70,24 @@ int main(int argc, char* argv[])
 
 #if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
     app.setDesktopFileName(QStringLiteral("io.github.hattdroid.qvkvm"));
+#endif
+
+#if (defined(WINAPI_XWINDOWS) || \
+    (defined(HAVE_LIBPORTAL_INPUTCAPTURE) || \
+    defined(HAVE_LIBPORTAL_SESSION_CONNECT_TO_EIS)))
+    // (the platform is only known once the application object exists: read
+    // before it, the name was empty and the notice never showed)
+    const auto platformType = QGuiApplication::platformName();
+
+    if (platformType == "xcb") {
+        // We're running on X11, all good.
+        // Continue running.
+    } else if (platformType.startsWith(QLatin1String("wayland"))) {
+        QMessageBox::information(nullptr, "Quantum vKVM",
+                                 "You are using Wayland. Quantum vKVM supports Wayland via `libei` "
+                                 "but not all desktop environment/window managers support our "
+                                 "implementation at this time. Therefore, your mileage may vary.");
+    }
 #endif
 
 #if defined(Q_OS_MAC)
