@@ -313,6 +313,9 @@ BackupResult backup_old_config(const OldConfigSource& source)
                            .arg(QDir::toNativeSeparators(backup_path), out.errorString());
         return result;
     }
+    // it holds the old certificate's private key: with the default
+    // permissions every local user could read it
+    out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     const QByteArray data = zip.finish();
     if (out.write(data) != data.size() || !out.commit()) {
         result.error = tr("%1 could not be written: %2")

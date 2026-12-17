@@ -541,10 +541,10 @@ void MainWindow::checkFingerprint(const QString& line)
             ? qvkvm::DataDirectories::trusted_servers_ssl_fingerprints_path()
             : qvkvm::DataDirectories::trusted_clients_ssl_fingerprints_path();
 
-    auto db_dir = db_path.parent_path();
-    if (!qvkvm::fs::exists(db_dir)) {
-        qvkvm::fs::create_directories(db_dir);
-    }
+    // (the throwing version, from a log line handler, ended the GUI when the
+    // folder couldn't be made)
+    std::error_code ec;
+    qvkvm::fs::create_directories(db_path.parent_path(), ec);
 
     // We compare only SHA256 fingerprints, but show both SHA1 and SHA256 so that the users can
     // still verify fingerprints on old Quantum vKVM servers. This way the only time when we are
