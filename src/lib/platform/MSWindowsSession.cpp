@@ -60,8 +60,10 @@ MSWindowsSession::isProcessInSession(const char* name, PHANDLE process = nullptr
         throw std::runtime_error(error_code_to_string_windows(GetLastError()));
     }
 
-    // used to record process names for debug info
-    std::list<std::string> nameList;
+    // the names of the session's processes, for the debug log only: the
+    // watchdog checks often, and this was built every time
+    const bool logNames = CLOG->getFilter() >= kDEBUG;
+    std::string nameListJoin;
 
     // now just iterate until we can find winlogon.exe pid
     DWORD pid = 0;
@@ -85,8 +87,10 @@ MSWindowsSession::isProcessInSession(const char* name, PHANDLE process = nullptr
                 // only pay attention to processes in the active session
                 if (processSessionId == m_activeSessionId) {
 
-                    // store the names so we can record them for debug
-                    nameList.push_back(entry.szExeFile);
+                    if (logNames) {
+                        nameListJoin.append(entry.szExeFile);
+                        nameListJoin.append(", ");
+                    }
 
                     if (_stricmp(entry.szExeFile, name) == 0) {
                         pid = entry.th32ProcessID;
@@ -100,15 +104,10 @@ MSWindowsSession::isProcessInSession(const char* name, PHANDLE process = nullptr
         gotEntry = nextProcessEntry(snapshot, &entry);
     }
 
-    std::string nameListJoin;
-    for (auto it = nameList.begin();
-        it != nameList.end(); it++) {
-            nameListJoin.append(*it);
-            nameListJoin.append(", ");
+    if (logNames) {
+        LOG_DEBUG("processes in session %d: %s",
+            m_activeSessionId, nameListJoin.c_str());
     }
-
-    LOG_DEBUG("processes in session %d: %s",
-        m_activeSessionId, nameListJoin.c_str());
 
     if (pid) {
         if (process != nullptr) {
@@ -174,7 +173,7 @@ MSWindowsSession::nextProcessEntry(HANDLE snapshot, LPPROCESSENTRY32 entry)
 
             // only worry about error if it's not the end of the snapshot
             LOG_ERR("could not get next process entry");
-            throw std::runtime_error(error_code_to_string_windows(GetLastError()));
+            throw std::runtime_error(error_code_to_string_windows(err));
         }
     }
 
