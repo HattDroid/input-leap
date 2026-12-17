@@ -158,9 +158,6 @@ enum class EventType : std::uint32_t {
     */
     CLIENT_PROXY_UNKNOWN_FAILURE,
 
-    /// This event is sent when the server fails for some reason.
-    SERVER_ERROR,
-
     /** This event is sent when a client screen has connected.
         The event data an instance of ScreenConnectedInfo that indicates the connected screen.
     */
