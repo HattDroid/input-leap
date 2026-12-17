@@ -108,7 +108,7 @@ private:
     void throwNameError(int);
 
 private:
-    typedef std::list<WSAEVENT> EventList;
+    typedef std::list<WSAEVENT*> EventList;
 
     std::mutex mutex_;
     EventList m_unblockEvents;

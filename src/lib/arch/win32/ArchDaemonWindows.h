@@ -129,8 +129,6 @@ private:
     std::mutex service_mutex_;
     std::condition_variable service_cv_;
     DWORD m_serviceState = SERVICE_STOPPED;
-    bool m_serviceHandlerWaiting = false;
-    bool m_serviceRunning = false;
 
     DWORD m_daemonThreadID;
     DaemonFunc m_daemonFunc = nullptr;

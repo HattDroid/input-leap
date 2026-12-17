@@ -38,7 +38,6 @@ ArchTaskBarWindows* ArchTaskBarWindows::s_instance = nullptr;
 
 ArchTaskBarWindows::ArchTaskBarWindows() :
     m_ready(false),
-    m_result(0),
     m_thread(nullptr),
     m_hwnd(nullptr),
     m_taskBarRestart(0),

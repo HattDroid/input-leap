@@ -97,7 +97,6 @@ private:
     std::mutex mutex_;
     std::condition_variable cond_var_;
     bool m_ready;
-    int m_result;
     ArchThread m_thread;
 
     // child thread data

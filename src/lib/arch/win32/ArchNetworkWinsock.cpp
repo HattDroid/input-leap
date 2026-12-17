@@ -98,16 +98,21 @@ ArchNetworkWinsock::ArchNetworkWinsock() = default;
 
 ArchNetworkWinsock::~ArchNetworkWinsock()
 {
+    // the threads' unblock events: closed before winsock is cleaned up
+    // (they were deleted as void*, undefined, and never closed)
+    for (WSAEVENT* event : m_unblockEvents) {
+        if (s_networkModule != nullptr) {
+            WSACloseEvent_winsock(*event);
+        }
+        delete event;
+    }
+    m_unblockEvents.clear();
+
     if (s_networkModule != nullptr) {
         WSACleanup_winsock();
         ::FreeLibrary(s_networkModule);
-
         WSACleanup_winsock = nullptr;
         s_networkModule = nullptr;
-    }
-
-    for (auto it = m_unblockEvents.begin(); it != m_unblockEvents.end(); it++) {
-        delete *it;
     }
 }
 
