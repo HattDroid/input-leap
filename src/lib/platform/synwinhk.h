@@ -24,12 +24,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 
-#if defined(synwinhk_EXPORTS)
-#define CQVKVM_HOOK_API __declspec(dllexport)
-#else
-#define CQVKVM_HOOK_API __declspec(dllimport)
-#endif
-
 #define QVKVM_MSG_MARK            WM_APP + 0x0011    // mark id; <unused>
 #define QVKVM_MSG_KEY             WM_APP + 0x0012    // vk code; key data
 #define QVKVM_MSG_MOUSE_BUTTON    WM_APP + 0x0013    // button msg; <unused>
@@ -53,14 +47,5 @@ enum EHookMode {
     kHOOK_WATCH_JUMP_ZONE,
     kHOOK_RELAY_EVENTS
 };
-
-/* REMOVED ImmuneKeys for migration of synwinhk out of DLL
-
-typedef void            (*SetImmuneKeysFunc)(const DWORD*, std::size_t);
-
-// do not call setImmuneKeys() while the hooks are active!
-CQVKVM_HOOK_API void setImmuneKeys(const DWORD *list, std::size_t size);
-
-*/
 
 }

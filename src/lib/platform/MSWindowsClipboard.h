@@ -35,7 +35,6 @@ class IMSWindowsClipboardFacade;
 class MSWindowsClipboard : public IClipboard {
 public:
     MSWindowsClipboard(HWND window);
-    MSWindowsClipboard(HWND window, IMSWindowsClipboardFacade &facade);
     virtual ~MSWindowsClipboard();
 
     //! Empty clipboard without ownership
@@ -102,9 +101,6 @@ public:
 private:
     void clearConverters();
 
-    UINT convertFormatToWin32(EFormat) const;
-    HANDLE convertTextToWin32(const std::string& data) const;
-    std::string convertTextFromWin32(HANDLE) const;
 
     static UINT getOwnershipFormat();
 
