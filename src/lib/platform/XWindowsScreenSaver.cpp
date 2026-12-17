@@ -217,18 +217,26 @@ XWindowsScreenSaver::enable()
 void
 XWindowsScreenSaver::disable()
 {
+    // the settings to restore are saved only when not disabled already: a
+    // second call saved the disabled ones, and enable() left them off
+    const bool wasDisabled = m_disabled;
+
     // for xscreensaver
     m_disabled = true;
     updateDisableTimer();
 
     // use built-in X screen saver
-    m_impl->XGetScreenSaver(m_display, &m_timeout, &m_interval,
-                            &m_preferBlanking, &m_allowExposures);
+    if (!wasDisabled) {
+        m_impl->XGetScreenSaver(m_display, &m_timeout, &m_interval,
+                                &m_preferBlanking, &m_allowExposures);
+    }
     m_impl->XSetScreenSaver(m_display, 0, m_interval, m_preferBlanking,
                             m_allowExposures);
 
     // for DPMS
-    m_dpmsEnabled = isDPMSEnabled();
+    if (!wasDisabled) {
+        m_dpmsEnabled = isDPMSEnabled();
+    }
     enableDPMS(false);
 
     // FIXME -- now deactivate?
@@ -393,7 +401,7 @@ XWindowsScreenSaver::setXScreenSaverActive(bool activated)
 void
 XWindowsScreenSaver::sendXScreenSaverCommand(Atom cmd, long arg1, long arg2)
 {
-    XEvent event;
+    XEvent event = {};
     event.xclient.type         = ClientMessage;
     event.xclient.display      = m_display;
     event.xclient.window       = m_xscreensaverSink;
@@ -496,7 +504,7 @@ void XWindowsScreenSaver::handle_disable_timer()
 {
     // send fake mouse motion directly to xscreensaver
     if (m_xscreensaver != None) {
-        XEvent event;
+        XEvent event = {};
         event.xmotion.type         = MotionNotify;
         event.xmotion.display      = m_display;
         event.xmotion.window       = m_xscreensaver;

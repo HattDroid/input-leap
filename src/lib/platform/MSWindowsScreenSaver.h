@@ -72,6 +72,8 @@ private:
 
     BOOL m_wasEnabled = FALSE;
     bool m_wasSecure;
+    // between disable() and enable()
+    bool m_disabled = false;
     bool m_wasSecureAnInt;
 
     Thread* m_watch;

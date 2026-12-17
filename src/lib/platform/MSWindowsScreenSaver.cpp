@@ -158,6 +158,7 @@ MSWindowsScreenSaver::checkStarted(UINT msg, WPARAM wParam, LPARAM lParam)
 void
 MSWindowsScreenSaver::enable()
 {
+    m_disabled = false;
     SystemParametersInfo(SPI_SETSCREENSAVEACTIVE, m_wasEnabled, 0, 0);
 
     // restore password protection
@@ -178,6 +179,13 @@ MSWindowsScreenSaver::enable()
 void
 MSWindowsScreenSaver::disable()
 {
+    // a second call without enable() in between saved the disabled state,
+    // which enable() then restored
+    if (m_disabled) {
+        return;
+    }
+    m_disabled = true;
+
     SystemParametersInfo(SPI_GETSCREENSAVEACTIVE, 0, &m_wasEnabled, 0);
     SystemParametersInfo(SPI_SETSCREENSAVEACTIVE, FALSE, 0, 0);
 
