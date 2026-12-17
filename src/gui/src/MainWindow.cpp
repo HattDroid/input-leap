@@ -475,9 +475,12 @@ void MainWindow::updateFromLogLine(const QString &line)
 void MainWindow::checkConnected(const QString& line)
 {
     // TODO: implement ipc connection state messages to replace this hack.
-    if (line.contains("started server") ||
-        line.contains("connected to server") ||
-        line.contains("server status: active"))
+    // from the start of the line (they are logged without a prefix): text
+    // the other computer chooses, e.g. its certificate's subject, is logged
+    // inside other lines
+    if (line.startsWith(QLatin1String("started server")) ||
+        line.startsWith(QLatin1String("connected to server")) ||
+        line.startsWith(QLatin1String("server status: active")))
     {
         set_connection_state(AppConnectionState::CONNECTED);
 
