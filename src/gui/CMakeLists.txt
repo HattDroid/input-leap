@@ -167,9 +167,6 @@ else()
     qt_add_translation(QM_FILES ${TS_FILES} OPTIONS -silent)
 endif()
 
-# The following file includes X11 headers that later break Qt headers.
-set_source_files_properties("src/DisplayIsValid.cpp" PROPERTIES SKIP_UNITY_BUILD_INCLUSION TRUE)
-
 if (WIN32)
     set (GUI_RC_FILES res/win/QuantumvKVM.rc)
     set_property(SOURCE res/win/QuantumvKVM.rc PROPERTY COMPILE_FLAGS /nologo)

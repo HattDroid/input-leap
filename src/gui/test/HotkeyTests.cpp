@@ -28,8 +28,8 @@ struct TestAction
     std::vector<TestKey> keys;
     std::vector<std::string> type_screen_names;
     std::string screen_name;
-    Action::SwitchDirection switch_direction;
-    Action::LockCursorMode lock_cursor_mode;
+    Action::SwitchDirection switch_direction = Action::switchLeft;
+    Action::LockCursorMode lock_cursor_mode = Action::lockCursorToggle;
 
     static TestAction createKeyAction(Action::ActionType type, const std::vector<TestKey>& keys,
                                       const std::vector<std::string>& type_screen_names = {})
