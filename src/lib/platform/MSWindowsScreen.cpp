@@ -266,9 +266,6 @@ MSWindowsScreen::disable()
     if (m_isPrimary) {
         // disable hooks
         m_hook.setMode(kHOOK_DISABLE);
-
-        // enable special key sequences on win95 family
-        enableSpecialKeys(true);
     }
     else {
         // allow the system to enter power saving mode
@@ -298,9 +295,6 @@ MSWindowsScreen::enter()
 {
     m_desks->enter();
     if (m_isPrimary) {
-        // enable special key sequences on win95 family
-        enableSpecialKeys(true);
-
         // watch jump zones
         m_hook.setMode(kHOOK_WATCH_JUMP_ZONE);
 
@@ -357,9 +351,6 @@ void MSWindowsScreen::leave()
         // warp to center
         LOG_DEBUG1("warping cursor to center: %+d, %+d", m_xCenter, m_yCenter);
         warpCursor(m_xCenter, m_yCenter);
-
-        // disable special key sequences on win95 family
-        enableSpecialKeys(false);
 
         // all messages prior to now are invalid
         nextMark();
@@ -879,30 +870,6 @@ MSWindowsScreen::fakeAllKeysUp()
     updateForceShowCursor();
 }
 
-HCURSOR
-MSWindowsScreen::createBlankCursor() const
-{
-    // create a transparent cursor
-    int cw = GetSystemMetrics(SM_CXCURSOR);
-    int ch = GetSystemMetrics(SM_CYCURSOR);
-
-    std::uint8_t* cursorAND = new std::uint8_t[ch * ((cw + 31) >> 2)];
-    std::uint8_t* cursorXOR = new std::uint8_t[ch * ((cw + 31) >> 2)];
-    memset(cursorAND, 0xff, ch * ((cw + 31) >> 2));
-    memset(cursorXOR, 0x00, ch * ((cw + 31) >> 2));
-    HCURSOR c = CreateCursor(s_windowInstance, 0, 0, cw, ch, cursorAND, cursorXOR);
-    delete[] cursorXOR;
-    delete[] cursorAND;
-    return c;
-}
-
-void
-MSWindowsScreen::destroyCursor(HCURSOR cursor) const
-{
-    if (cursor != nullptr) {
-        DestroyCursor(cursor);
-    }
-}
 
 ATOM
 MSWindowsScreen::createWindowClass() const
@@ -1670,10 +1637,6 @@ void MSWindowsScreen::handle_fixes()
     }
 }
 
-void
-MSWindowsScreen::enableSpecialKeys(bool enable) const
-{
-}
 
 ButtonID
 MSWindowsScreen::mapButtonFromEvent(WPARAM msg, LPARAM button) const

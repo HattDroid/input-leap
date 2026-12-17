@@ -140,10 +140,7 @@ protected:
 
 private:
     // initialization and shutdown operations
-    HCURSOR createBlankCursor() const;
-    void destroyCursor(HCURSOR cursor) const;
     ATOM createWindowClass() const;
-    ATOM createDeskWindowClass(bool isPrimary) const;
     void destroyClass(ATOM windowClass) const;
     HWND createWindow(ATOM windowClass, const char* name) const;
     HWND createDropWindow(ATOM windowClass, const char* name) const;
@@ -194,11 +191,6 @@ private: // HACK
 
     // fix timer callback
     void handle_fixes();
-
-    // fix the clipboard viewer chain
-
-    // enable/disable special key combinations so we can catch/pass them
-    void enableSpecialKeys(bool) const;
 
     // map a button event to a button ID
     ButtonID mapButtonFromEvent(WPARAM msg, LPARAM button) const;
@@ -281,9 +273,6 @@ private:
     // used to discard queued messages that are no longer needed
     std::uint32_t m_mark;
     std::uint32_t m_markReceived;
-
-    // the main loop's thread id
-    DWORD m_threadID;
 
     // timer for periodically checking stuff that requires polling
     EventQueueTimer* m_fixTimer;
