@@ -70,7 +70,7 @@
          <item>
           <widget class="QPushButton" name="m_pButtonConfigureServer">
            <property name="text">
-            <string>&amp;Configure Server...</string>
+            <string>C&amp;onfigure Server...</string>
            </property>
           </widget>
          </item>
@@ -101,7 +101,7 @@
          <item>
           <widget class="QLabel" name="m_pLabelConfigurationFile">
            <property name="text">
-            <string>&amp;Configuration file:</string>
+            <string>Configuration &amp;file:</string>
            </property>
            <property name="buddy">
             <cstring>m_pLineEditConfigFile</cstring>

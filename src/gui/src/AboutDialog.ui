@@ -165,7 +165,7 @@ The InputLeap GUI is based on QSynergy by Volker Lanz.
      <item>
       <widget class="QPushButton" name="buttonOk">
        <property name="text">
-        <string>&amp;Ok</string>
+        <string>&amp;OK</string>
        </property>
       </widget>
      </item>

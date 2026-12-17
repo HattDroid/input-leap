@@ -29,8 +29,8 @@ AddClientDialog::AddClientDialog(const QString& clientName, QWidget* parent) :
 {
     ui_->setupUi(this);
 
-    ui_->m_pLabelHead->setText("A client wants to connect. "
-                    "Please choose a location for " + clientName + ".");
+    ui_->m_pLabelHead->setText(tr("A client wants to connect. "
+                                  "Please choose a location for %1.").arg(clientName));
 
     QIcon icon(":res/icons/64x64/video-display.png");
     QSize IconSize(32,32);

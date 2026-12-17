@@ -50,7 +50,7 @@ Besök vår webbplats för hjälp och information (symless.com).
     </message>
     <message>
         <location filename="res/AboutDialog.ui" line="163"/>
-        <source>&amp;Ok</source>
+        <source>&amp;OK</source>
         <translation>&amp;OK</translation>
     </message>
 </context>
@@ -156,8 +156,8 @@ Besök vår webbplats för hjälp och information (symless.com).
     <name>AddClientDialog</name>
     <message>
         <location filename="res/AddClientDialog.ui" line="20"/>
-        <source>Dialog</source>
-        <translation>Dialog</translation>
+        <source>New client</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="res/AddClientDialog.ui" line="35"/>
@@ -444,7 +444,7 @@ Klicka &quot;Ja&quot; för att automatiskt lita på fingeravtrycket i framtida a
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="190"/>
-        <source>&amp;Configuration file:</source>
+        <source>Configuration &amp;file:</source>
         <translation>&amp;Konfigurationsfil:</translation>
     </message>
     <message>
@@ -459,7 +459,7 @@ Klicka &quot;Ja&quot; för att automatiskt lita på fingeravtrycket i framtida a
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="159"/>
-        <source>&amp;Configure Server...</source>
+        <source>C&amp;onfigure Server...</source>
         <translation>&amp;Konfigurera server...</translation>
     </message>
     <message>

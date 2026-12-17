@@ -41,6 +41,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QFileDialog>
+#include <QFontDatabase>
 #include <QSaveFile>
 #include <QDesktopServices>
 #include <QRegularExpression>
@@ -138,6 +139,8 @@ MainWindow::MainWindow(QSettings& settings, AppConfig& appConfig) :
     setAttribute(Qt::WA_X11NetWmWindowTypeDialog, true);
 
     ui_->setupUi(this);
+    // the random art lines up only in a fixed-width font
+    ui_->label_sha256_randomart->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     setWindowIcon(QIcon(APP_LARGE_ICON));
     createMenuBar();
     loadSettings();

@@ -50,7 +50,7 @@ Besuchen Sie unsere Website für Hilfe und Info (symless.com).
     </message>
     <message>
         <location filename="res/AboutDialog.ui" line="163"/>
-        <source>&amp;Ok</source>
+        <source>&amp;OK</source>
         <translation>&amp;Ok</translation>
     </message>
 </context>
@@ -156,8 +156,8 @@ Besuchen Sie unsere Website für Hilfe und Info (symless.com).
     <name>AddClientDialog</name>
     <message>
         <location filename="res/AddClientDialog.ui" line="20"/>
-        <source>Dialog</source>
-        <translation>Dialog</translation>
+        <source>New client</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="res/AddClientDialog.ui" line="35"/>
@@ -299,7 +299,7 @@ Besuchen Sie unsere Website für Hilfe und Info (symless.com).
     <message>
         <location filename="src/MainWindow.cpp" line="1044"/>
         <source>Please drag the new client screen (%1) to the desired position on the grid.</source>
-        <translation>Bitte den Bildschirm des neuen Clients zur gewünschten Position auf dem Gitter ziehen.</translation>
+        <translation>Bitte den Bildschirm des neuen Clients (%1) zur gewünschten Position auf dem Gitter ziehen.</translation>
     </message>
     <message>
         <location filename="src/MainWindow.cpp" line="1147"/>
@@ -444,7 +444,7 @@ Um diesem Fingerabdruck bei zukünftigen Verbindeungen automatisch zu vertrauen,
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="190"/>
-        <source>&amp;Configuration file:</source>
+        <source>Configuration &amp;file:</source>
         <translation>&amp;Konfigurationsdatei:</translation>
     </message>
     <message>
@@ -459,7 +459,7 @@ Um diesem Fingerabdruck bei zukünftigen Verbindeungen automatisch zu vertrauen,
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="159"/>
-        <source>&amp;Configure Server...</source>
+        <source>C&amp;onfigure Server...</source>
         <translation>Server &amp;konfigurieren ...</translation>
     </message>
     <message>

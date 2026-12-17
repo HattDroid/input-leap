@@ -18,6 +18,7 @@
 #include "LogWindow.h"
 #include "ui_LogWindow.h"
 #include <QDateTime>
+#include <QFontDatabase>
 
 #include <QTextDocument>
 #include <QTimer>
@@ -43,6 +44,9 @@ LogWindow::LogWindow(QWidget *parent) :
     // repeatedly until Quantum vKVM is finished
     setAttribute(Qt::WA_DeleteOnClose, false);
     ui_->setupUi(this);
+    // the system's fixed-width font: "Courier" isn't installed everywhere,
+    // and its stand-in can be a proportional font
+    ui_->m_pLogOutput->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
 
     // purge old log entries from the log window once 10,000 lines have been reached.
     // This caps the memory use around 40 to 50MB

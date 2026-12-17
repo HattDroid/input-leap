@@ -50,7 +50,7 @@ Pre pomoc a ďalšie informácie navštívte našu webovú stránku (symless.com
     </message>
     <message>
         <location filename="res/AboutDialog.ui" line="163"/>
-        <source>&amp;Ok</source>
+        <source>&amp;OK</source>
         <translation>&amp;Ok</translation>
     </message>
 </context>
@@ -156,8 +156,8 @@ Pre pomoc a ďalšie informácie navštívte našu webovú stránku (symless.com
     <name>AddClientDialog</name>
     <message>
         <location filename="res/AddClientDialog.ui" line="20"/>
-        <source>Dialog</source>
-        <translation>Dialógové okno</translation>
+        <source>New client</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="res/AddClientDialog.ui" line="35"/>
@@ -444,7 +444,7 @@ Ak chcete automaticky dôverovať tomuto otlačku pri ďalších spojeniach, kli
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="190"/>
-        <source>&amp;Configuration file:</source>
+        <source>Configuration &amp;file:</source>
         <translation>Sú&amp;bor s konfiguráciou:</translation>
     </message>
     <message>
@@ -459,7 +459,7 @@ Ak chcete automaticky dôverovať tomuto otlačku pri ďalších spojeniach, kli
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="159"/>
-        <source>&amp;Configure Server...</source>
+        <source>C&amp;onfigure Server...</source>
         <translation>&amp;Konfigurovať server...</translation>
     </message>
     <message>

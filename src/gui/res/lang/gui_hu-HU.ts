@@ -50,7 +50,7 @@ A grafikus felületet Volker Lanz QSynergy alkalmazása alapján készült.
     </message>
     <message>
         <location filename="res/AboutDialog.ui" line="163"/>
-        <source>&amp;Ok</source>
+        <source>&amp;OK</source>
         <translation>&amp;Rendben</translation>
     </message>
 </context>
@@ -156,7 +156,7 @@ A grafikus felületet Volker Lanz QSynergy alkalmazása alapján készült.
     <name>AddClientDialog</name>
     <message>
         <location filename="res/AddClientDialog.ui" line="20"/>
-        <source>Dialog</source>
+        <source>New client</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -444,7 +444,7 @@ A jövőbeni kapcsolódási kísérletek automatikus jóváhagyáshoz kattintson
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="190"/>
-        <source>&amp;Configuration file:</source>
+        <source>Configuration &amp;file:</source>
         <translation>&amp;Elérési útvonal:</translation>
     </message>
     <message>
@@ -459,7 +459,7 @@ A jövőbeni kapcsolódási kísérletek automatikus jóváhagyáshoz kattintson
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="159"/>
-        <source>&amp;Configure Server...</source>
+        <source>C&amp;onfigure Server...</source>
         <translation>Ki&amp;szolgáló konfigurálása...</translation>
     </message>
     <message>

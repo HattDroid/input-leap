@@ -40,7 +40,7 @@ Visit our website for help and info (symless.com).
     </message>
     <message>
         <location filename="res/AboutDialog.ui" line="163"/>
-        <source>&amp;Ok</source>
+        <source>&amp;OK</source>
         <translation type="finished">Ok</translation>
     </message>
 </context>
@@ -146,7 +146,7 @@ Visit our website for help and info (symless.com).
     <name>AddClientDialog</name>
     <message>
         <location filename="res/AddClientDialog.ui" line="20"/>
-        <source>Dialog</source>
+        <source>New client</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -424,7 +424,7 @@ To automatically trust this fingerprint for future connections, click Yes. To re
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="190"/>
-        <source>&amp;Configuration file:</source>
+        <source>Configuration &amp;file:</source>
         <translation type="finished">Seadete fail:</translation>
     </message>
     <message>
@@ -439,7 +439,7 @@ To automatically trust this fingerprint for future connections, click Yes. To re
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="159"/>
-        <source>&amp;Configure Server...</source>
+        <source>C&amp;onfigure Server...</source>
         <translation type="finished">Serveri seadistamine...</translation>
     </message>
     <message>

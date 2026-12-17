@@ -46,7 +46,7 @@ Quantum vKVM の GUI のベースは QSynergy で、これは Volker Lanz 開発
     </message>
     <message>
         <location filename="res/AboutDialog.ui" line="163"/>
-        <source>&amp;Ok</source>
+        <source>&amp;OK</source>
         <translation>OK(&amp;O)</translation>
     </message>
 </context>
@@ -157,8 +157,8 @@ Quantum vKVM の GUI のベースは QSynergy で、これは Volker Lanz 開発
     <name>AddClientDialog</name>
     <message>
         <location filename="res/AddClientDialog.ui" line="20"/>
-        <source>Dialog</source>
-        <translation>ダイアログ</translation>
+        <source>New client</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="res/AddClientDialog.ui" line="35"/>
@@ -450,7 +450,7 @@ To automatically trust this fingerprint for future connections, click Yes. To re
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="190"/>
-        <source>&amp;Configuration file:</source>
+        <source>Configuration &amp;file:</source>
         <translation type="unfinished">構成ファイル:(&amp;C):</translation>
     </message>
     <message>
@@ -465,7 +465,7 @@ To automatically trust this fingerprint for future connections, click Yes. To re
     </message>
     <message>
         <location filename="res/MainWindow.ui" line="159"/>
-        <source>&amp;Configure Server...</source>
+        <source>C&amp;onfigure Server...</source>
         <translation>サーバーの構成設定(&amp;C)...</translation>
     </message>
     <message>

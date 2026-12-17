@@ -301,22 +301,6 @@
  <resources/>
  <connections>
   <connection>
-   <sender>m_pGroupType</sender>
-   <signal>toggled(bool)</signal>
-   <receiver>keySequenceWidget</receiver>
-   <slot>setDisabled(bool)</slot>
-   <hints>
-    <hint type="sourcelabel">
-     <x>104</x>
-     <y>194</y>
-    </hint>
-    <hint type="destinationlabel">
-     <x>110</x>
-     <y>132</y>
-    </hint>
-   </hints>
-  </connection>
-  <connection>
    <sender>m_pRadioSwitchInDirection</sender>
    <signal>toggled(bool)</signal>
    <receiver>keySequenceWidget</receiver>

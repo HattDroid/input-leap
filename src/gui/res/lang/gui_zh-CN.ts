@@ -21,7 +21,7 @@
     </message>
     <message>
         <location filename="../../src/AboutDialog.ui" line="194"/>
-        <source>&amp;Ok</source>
+        <source>&amp;OK</source>
         <translation>确定(&amp;O)</translation>
     </message>
     <message>
@@ -158,7 +158,7 @@ Quantum vKVM GUI 基于 Volker Lanz 制作的 QSynergy.
     <name>AddClientDialog</name>
     <message>
         <location filename="../../src/AddClientDialog.ui" line="20"/>
-        <source>Dialog</source>
+        <source>New client</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -438,7 +438,7 @@ To automatically trust this fingerprint for future connections, click Yes. To re
     </message>
     <message>
         <location filename="../../src/MainWindow.ui" line="139"/>
-        <source>&amp;Configuration file:</source>
+        <source>Configuration &amp;file:</source>
         <translation>配置文件：</translation>
     </message>
     <message>
@@ -453,7 +453,7 @@ To automatically trust this fingerprint for future connections, click Yes. To re
     </message>
     <message>
         <location filename="../../src/MainWindow.ui" line="108"/>
-        <source>&amp;Configure Server...</source>
+        <source>C&amp;onfigure Server...</source>
         <translation>设置服务端(&amp;C)…</translation>
     </message>
     <message>

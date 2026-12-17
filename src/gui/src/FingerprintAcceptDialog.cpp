@@ -19,6 +19,8 @@
 #include "ui_FingerprintAcceptDialog.h"
 #include "net/SecureUtils.h"
 
+#include <QFontDatabase>
+
 FingerprintAcceptDialog::FingerprintAcceptDialog(QWidget *parent,
                                                  AppRole type,
                                                  const qvkvm::FingerprintData& fingerprint_sha1,
@@ -27,6 +29,10 @@ FingerprintAcceptDialog::FingerprintAcceptDialog(QWidget *parent,
     ui_{std::make_unique<Ui::FingerprintAcceptDialog>()}
 {
     ui_->setupUi(this);
+    // the random art lines up only in a fixed-width font
+    QFont art_font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    art_font.setBold(true);
+    ui_->label_sha256_fingerprint_randomart->setFont(art_font);
 
     if (type == AppRole::Server) {
         ui_->label_sha1->hide();
