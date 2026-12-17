@@ -42,8 +42,8 @@
 namespace qvkvm {
 
 AppUtilWindows::AppUtilWindows(IEventQueue* events) :
-    m_events(events),
-    m_exitMode(kExitModeNormal)
+    m_exitMode(kExitModeNormal),
+    m_events(events)
 {
     if (SetConsoleCtrlHandler((PHANDLER_ROUTINE)consoleHandler, TRUE) == FALSE)
     {
@@ -63,6 +63,9 @@ AppUtilWindows::AppUtilWindows(IEventQueue* events) :
 
 AppUtilWindows::~AppUtilWindows()
 {
+    // (left installed, a Ctrl+C while the program finished went to an event
+    // queue that may be gone)
+    SetConsoleCtrlHandler((PHANDLER_ROUTINE)consoleHandler, FALSE);
     if (m_stopWait != nullptr) {
         // waits for a callback still running
         UnregisterWaitEx(m_stopWait, INVALID_HANDLE_VALUE);
@@ -153,7 +156,7 @@ AppUtilWindows::beforeAppExit()
     // that we can't see error messages).
     if (app().argsBase().m_pauseOnExit) {
         std::cout << "\n" << "press any key to exit...\n";
-        int c = _getch();
+        (void) _getch();
     }
 }
 

@@ -297,9 +297,9 @@ mainLoopStatic(int, const char**)
 }
 
 DaemonApp::DaemonApp() :
+    m_watchdog(nullptr),
     m_ipcServer(nullptr),
     m_ipcLogOutputter(nullptr),
-    m_watchdog(nullptr),
     m_events(nullptr),
     m_fileLogOutputter(nullptr)
 {
@@ -562,7 +562,13 @@ void DaemonApp::handle_ipc_message(const Event& e)
                     std::string logFilename;
                     if (argBase->m_logFile != nullptr) {
                         logFilename = std::string(argBase->m_logFile);
-                        ARCH->setting("LogFilename", logFilename);
+                        // (a failure here ended the service's main loop)
+                        try {
+                            ARCH->setting("LogFilename", logFilename);
+                        }
+                        catch (std::runtime_error& e) {
+                            LOG_ERR("failed to save LogFilename setting, %s", e.what());
+                        }
                         m_watchdog->setFileLogOutputter(m_fileLogOutputter);
                         command = ArgParser::assembleCommand(argsArray, "--log", 1);
                         LOG_DEBUG("removed log file argument and filename %s from command ", logFilename.c_str());
@@ -571,6 +577,14 @@ void DaemonApp::handle_ipc_message(const Event& e)
                         m_fileLogOutputter->setLogFilename(logFilename.c_str(), as_console_user);
                     } else {
                         m_watchdog->setFileLogOutputter(nullptr);
+                        // forget the user's file: the next start of the
+                        // service logged to it again
+                        try {
+                            ARCH->setting("LogFilename", std::string());
+                        }
+                        catch (std::runtime_error& e) {
+                            LOG_ERR("failed to save LogFilename setting, %s", e.what());
+                        }
                         // keep the service's own log going to its default
                         // file: an empty name stopped it from logging at all
                         logFilename = defaultLogFilename();
