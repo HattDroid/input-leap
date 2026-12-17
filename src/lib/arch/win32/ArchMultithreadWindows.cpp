@@ -314,7 +314,12 @@ ArchMultithreadWindows::testCancelThread()
     ArchThreadImpl* thread = nullptr;
     {
         std::lock_guard<std::mutex> lock(thread_mutex_);
-        thread = findNoRef(GetCurrentThreadId());
+        // (a thread not made here, e.g. a std::thread, can't be cancelled:
+        // findNoRef() made a record for it, never freed)
+        thread = findNoRefOrCreate(GetCurrentThreadId());
+    }
+    if (thread == nullptr) {
+        return;
     }
 
     // test cancel on thread

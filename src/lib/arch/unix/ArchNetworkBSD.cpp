@@ -568,7 +568,8 @@ ArchNetworkBSD::nameToAddr(const std::string& name)
     memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_UNSPEC;
 
-    std::lock_guard<std::mutex> lock(mutex_);
+    // (getaddrinfo() is thread safe: holding the lock over a name lookup,
+    // which can take seconds, stalled closing and copying sockets)
     if ((ret = getaddrinfo(name.c_str(), nullptr, &hints, &p)) != 0) {
         delete addr;
         throwNameError(ret);
@@ -599,8 +600,7 @@ ArchNetworkBSD::addrToName(ArchNetAddress addr)
 {
     assert(addr != nullptr);
 
-    // mutexed name lookup (ugh)
-    std::lock_guard<std::mutex> lock(mutex_);
+    // (getnameinfo() is thread safe)
     char host[1024];
     char service[20];
     int ret = getnameinfo(TYPED_ADDR(struct sockaddr, addr), addr->m_len, host,
@@ -621,16 +621,21 @@ ArchNetworkBSD::addrToString(ArchNetAddress addr)
     case kINET: {
         auto* ipAddr = TYPED_ADDR(struct sockaddr_in, addr);
 
-        std::lock_guard<std::mutex> lock(mutex_);
-        return inet_ntoa(ipAddr->sin_addr);
+        // inet_ntop(): inet_ntoa() returns a shared buffer
+        char strAddr[INET_ADDRSTRLEN];
+        if (inet_ntop(AF_INET, &ipAddr->sin_addr, strAddr, INET_ADDRSTRLEN) == nullptr) {
+            return "";
+        }
+        return strAddr;
     }
 
     case kINET6: {
         char strAddr[INET6_ADDRSTRLEN];
         auto* ipAddr = TYPED_ADDR(struct sockaddr_in6, addr);
 
-        std::lock_guard<std::mutex> lock(mutex_);
-        inet_ntop(AF_INET6, &ipAddr->sin6_addr, strAddr, INET6_ADDRSTRLEN);
+        if (inet_ntop(AF_INET6, &ipAddr->sin6_addr, strAddr, INET6_ADDRSTRLEN) == nullptr) {
+            return "";
+        }
         return strAddr;
     }
 

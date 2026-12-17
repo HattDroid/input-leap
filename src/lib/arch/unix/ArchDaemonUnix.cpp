@@ -51,7 +51,7 @@ ArchDaemonUnix::~ArchDaemonUnix()
 // In Mac OS X, fork()'d child processes can't use most APIs (the frameworks
 // that Quantum vKVM uses in fact prevent it and make the process just up and die),
 // so need to exec a copy of the program that doesn't fork so isn't limited.
-int
+static int
 execSelfNonDaemonized()
 {
     char** selfArgv = NXArgv;
@@ -67,7 +67,7 @@ execSelfNonDaemonized()
     return 1;
 }
 
-bool alreadyDaemonized() {
+static bool alreadyDaemonized() {
     return std::getenv("_QVKVM_DAEMONIZED") != nullptr;
 }
 

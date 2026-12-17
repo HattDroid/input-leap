@@ -334,6 +334,11 @@ ArchMultithreadPosix::testCancelThread()
         std::lock_guard<std::mutex> lock(m_threadMutex);
         thread = findNoRef(pthread_self());
     }
+    // a thread not made here (e.g. a std::thread) can't be cancelled: it
+    // was dereferenced as null
+    if (thread == nullptr) {
+        return;
+    }
 
     // test cancel on thread
     testCancelThreadImpl(thread);
