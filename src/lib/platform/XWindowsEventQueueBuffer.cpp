@@ -24,6 +24,9 @@
 
 #include <cerrno>
 #include <chrono>
+#include <cstring>
+#include <stdexcept>
+#include <string>
 #include <fcntl.h>
 #include <unistd.h>
 #include <poll.h>
@@ -43,8 +46,12 @@ XWindowsEventQueueBuffer::XWindowsEventQueueBuffer(IXWindowsImpl* impl,
 
     m_userEvent = m_impl->XInternAtom(m_display, "QVKVM_USER_EVENT", False);
     // set up for pipe hack
-    int result = pipe2(m_pipefd, O_NONBLOCK);
-    assert(result == 0);
+    // (close-on-exec: not for the programs we start; and not just asserted,
+    // a release build went on with whatever the descriptors held)
+    if (pipe2(m_pipefd, O_NONBLOCK | O_CLOEXEC) != 0) {
+        throw std::runtime_error(std::string("cannot create the event pipe: ") +
+                                 std::strerror(errno));
+    }
 }
 
 XWindowsEventQueueBuffer::~XWindowsEventQueueBuffer()
@@ -169,7 +176,8 @@ IEventQueueBuffer::Type XWindowsEventQueueBuffer::getEvent(Event& event, std::ui
 bool XWindowsEventQueueBuffer::addEvent(std::uint32_t dataID)
 {
     // prepare a message
-    XEvent xevent;
+    // zeroed: the fields not set here went to the X server uninitialized
+    XEvent xevent = {};
     xevent.xclient.type         = ClientMessage;
     xevent.xclient.window       = m_window;
     xevent.xclient.message_type = m_userEvent;
