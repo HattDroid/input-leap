@@ -316,6 +316,21 @@ int ServerConfig::numScreens() const
 
 int ServerConfig::autoAddScreen(const QString name)
 {
+    // the name comes from the network (zeroconf) and is written to the
+    // server's configuration: only a valid screen name, as in the screen
+    // dialog.  one with line breaks could add lines of its own to it.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    static const QRegularExpression valid_name(
+        QRegularExpression::anchoredPattern(QStringLiteral("[a-z0-9\\._-]{1,255}")),
+        QRegularExpression::CaseInsensitiveOption);
+    if (!valid_name.match(name).hasMatch()) {
+#else
+    static const QRegExp valid_name(QStringLiteral("[a-z0-9\\._-]{1,255}"), Qt::CaseInsensitive);
+    if (!valid_name.exactMatch(name)) {
+#endif
+        return kAutoAddScreenIgnore;
+    }
+
     int serverIndex = -1;
     int targetIndex = -1;
     if (!findScreenName(m_ServerName, serverIndex)) {
