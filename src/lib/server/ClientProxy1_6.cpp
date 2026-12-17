@@ -63,8 +63,6 @@ ClientProxy1_6::ClientProxy1_6(const std::string& name,
     m_events->add_handler(EventType::TIMER, this,
                           [this](const auto& e){ handle_flatline(); });
 
-    setHeartbeatRate(kHeartRate, kHeartRate * kHeartBeatsUntilDeath);
-
     get_conn().send_query_info_1_6();
 
     setHeartbeatRate(kKeepAliveRate, kKeepAliveRate * kKeepAlivesUntilDeath);
@@ -577,6 +575,14 @@ void ClientProxy1_6::keepAlive()
 void ClientProxy1_6::fileChunkReceived()
 {
     Server* server = getServer();
+    if (!server->isDragDropEnabled()) {
+        // read and dropped: it was kept in memory (up to the 2 GiB a file
+        // may have) only to be thrown away at the end
+        std::uint8_t mark = 0;
+        std::string content;
+        ProtocolUtil::readf(getStream(), kMsgDFileTransfer + 4, &mark, &content);
+        return;
+    }
     int result = FileChunk::assemble(getStream(), server->getReceivedFileData(),
                                      server->getExpectedFileSize());
 

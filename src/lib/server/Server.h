@@ -194,6 +194,9 @@ public:
     //! Return expected file data size
     size_t& getExpectedFileSize() { return m_expectedFileSize; }
 
+    //! Return true if drag and drop is on
+    bool isDragDropEnabled() const { return m_args.m_enableDragDrop; }
+
     //! Return received file data
     std::string& getReceivedFileData() { return m_receivedFileData; }
 

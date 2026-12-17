@@ -177,16 +177,9 @@ PrimaryClient::setClipboardDirty(ClipboardID id, bool dirty)
     m_clipboardDirty[id] = dirty;
 }
 
-void
-PrimaryClient::keyDown(KeyID key, KeyModifierMask mask, KeyButton button)
+void PrimaryClient::keyDown(KeyID, KeyModifierMask, KeyButton)
 {
-    if (m_fakeInputCount > 0) {
-// XXX -- don't forward keystrokes to primary screen for now
-        (void)key;
-        (void)mask;
-        (void)button;
-//        m_screen->keyDown(key, mask, button);
-    }
+    // ignore: keystrokes aren't forwarded to the primary screen
 }
 
 void PrimaryClient::keyRepeat(KeyID, KeyModifierMask, std::int32_t, KeyButton)
@@ -194,16 +187,9 @@ void PrimaryClient::keyRepeat(KeyID, KeyModifierMask, std::int32_t, KeyButton)
     // ignore
 }
 
-void
-PrimaryClient::keyUp(KeyID key, KeyModifierMask mask, KeyButton button)
+void PrimaryClient::keyUp(KeyID, KeyModifierMask, KeyButton)
 {
-    if (m_fakeInputCount > 0) {
-// XXX -- don't forward keystrokes to primary screen for now
-        (void)key;
-        (void)mask;
-        (void)button;
-//        m_screen->keyUp(key, mask, button);
-    }
+    // ignore: keystrokes aren't forwarded to the primary screen
 }
 
 void
@@ -239,19 +225,13 @@ PrimaryClient::screensaver(bool)
     // ignore
 }
 
-void PrimaryClient::sendDragInfo(std::uint32_t fileCount, const char* info, size_t size)
+void PrimaryClient::sendDragInfo(std::uint32_t, const char*, size_t)
 {
-    (void) fileCount;
-    (void) info;
-    (void) size;
-
     // ignore
 }
 
-void PrimaryClient::file_chunk_sending(const FileChunk& chunk)
+void PrimaryClient::file_chunk_sending(const FileChunk&)
 {
-    (void) chunk;
-
     // ignore
 }
 

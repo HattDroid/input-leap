@@ -945,6 +945,15 @@ ServerProxy::infoAcknowledgment()
 void
 ServerProxy::fileChunkReceived()
 {
+    if (!m_client->isDragDropEnabled()) {
+        // read and dropped: it was kept in memory (up to the 2 GiB a file
+        // may have) only to be thrown away at the end
+        std::uint8_t mark = 0;
+        std::string content;
+        ProtocolUtil::readf(m_stream, kMsgDFileTransfer + 4, &mark, &content);
+        return;
+    }
+
     int result = FileChunk::assemble(
                     m_stream,
                     m_client->getReceivedFileData(),
