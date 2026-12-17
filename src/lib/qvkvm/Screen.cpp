@@ -352,8 +352,8 @@ Screen::isOnScreen() const
 bool
 Screen::isLockedToScreen() const
 {
-    // check for pressed mouse buttons
-    // HACK: commented out as it breaks new drag drop feature
+    // check for pressed mouse buttons.  with drag and drop the left button
+    // doesn't lock: a file is dragged to another screen with it held
     std::uint32_t buttonID = 0;
 
     if (m_screen->isAnyMouseButtonDown(buttonID)) {
