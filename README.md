@@ -89,6 +89,7 @@ Over 240 changes so far. The ones you are most likely to notice:
   cancelling dialogs, and Stop while connecting.
 
 The full list is in the [commit history](https://github.com/HattDroid/quantum-vkvm/commits/master).
+Every change since InputLeap, grouped with its commit ids: [doc/changes-from-inputleap.md](doc/changes-from-inputleap.md).
 
 ## Versions
 
