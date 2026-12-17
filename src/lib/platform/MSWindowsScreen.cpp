@@ -172,6 +172,8 @@ MSWindowsScreen::~MSWindowsScreen()
 {
     assert(s_screen != nullptr);
 
+    // it uses the drop window and the client
+    finishSendDragThread();
     disable();
     m_events->set_buffer(nullptr);
     m_events->remove_handler(EventType::SYSTEM, m_events->getSystemTarget());
@@ -382,7 +384,19 @@ void MSWindowsScreen::leave()
     forceShowCursor();
 
     if (isDraggingStarted() && !m_isPrimary) {
+        finishSendDragThread();
         m_sendDragThread = new Thread([this](){ send_drag_thread(); });
+    }
+}
+
+void MSWindowsScreen::finishSendDragThread()
+{
+    // (its waits are bounded: about half a second, then the file is handed
+    // to the client's own thread)
+    if (m_sendDragThread != nullptr) {
+        m_sendDragThread->wait(-1);
+        delete m_sendDragThread;
+        m_sendDragThread = nullptr;
     }
 }
 
@@ -1866,8 +1880,12 @@ MSWindowsScreen::fakeLocalKey(KeyButton button, bool press) const
     INPUT input = {};
     input.type = INPUT_KEYBOARD;
     input.ki.wVk =  m_keyState->mapButtonToVirtualKey(button);
-    DWORD pressFlag = press ? KEYEVENTF_EXTENDEDKEY : KEYEVENTF_KEYUP;
-    input.ki.dwFlags = pressFlag;
+    // the button is the scan code, with 0x100 for an extended key: the
+    // extended flag was set on every press and on no release, so the
+    // release of an extended key (right Ctrl or Alt, arrows...) didn't match
+    input.ki.wScan = static_cast<WORD>(button & 0xffu);
+    input.ki.dwFlags = (press ? 0 : KEYEVENTF_KEYUP) |
+                       ((button & 0x100u) != 0 ? KEYEVENTF_EXTENDEDKEY : 0);
     input.ki.time = 0;
     input.ki.dwExtraInfo = 0;
     SendInput(1,&input,sizeof(input));

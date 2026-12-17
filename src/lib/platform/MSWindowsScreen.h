@@ -321,7 +321,7 @@ private:
     HotKeyToIDMap m_hotKeyToIDMap;
 
     // map of button state
-    bool m_buttons[NumButtonIDs];
+    bool m_buttons[NumButtonIDs] = {};
 
     // the system shows the mouse cursor when an internal display count
     // is >= 0.  this count is maintained per application but there's
@@ -354,7 +354,10 @@ private:
     HWND m_dropWindow;
     const int m_dropWindowSize;
 
-    Thread* m_sendDragThread;
+    // sends a file dragged off this screen; joined before the next one and
+    // on destruction (it was never initialized, joined or freed)
+    Thread* m_sendDragThread = nullptr;
+    void finishSendDragThread();
 
     PrimaryKeyDownList m_primaryKeyDownList;
 };
