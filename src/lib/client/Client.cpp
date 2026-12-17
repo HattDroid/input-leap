@@ -151,7 +151,7 @@ Client::connect()
         // Priddy.
         m_serverAddress.resolve();
 
-        // m_serverAddress will be null if the hostname address is not reolved
+        // m_serverAddress will be null if the hostname address is not resolved
         if (m_serverAddress.getAddress() != nullptr) {
           // to help users troubleshoot, show server host name (issue: 60)
           LOG_NOTE("connecting to '%s': %s:%i",
@@ -279,7 +279,7 @@ Client::leave()
 void
 Client::setClipboard(ClipboardID id, const IClipboard* clipboard)
 {
-     m_screen->setClipboard(id, clipboard);
+    m_screen->setClipboard(id, clipboard);
     m_ownClipboard[id]  = false;
     m_sentClipboard[id] = false;
 }
@@ -301,30 +301,30 @@ Client::setClipboardDirty(ClipboardID, bool)
 void
 Client::keyDown(KeyID id, KeyModifierMask mask, KeyButton button)
 {
-     m_screen->keyDown(id, mask, button);
+    m_screen->keyDown(id, mask, button);
 }
 
 void Client::keyRepeat(KeyID id, KeyModifierMask mask, std::int32_t count, KeyButton button)
 {
-     m_screen->keyRepeat(id, mask, count, button);
+    m_screen->keyRepeat(id, mask, count, button);
 }
 
 void
 Client::keyUp(KeyID id, KeyModifierMask mask, KeyButton button)
 {
-     m_screen->keyUp(id, mask, button);
+    m_screen->keyUp(id, mask, button);
 }
 
 void
 Client::mouseDown(ButtonID id)
 {
-     m_screen->mouseDown(id);
+    m_screen->mouseDown(id);
 }
 
 void
 Client::mouseUp(ButtonID id)
 {
-     m_screen->mouseUp(id);
+    m_screen->mouseUp(id);
 }
 
 void Client::mouseMove(std::int32_t x, std::int32_t y)
@@ -345,7 +345,7 @@ void Client::mouseWheel(std::int32_t xDelta, std::int32_t yDelta)
 void
 Client::screensaver(bool activate)
 {
-     m_screen->screensaver(activate);
+    m_screen->screensaver(activate);
 }
 
 void
@@ -817,6 +817,10 @@ void Client::send_file_thread(const char* filename)
 
 void Client::sendDragInfo(std::uint32_t fileCount, std::string& info, size_t size)
 {
+    // (a drag that ends while not connected to the server)
+    if (m_server == nullptr) {
+        return;
+    }
     m_server->sendDragInfo(fileCount, info.c_str(), size);
 }
 
