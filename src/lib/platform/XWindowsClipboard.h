@@ -117,9 +117,6 @@ private:
                         getConverter(Atom target,
                             bool onlyIfNotAdded = false) const;
 
-    // convert target atom to clipboard format
-    EFormat getFormat(Atom target) const;
-
     // add a non-MULTIPLE request.  does not verify that the selection
     // was owned at the given time.  returns true if the conversion
     // could be performed, false otherwise.  in either case, the
@@ -349,8 +346,6 @@ private:
     Atom m_atomINCR;
     Atom m_atomMotifClipLock;
     Atom m_atomMotifClipHeader;
-    Atom m_atomMotifClipAccess;
-    Atom m_atomGDKSelection;
 };
 
 //! Clipboard format converter interface

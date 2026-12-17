@@ -70,10 +70,6 @@ XWindowsClipboard::XWindowsClipboard(IXWindowsImpl* impl, Display* display,
                                                 False);
     m_atomMotifClipHeader = m_impl->XInternAtom(m_display, "_MOTIF_CLIP_HEADER",
                                                 False);
-    m_atomMotifClipAccess = m_impl->XInternAtom(m_display,
-                                "_MOTIF_CLIP_LOCK_ACCESS_VALID", False);
-    m_atomGDKSelection    = m_impl->XInternAtom(m_display, "GDK_SELECTION",
-                                                False);
 
     // set selection atom based on clipboard id
     switch (id) {

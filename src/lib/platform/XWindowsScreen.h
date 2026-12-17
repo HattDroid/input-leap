@@ -173,7 +173,8 @@ private:
         int m_keycode;
         unsigned int m_mask;
     };
-    typedef std::set<bool> FilteredKeycodes;
+    // key codes (a set of bool, so any key matched any other)
+    typedef std::set<KeyCode> FilteredKeycodes;
     typedef std::vector<std::pair<int, unsigned int> > HotKeyList;
     typedef std::map<std::uint32_t, HotKeyList> HotKeyMap;
     typedef std::vector<std::uint32_t> HotKeyIDList;
