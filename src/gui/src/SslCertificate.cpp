@@ -56,6 +56,17 @@ void SslCertificate::generateCertificate()
         Q_EMIT info(tr("SSL certificate generated."));
     }
 
+#if !defined(Q_OS_WIN)
+    // the file holds the private key: one made by an older version, or
+    // imported from InputLeap or Barrier, may be readable by every local user
+    {
+        std::error_code ec;
+        qvkvm::fs::permissions(cert_path,
+                               qvkvm::fs::perms::owner_read | qvkvm::fs::perms::owner_write,
+                               qvkvm::fs::perm_options::replace, ec);
+    }
+#endif
+
     generate_fingerprint(cert_path);
 
     Q_EMIT generateFinished();
