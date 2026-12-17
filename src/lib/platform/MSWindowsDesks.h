@@ -196,13 +196,11 @@ private:
     class Desk {
     public:
         std::string m_name;
-        Thread* m_thread;
-        DWORD m_threadID;
-        DWORD m_targetID;
-        HDESK m_desk;
-        HWND m_window;
-        HWND m_foregroundWindow;
-        bool m_lowLevel;
+        Thread* m_thread = nullptr;
+        DWORD m_threadID = 0;
+        HDESK m_desk = nullptr;
+        HWND m_window = nullptr;
+        HWND m_foregroundWindow = nullptr;
     };
     typedef std::map<std::string, Desk*> Desks;
 

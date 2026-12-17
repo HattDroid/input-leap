@@ -28,8 +28,8 @@
 #include "base/IEventQueue.h"
 #include "base/EventQueueTimer.h"
 
+#include <cmath>
 #include <vector>
-#include <VersionHelpers.h>
 
 namespace qvkvm {
 
@@ -358,15 +358,12 @@ MSWindowsDesks::createBlankCursor() const
     // create a transparent cursor
     int cw = GetSystemMetrics(SM_CXCURSOR);
     int ch = GetSystemMetrics(SM_CYCURSOR);
-    std::uint8_t* cursorAND = new std::uint8_t[ch * ((cw + 31) >> 2)];
-    std::uint8_t* cursorXOR = new std::uint8_t[ch * ((cw + 31) >> 2)];
-    memset(cursorAND, 0xff, ch * ((cw + 31) >> 2));
-    memset(cursorXOR, 0x00, ch * ((cw + 31) >> 2));
-    HCURSOR c = CreateCursor(MSWindowsScreen::getWindowInstance(),
-                            0, 0, cw, ch, cursorAND, cursorXOR);
-    delete[] cursorXOR;
-    delete[] cursorAND;
-    return c;
+    // one bit per pixel, rows padded to a WORD
+    std::size_t size = static_cast<std::size_t>(ch) * (((cw + 15) >> 4) * 2);
+    std::vector<std::uint8_t> cursorAND(size, 0xff);
+    std::vector<std::uint8_t> cursorXOR(size, 0x00);
+    return CreateCursor(MSWindowsScreen::getWindowInstance(),
+                        0, 0, cw, ch, cursorAND.data(), cursorXOR.data());
 }
 
 void
@@ -471,12 +468,14 @@ void MSWindowsDesks::deskMouseMove(std::int32_t x, std::int32_t y) const
     // when using absolute positioning with mouse_event(),
     // the normalized device coordinates range over only
     // the primary screen.
+    // (left of or above the primary screen the position is negative:
+    // converting a negative float straight to DWORD is undefined)
     std::int32_t w = GetSystemMetrics(SM_CXSCREEN);
     std::int32_t h = GetSystemMetrics(SM_CYSCREEN);
+    LONG nx = static_cast<LONG>(std::lround((65535.0 * x) / (w > 1 ? w - 1 : 1)));
+    LONG ny = static_cast<LONG>(std::lround((65535.0 * y) / (h > 1 ? h - 1 : 1)));
     mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE,
-                            (DWORD)((65535.0f * x) / (w - 1) + 0.5f),
-                            (DWORD)((65535.0f * y) / (h - 1) + 0.5f),
-                            0, 0);
+                static_cast<DWORD>(nx), static_cast<DWORD>(ny), 0, 0);
 }
 
 void MSWindowsDesks::deskMouseRelativeMove(std::int32_t dx, std::int32_t dy) const
@@ -689,10 +688,12 @@ void MSWindowsDesks::desk_thread(Desk* desk)
             break;
 
         case QVKVM_MSG_FAKE_WHEEL:
+            // both, for a diagonal scroll (the horizontal part was
+            // dropped whenever there was a vertical one)
             if (msg.lParam != 0) {
                 mouse_event(MOUSEEVENTF_WHEEL, 0, 0, (DWORD)msg.lParam, 0);
             }
-            else if (IsWindowsVistaOrGreater() && msg.wParam != 0) {
+            if (msg.wParam != 0) {
                 mouse_event(MOUSEEVENTF_HWHEEL, 0, 0, (DWORD)msg.wParam, 0);
             }
             break;
@@ -749,7 +750,6 @@ MSWindowsDesks::Desk* MSWindowsDesks::addDesk(const std::string& name, HDESK hde
     Desk* desk      = new Desk;
     desk->m_name     = name;
     desk->m_desk     = hdesk;
-    desk->m_targetID = GetCurrentThreadId();
     desk->m_thread   = new Thread([this, desk]() { desk_thread(desk); });
     waitForDesk();
     m_desks.insert(std::make_pair(name, desk));
@@ -870,9 +870,10 @@ void MSWindowsDesks::handle_check_desk()
     // also check if screen saver is running if on a modern OS and
     // this is the primary screen.
     if (m_isPrimary) {
-        BOOL running;
-        SystemParametersInfo(SPI_GETSCREENSAVERRUNNING, 0, &running, FALSE);
-        PostThreadMessage(m_threadID, QVKVM_MSG_SCREEN_SAVER, running, 0);
+        BOOL running = FALSE;
+        if (SystemParametersInfo(SPI_GETSCREENSAVERRUNNING, 0, &running, FALSE)) {
+            PostThreadMessage(m_threadID, QVKVM_MSG_SCREEN_SAVER, running, 0);
+        }
     }
 }
 
