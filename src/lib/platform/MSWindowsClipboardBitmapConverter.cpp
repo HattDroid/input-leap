@@ -79,7 +79,7 @@ std::string MSWindowsClipboardBitmapConverter::toIClipboard(HANDLE data) const
 
     // check image type
     const BITMAPINFO* bitmap = static_cast<const BITMAPINFO*>(src);
-    LOG_INFO("bitmap: %dx%d %d", bitmap->bmiHeader.biWidth, bitmap->bmiHeader.biHeight, (int)bitmap->bmiHeader.biBitCount);
+    LOG_DEBUG("bitmap: %dx%d %d", bitmap->bmiHeader.biWidth, bitmap->bmiHeader.biHeight, (int)bitmap->bmiHeader.biBitCount);
     if (bitmap->bmiHeader.biPlanes == 1 &&
         (bitmap->bmiHeader.biBitCount == 24 ||
         bitmap->bmiHeader.biBitCount == 32) &&
@@ -91,7 +91,7 @@ std::string MSWindowsClipboardBitmapConverter::toIClipboard(HANDLE data) const
     }
 
     // create a destination DIB section
-    LOG_INFO("convert image from: depth=%d comp=%d", bitmap->bmiHeader.biBitCount, bitmap->bmiHeader.biCompression);
+    LOG_DEBUG("convert image from: depth=%d comp=%d", bitmap->bmiHeader.biBitCount, bitmap->bmiHeader.biCompression);
     void* raw = nullptr;
     BITMAPINFOHEADER info;
     LONG w               = bitmap->bmiHeader.biWidth;
@@ -127,21 +127,45 @@ std::string MSWindowsClipboardBitmapConverter::toIClipboard(HANDLE data) const
     }
 
     // find the start of the pixel data
-    const char* srcBits = (const char*)bitmap + bitmap->bmiHeader.biSize;
-    if (bitmap->bmiHeader.biBitCount >= 16) {
-        if (bitmap->bmiHeader.biCompression == BI_BITFIELDS &&
-            (bitmap->bmiHeader.biBitCount == 16 ||
-            bitmap->bmiHeader.biBitCount == 32)) {
-            srcBits += 3 * sizeof(DWORD);
+    const BITMAPINFOHEADER& header = bitmap->bmiHeader;
+    std::uint64_t offset = header.biSize;
+    if (header.biBitCount >= 16) {
+        // the masks follow a plain header; larger headers hold them
+        if (header.biCompression == BI_BITFIELDS &&
+            header.biSize == sizeof(BITMAPINFOHEADER) &&
+            (header.biBitCount == 16 || header.biBitCount == 32)) {
+            offset += 3 * sizeof(DWORD);
         }
     }
-    else if (bitmap->bmiHeader.biClrUsed != 0) {
-        srcBits += bitmap->bmiHeader.biClrUsed * sizeof(RGBQUAD);
+    else if (header.biClrUsed != 0) {
+        offset += static_cast<std::uint64_t>(header.biClrUsed) * sizeof(RGBQUAD);
     }
     else {
-        //http://msdn.microsoft.com/en-us/library/ke55d167(VS.80).aspx
-        srcBits += (1i64 << bitmap->bmiHeader.biBitCount) * sizeof(RGBQUAD);
+        offset += (std::uint64_t{1} << header.biBitCount) * sizeof(RGBQUAD);
     }
+
+    // the image comes from another program: the palette and the pixels
+    // must be inside the block, which wasn't checked before handing them
+    // to GDI
+    std::uint64_t pixels;
+    if (header.biCompression == BI_RGB || header.biCompression == BI_BITFIELDS) {
+        std::uint64_t stride =
+            ((static_cast<std::uint64_t>(w) * header.biBitCount + 31) / 32) * 4;
+        pixels = stride * static_cast<std::uint64_t>(rows);
+    }
+    else {
+        pixels = header.biSizeImage;
+    }
+    if (header.biSize < sizeof(BITMAPINFOHEADER) || header.biBitCount > 32 ||
+        (header.biBitCount < 16 && header.biClrUsed > 256) || pixels == 0 || offset > srcSize ||
+        pixels > srcSize - offset) {
+        LOG_WARN("cannot convert the clipboard image: invalid bitmap");
+        DeleteObject(dst);
+        ReleaseDC(nullptr, dc);
+        GlobalUnlock(data);
+        return {};
+    }
+    const char* srcBits = (const char*)bitmap + offset;
 
     // copy source image to destination image
     HDC dstDC         = CreateCompatibleDC(dc);

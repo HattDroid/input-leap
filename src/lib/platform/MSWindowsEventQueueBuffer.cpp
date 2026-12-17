@@ -76,7 +76,9 @@ MSWindowsEventQueueBuffer::waitForEvent(double timeout)
     else {
         // round up: a timer due in under a millisecond was a zero
         // timeout, a busy loop until it expired
-        t = (DWORD)std::ceil(1000.0 * timeout);
+        // (and kept below INFINITE: a longer timeout didn't fit a DWORD)
+        double ms = std::ceil(1000.0 * timeout);
+        t = ms >= static_cast<double>(INFINITE - 1) ? INFINITE - 1 : static_cast<DWORD>(ms);
     }
 
     // wait for a message.  we cannot be interrupted by thread
