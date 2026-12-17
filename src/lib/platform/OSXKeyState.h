@@ -106,7 +106,6 @@ protected:
     virtual void fakeKey(const Keystroke& keystroke);
 
 private:
-    class KeyResource;
     typedef std::vector<KeyLayout> GroupList;
 
     // Add hard coded special keys to a qvkvm::KeyMap.
@@ -123,10 +122,6 @@ private:
 
     // Change active keyboard group to group
     void setGroup(std::int32_t group);
-
-    // Check if the keyboard layout has changed and update keyboard state
-    // if so.
-    void checkKeyboardLayout();
 
     // Send an event for the given modifier key
     void handleModifierKey(const EventTarget* target, std::uint32_t virtualKey, KeyID id, bool down,

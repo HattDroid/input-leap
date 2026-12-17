@@ -66,9 +66,6 @@ void avoidHesitatingCursor();
 // OSXScreen
 //
 
-bool					OSXScreen::s_testedForGHOM = false;
-bool					OSXScreen::s_hasGHOM	    = false;
-
 OSXScreen::OSXScreen(IEventQueue* events, bool isPrimary, bool autoShowHideCursor) :
 	m_isPrimary(isPrimary),
 	m_isOnScreen(m_isPrimary),
@@ -80,10 +77,7 @@ OSXScreen::OSXScreen(IEventQueue* events, bool isPrimary, bool autoShowHideCurso
 	m_sequenceNumber(0),
     m_screensaver(nullptr),
 	m_screensaverNotify(false),
-	m_ownClipboard(false),
     m_clipboardTimer(nullptr),
-    m_hiddenWindow(nullptr),
-    m_userInputWindow(nullptr),
 	m_switchEventHandlerRef(0),
     m_pmWatchThread(nullptr),
 	m_pmRootPort(0),
@@ -98,8 +92,7 @@ OSXScreen::OSXScreen(IEventQueue* events, bool isPrimary, bool autoShowHideCurso
 	m_lastSingleClickYCursor(0),
 	m_autoShowHideCursor(autoShowHideCursor),
 	m_events(events),
-    m_getDropTargetThread(nullptr),
-    m_impl(nullptr)
+    m_getDropTargetThread(nullptr)
 {
 	try {
 		m_displayID   = CGMainDisplayID();
@@ -1022,9 +1015,11 @@ void OSXScreen::handle_system_event(const Event& event)
 		switch (GetEventKind(*carbonEvent)) {
         case QVKVM_EVENT_MOUSE_SCROLL:
 		{
+			// SInt32, the type asked for: a long is 64 bits, and only its
+			// lower half was written
 			OSStatus r;
-			long xScroll;
-			long yScroll;
+			SInt32 xScroll = 0;
+			SInt32 yScroll = 0;
 
 			// get scroll amount
             r = GetEventParameter(*carbonEvent, QVKVM_MOUSE_SCROLL_AXIS_X,
@@ -1057,8 +1052,8 @@ void OSXScreen::handle_system_event(const Event& event)
 			break;
 
 	case kEventClassWindow:
-		// 2nd param was formerly GetWindowEventTarget(m_userInputWindow) which is 32-bit only,
-		// however as m_userInputWindow is never initialized to anything we can take advantage of
+		// 2nd param was formerly GetWindowEventTarget() of a window that was never
+		// created, which is 32-bit only; we can take advantage of
         // the fact that GetWindowEventTarget(nullptr) == nullptr
         SendEventToEventTarget(*carbonEvent, nullptr);
 		switch (GetEventKind(*carbonEvent)) {
@@ -1393,9 +1388,12 @@ bool
 OSXScreen::onHotKey(EventRef event) const
 {
 	// get the hotkey id
-	EventHotKeyID hkid;
-	GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID,
-                      nullptr, sizeof(EventHotKeyID), nullptr, &hkid);
+	// (on failure the id was whatever the stack held)
+	EventHotKeyID hkid = {};
+	if (GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID,
+                          nullptr, sizeof(EventHotKeyID), nullptr, &hkid) != noErr) {
+		return false;
+	}
 	std::uint32_t id = hkid.id;
 
 	// determine event type
@@ -1636,9 +1634,9 @@ OSXScreen::userSwitchCallback(EventHandlerCallRef nextHandler,
 
 void OSXScreen::watchSystemPowerThread()
 {
-	io_object_t				notifier;
-	IONotificationPortRef	notificationPortRef;
-	CFRunLoopSourceRef		runloopSourceRef = 0;
+	io_object_t				notifier = 0;
+	IONotificationPortRef	notificationPortRef = nullptr;
+	CFRunLoopSourceRef		runloopSourceRef = nullptr;
 
 	m_pmRunloop = CFRunLoopGetCurrent();
 	// install system power change callback
@@ -1694,16 +1692,15 @@ void OSXScreen::watchSystemPowerThread()
 	CFRunLoopRun();
 	LOG_DEBUG("carbon loop has stopped");
 
-	// cleanup
-	if (notificationPortRef) {
-		CFRunLoopRemoveSource(m_pmRunloop,
-								runloopSourceRef, kCFRunLoopDefaultMode);
-		CFRunLoopSourceInvalidate(runloopSourceRef);
-		CFRelease(runloopSourceRef);
-	}
+	// cleanup, as Apple documents it.  the source is the port's (it was
+	// released, which it isn't ours to do), was removed from another mode
+	// than it was added to, and the ports were never closed
+	CFRunLoopRemoveSource(m_pmRunloop, runloopSourceRef, kCFRunLoopCommonModes);
 
     std::lock_guard<std::mutex> lock(pm_mutex_);
 	IODeregisterForSystemPower(&notifier);
+	IOServiceClose(m_pmRootPort);
+	IONotificationPortDestroy(notificationPortRef);
 	m_pmRootPort = 0;
 	LOG_DEBUG("stopped watchSystemPowerThread");
 }
@@ -1758,99 +1755,6 @@ void OSXScreen::handle_confirm_sleep(const Event& event)
 		}
 	}
 }
-
-#pragma mark -
-
-//
-// GLOBAL HOTKEY OPERATING MODE SUPPORT (10.3)
-//
-// CoreGraphics private API (OSX 10.3)
-// Source: http://ichiro.nnip.org/osx/Cocoa/GlobalHotkey.html
-//
-// We load the functions dynamically because they're not available in
-// older SDKs.  We don't use weak linking because we want users of
-// older SDKs to build an app that works on newer systems and older
-// SDKs will not provide the symbols.
-//
-// FIXME: This is hosed as of OS 10.5; patches to repair this are
-// a good thing.
-//
-#if 0
-
-typedef int CGSConnection;
-typedef enum {
-	CGSGlobalHotKeyEnable = 0,
-	CGSGlobalHotKeyDisable = 1,
-} CGSGlobalHotKeyOperatingMode;
-
-extern CGSConnection _CGSDefaultConnection(void) WEAK_IMPORT_ATTRIBUTE;
-extern CGError CGSGetGlobalHotKeyOperatingMode(CGSConnection connection, CGSGlobalHotKeyOperatingMode *mode) WEAK_IMPORT_ATTRIBUTE;
-extern CGError CGSSetGlobalHotKeyOperatingMode(CGSConnection connection, CGSGlobalHotKeyOperatingMode mode) WEAK_IMPORT_ATTRIBUTE;
-
-typedef CGSConnection (*_CGSDefaultConnection_t)(void);
-typedef CGError (*CGSGetGlobalHotKeyOperatingMode_t)(CGSConnection connection, CGSGlobalHotKeyOperatingMode *mode);
-typedef CGError (*CGSSetGlobalHotKeyOperatingMode_t)(CGSConnection connection, CGSGlobalHotKeyOperatingMode mode);
-
-static _CGSDefaultConnection_t				s__CGSDefaultConnection;
-static CGSGetGlobalHotKeyOperatingMode_t	s_CGSGetGlobalHotKeyOperatingMode;
-static CGSSetGlobalHotKeyOperatingMode_t	s_CGSSetGlobalHotKeyOperatingMode;
-
-#define LOOKUP(name_)													\
-    s_ ## name_ = nullptr;													\
-	if (NSIsSymbolNameDefinedWithHint("_" #name_, "CoreGraphics")) {	\
-		s_ ## name_ = (name_ ## _t)NSAddressOfSymbol(					\
-							NSLookupAndBindSymbolWithHint(				\
-								"_" #name_, "CoreGraphics"));			\
-	}
-
-bool
-OSXScreen::isGlobalHotKeyOperatingModeAvailable()
-{
-	if (!s_testedForGHOM) {
-		s_testedForGHOM = true;
-		LOOKUP(_CGSDefaultConnection);
-		LOOKUP(CGSGetGlobalHotKeyOperatingMode);
-		LOOKUP(CGSSetGlobalHotKeyOperatingMode);
-        s_hasGHOM = (s__CGSDefaultConnection != nullptr &&
-                    s_CGSGetGlobalHotKeyOperatingMode != nullptr &&
-                    s_CGSSetGlobalHotKeyOperatingMode != nullptr);
-	}
-	return s_hasGHOM;
-}
-
-void
-OSXScreen::setGlobalHotKeysEnabled(bool enabled)
-{
-	if (isGlobalHotKeyOperatingModeAvailable()) {
-		CGSConnection conn = s__CGSDefaultConnection();
-
-		CGSGlobalHotKeyOperatingMode mode;
-		s_CGSGetGlobalHotKeyOperatingMode(conn, &mode);
-
-		if (enabled && mode == CGSGlobalHotKeyDisable) {
-			s_CGSSetGlobalHotKeyOperatingMode(conn, CGSGlobalHotKeyEnable);
-		}
-		else if (!enabled && mode == CGSGlobalHotKeyEnable) {
-			s_CGSSetGlobalHotKeyOperatingMode(conn, CGSGlobalHotKeyDisable);
-		}
-	}
-}
-
-bool
-OSXScreen::getGlobalHotKeysEnabled()
-{
-	CGSGlobalHotKeyOperatingMode mode;
-	if (isGlobalHotKeyOperatingModeAvailable()) {
-		CGSConnection conn = s__CGSDefaultConnection();
-		s_CGSGetGlobalHotKeyOperatingMode(conn, &mode);
-	}
-	else {
-		mode = CGSGlobalHotKeyEnable;
-	}
-	return (mode == CGSGlobalHotKeyEnable);
-}
-
-#endif
 
 //
 // OSXScreen::HotKeyItem

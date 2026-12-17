@@ -338,7 +338,7 @@ OSXKeyState::fakeCtrlAltDel()
 bool
 OSXKeyState::fakeMediaKey(KeyID id)
 {
-    return fakeNativeMediaKey(id);;
+    return fakeNativeMediaKey(id);
 }
 
 CGEventFlags
@@ -939,20 +939,6 @@ void OSXKeyState::setGroup(std::int32_t group)
         return;
     }
     TISSetInputMethodKeyboardLayoutOverride(m_groups[group]);
-}
-
-void
-OSXKeyState::checkKeyboardLayout()
-{
-    // XXX -- should call this when notified that groups have changed.
-    // if no notification for that then we should poll.
-    GroupList groups;
-    bool changed = getGroups(groups) && groups != m_groups;
-    releaseGroups(groups);
-    if (changed) {
-        updateKeyMap();
-        updateKeyState();
-    }
 }
 
 void

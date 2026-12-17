@@ -184,11 +184,6 @@ private:
 
     void handle_confirm_sleep(const Event& event);
 
-    // global hotkey operating mode
-    static bool isGlobalHotKeyOperatingModeAvailable();
-    static void setGlobalHotKeysEnabled(bool enabled);
-    static bool getGlobalHotKeysEnabled();
-
     // Quartz event tap support
     static CGEventRef handleCGInputEvent(CGEventTapProxy proxy,
                                            CGEventType type,
@@ -301,15 +296,7 @@ private:
     bool m_screensaverNotify;
 
     // clipboard stuff
-    bool m_ownClipboard;
     EventQueueTimer* m_clipboardTimer;
-
-    // window object that gets user input events when the server
-    // has focus.
-    WindowRef m_hiddenWindow;
-    // window object that gets user input events when the server
-    // does not have focus.
-    WindowRef m_userInputWindow;
 
     // fast user switching
     EventHandlerRef m_switchEventHandlerRef;
@@ -329,10 +316,6 @@ private:
     std::uint32_t m_activeModifierHotKey;
     KeyModifierMask m_activeModifierHotKeyMask;
     HotKeyToIDMap m_hotKeyToIDMap;
-
-    // global hotkey operating mode
-    static bool                s_testedForGHOM;
-    static bool                s_hasGHOM;
 
     // Quartz input event support
     CFMachPortRef m_eventTapPort;
@@ -358,8 +341,6 @@ private:
     mutable std::condition_variable cardon_loop_ready_cv_;
     bool is_carbon_loop_ready_ = false;
 #endif
-
-    class OSXScreenImpl* m_impl;
 };
 
 } // namespace qvkvm
