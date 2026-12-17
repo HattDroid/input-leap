@@ -1,3 +1,23 @@
+v4.0.0 (Quantum vKVM)
+=====================
+First release of Quantum vKVM, a continuation of InputLeap 3.0.
+Every change since InputLeap, grouped and with commit ids:
+doc/changes-from-inputleap.md
+
+Highlights:
+- Clipboard: images as PNG between Windows, Linux and macOS; reliable
+  large transfers on X11; no stalls on unresponsive Windows clipboard owners
+- Keyboard: stuck modifier keys on Windows fixed; emoji and other characters
+  outside the BMP; X11 key map follows layout changes
+- Windows service: Start/Stop/Quit do what they say; elevation modes fixed
+- Reconnects after sleep; diagonal scrolling; drag and drop with
+  non-ASCII file names
+- Security: TLS 1.2 minimum, owner-only key files, handshake limits, size
+  limits on data from the other computer, DLLs from System32 only
+- All settings in one file in the profile folder; opt-in import from
+  InputLeap or Barrier with a backup
+- Windows installer without an HTTP runtime download, smaller; portable zip
+
 v1.9.0-rc3
 ============
 Bug #4132 - Laggy mouse cursor on macOS clients
