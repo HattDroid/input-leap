@@ -46,6 +46,35 @@ void append_utf8(std::string& out, unsigned long cp)
     }
 }
 
+// QSettings escapes UTF-16 code units: a character outside the BMP comes as
+// two escapes, a surrogate pair.  each was turned into a sequence of its own,
+// which isn't UTF-8.  a lone surrogate becomes U+FFFD.
+void flush_surrogate(std::string& out, unsigned long& high)
+{
+    if (high != 0) {
+        append_utf8(out, 0xFFFD);
+        high = 0;
+    }
+}
+
+void append_code_unit(std::string& out, unsigned long cp, unsigned long& high)
+{
+    if (cp >= 0xD800 && cp <= 0xDBFF) {
+        flush_surrogate(out, high);
+        high = cp;
+    } else if (cp >= 0xDC00 && cp <= 0xDFFF) {
+        if (high != 0) {
+            append_utf8(out, 0x10000 + ((high - 0xD800) << 10) + (cp - 0xDC00));
+            high = 0;
+        } else {
+            append_utf8(out, 0xFFFD);
+        }
+    } else {
+        flush_surrogate(out, high);
+        append_utf8(out, cp);
+    }
+}
+
 int hex_digit(char c)
 {
     if (c >= '0' && c <= '9') return c - '0';
@@ -78,21 +107,28 @@ std::string SettingsFile::unescape_value(const std::string& raw)
     std::string out;
     bool quoted = false;
     size_t pending_spaces = 0;
+    unsigned long high = 0;
     for (size_t i = 0; i < raw.size(); ++i) {
         char c = raw[i];
         if (!quoted && is_space(c)) {
             // spaces outside quotes count only between other characters
-            if (!out.empty())
+            if (!out.empty() || high != 0)
                 ++pending_spaces;
             continue;
         }
-        out.append(pending_spaces, ' ');
-        pending_spaces = 0;
+        if (pending_spaces != 0) {
+            flush_surrogate(out, high);
+            out.append(pending_spaces, ' ');
+            pending_spaces = 0;
+        }
 
         if (c == '"') {
             quoted = !quoted;
         } else if (c == '\\' && i + 1 < raw.size()) {
             char e = raw[++i];
+            if (e != 'x' && !(e >= '0' && e <= '7')) {
+                flush_surrogate(out, high);
+            }
             switch (e) {
             case 'a': out += '\a'; break;
             case 'b': out += '\b'; break;
@@ -108,7 +144,7 @@ std::string SettingsFile::unescape_value(const std::string& raw)
                     if (cp > 0x10FFFF)
                         cp = 0xFFFD;
                 }
-                append_utf8(out, cp);
+                append_code_unit(out, cp, high);
                 break;
             }
             default:
@@ -119,7 +155,7 @@ std::string SettingsFile::unescape_value(const std::string& raw)
                         if (cp > 0x10FFFF)
                             cp = 0xFFFD;
                     }
-                    append_utf8(out, cp);
+                    append_code_unit(out, cp, high);
                 } else {
                     // \" \' \\ \? and anything else: the character itself
                     out += e;
@@ -127,9 +163,11 @@ std::string SettingsFile::unescape_value(const std::string& raw)
                 break;
             }
         } else {
+            flush_surrogate(out, high);
             out += c;
         }
     }
+    flush_surrogate(out, high);
 
     if (out.compare(0, 2, "@@") == 0)
         return out.substr(1);
@@ -143,6 +181,7 @@ std::string SettingsFile::unescape_key(const std::string& raw)
     // QSettings writes %XX for bytes and %UXXXX for other characters, and
     // '\' for the '/' between groups
     std::string out;
+    unsigned long high = 0;
     for (size_t i = 0; i < raw.size(); ++i) {
         char c = raw[i];
         if (c == '%' && i + 5 < raw.size() && raw[i + 1] == 'U' &&
@@ -151,18 +190,22 @@ std::string SettingsFile::unescape_key(const std::string& raw)
             unsigned long cp = 0;
             for (int k = 2; k <= 5; ++k)
                 cp = cp * 16 + static_cast<unsigned long>(hex_digit(raw[i + k]));
-            append_utf8(out, cp);
+            append_code_unit(out, cp, high);
             i += 5;
         } else if (c == '%' && i + 2 < raw.size() &&
                    hex_digit(raw[i + 1]) >= 0 && hex_digit(raw[i + 2]) >= 0) {
+            flush_surrogate(out, high);
             out += static_cast<char>(hex_digit(raw[i + 1]) * 16 + hex_digit(raw[i + 2]));
             i += 2;
         } else if (c == '\\') {
+            flush_surrogate(out, high);
             out += '/';
         } else {
+            flush_surrogate(out, high);
             out += c;
         }
     }
+    flush_surrogate(out, high);
     return out;
 }
 

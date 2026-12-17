@@ -60,6 +60,21 @@ TEST(SettingsFileTests, reads_values_as_qsettings_writes_them)
     EXPECT_EQ(7, settings.get_int("screenName", 7));
 }
 
+TEST(SettingsFileTests, combines_escaped_surrogate_pairs)
+{
+    // QSettings escapes UTF-16 code units: U+1F600 is written as a pair.
+    // (it escapes a hex digit after an escape too, hence the "z")
+    SettingsFile settings;
+    settings.parse("[General]\n"
+                   "pair=\"a\\xd83d\\xde00z\"\n"
+                   "lone=\\xd83d z\n"
+                   "%Ud83d%Ude00=1\n");
+
+    EXPECT_EQ("a\xF0\x9F\x98\x80" "z", settings.get("pair"));
+    EXPECT_EQ("\xEF\xBF\xBD z", settings.get("lone"));
+    EXPECT_TRUE(settings.has("\xF0\x9F\x98\x80"));
+}
+
 class SettingsArgsTests : public ::testing::Test {
 protected:
     void SetUp() override
