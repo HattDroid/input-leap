@@ -502,7 +502,9 @@ void MainWindow::checkFingerprint(const QString& line)
         return;
     }
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    static const QRegularExpression fingerprintRegex("peer fingerprint \\(SHA1\\): ([A-F0-9:]+) \\(SHA256\\): ([A-F0-9:]+)$");
+    // the whole line, from the log prefix: the line before it holds the
+    // peer certificate's subject, which the peer chooses
+    static const QRegularExpression fingerprintRegex("^\\[[0-9T:-]+\\] NOTE: peer fingerprint \\(SHA1\\): ([A-F0-9:]+) \\(SHA256\\): ([A-F0-9:]+)$");
     QRegularExpressionMatch match = fingerprintRegex.match(line);
     if (!match.hasMatch()) {
         return;
@@ -511,7 +513,7 @@ void MainWindow::checkFingerprint(const QString& line)
     auto match1 = match.captured(1).toStdString();
     auto match2 = match.captured(2).toStdString();
 #else
-    QRegExp fingerprintRegex(".*peer fingerprint \\(SHA1\\): ([A-F0-9:]+) \\(SHA256\\): ([A-F0-9:]+)");
+    QRegExp fingerprintRegex("\\[[0-9T:-]+\\] NOTE: peer fingerprint \\(SHA1\\): ([A-F0-9:]+) \\(SHA256\\): ([A-F0-9:]+)");
     if (!fingerprintRegex.exactMatch(line)) {
         return;
     }
