@@ -42,6 +42,16 @@
 
 namespace qvkvm {
 
+// not inherited by programs started from here (the screen change script):
+// a script still running kept the server's port and connections open
+static void set_close_on_exec(int fd)
+{
+    int flags = fcntl(fd, F_GETFD);
+    if (flags != -1) {
+        fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
+    }
+}
+
 static const int s_family[] = {
     PF_UNSPEC,
     PF_INET,
@@ -78,6 +88,7 @@ ArchNetworkBSD::newSocket(EAddressFamily family, ESocketType type)
     if (fd == -1) {
         throwError(errno);
     }
+    set_close_on_exec(fd);
     try {
         setBlockingOnSocket(fd, false);
         if (family == kINET6) {
@@ -212,6 +223,7 @@ ArchNetworkBSD::acceptSocket(ArchSocket s, ArchNetAddress* addr)
         }
         throwError(err);
     }
+    set_close_on_exec(fd);
 
     try {
         setBlockingOnSocket(fd, false);
@@ -735,6 +747,8 @@ ArchNetworkBSD::getUnblockPipe()
     if (unblockPipe == nullptr) {
         unblockPipe = new int[2];
         if (pipe(unblockPipe) != -1) {
+            set_close_on_exec(unblockPipe[0]);
+            set_close_on_exec(unblockPipe[1]);
             try {
                 setBlockingOnSocket(unblockPipe[0], false);
                 mt->setNetworkDataForCurrentThread(unblockPipe);
