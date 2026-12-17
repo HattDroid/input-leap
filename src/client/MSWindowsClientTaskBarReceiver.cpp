@@ -28,6 +28,7 @@
 #include "base/EventQueue.h"
 #include "base/log_outputters.h"
 #include "base/EventTypes.h"
+#include "common/win32/encoding_utilities.h"
 
 namespace qvkvm {
 
@@ -94,7 +95,8 @@ MSWindowsClientTaskBarReceiver::showStatus()
 
     // update dialog
     HWND child = GetDlgItem(m_window, IDC_TASKBAR_STATUS_STATUS);
-    SendMessage(child, WM_SETTEXT, 0, (LPARAM)status.c_str());
+    // (UTF-8: through the ANSI call, names not in ASCII were garbled)
+    SendMessageW(child, WM_SETTEXT, 0, (LPARAM)utf8_to_win_char(status).data());
 
     if (!IsWindowVisible(m_window)) {
         // position it by the mouse
@@ -227,7 +229,10 @@ MSWindowsClientTaskBarReceiver::copyLog() const
         // copy log to clipboard
         if (!data.empty()) {
             MSWindowsClipboard clipboard(m_window);
-            clipboard.open(0);
+            // (another program may hold the clipboard)
+            if (!clipboard.open(0)) {
+                return;
+            }
             clipboard.emptyUnowned();
             clipboard.add(IClipboard::kText, data);
             clipboard.close();

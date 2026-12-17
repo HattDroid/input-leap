@@ -29,6 +29,7 @@
 #include "base/IEventQueue.h"
 #include "base/log_outputters.h"
 #include "base/EventTypes.h"
+#include "common/win32/encoding_utilities.h"
 
 namespace qvkvm {
 
@@ -43,10 +44,10 @@ const UINT MSWindowsServerTaskBarReceiver::s_stateToIconID[kMaxState] =
 MSWindowsServerTaskBarReceiver::MSWindowsServerTaskBarReceiver(
                 HINSTANCE appInstance, const BufferedLogOutputter* logBuffer, IEventQueue* events) :
     ServerTaskBarReceiver(events),
-    m_events(events),
     m_appInstance(appInstance),
     m_window(nullptr),
-    m_logBuffer(logBuffer)
+    m_logBuffer(logBuffer),
+    m_events(events)
 {
     for (std::uint32_t i = 0; i < kMaxState; ++i) {
         m_icon[i] = loadIcon(s_stateToIconID[i]);
@@ -99,16 +100,17 @@ MSWindowsServerTaskBarReceiver::showStatus()
 
     // update dialog
     HWND child = GetDlgItem(m_window, IDC_TASKBAR_STATUS_STATUS);
-    SendMessage(child, WM_SETTEXT, 0, (LPARAM)status.c_str());
+    // (UTF-8: through the ANSI call, names not in ASCII were garbled)
+    SendMessageW(child, WM_SETTEXT, 0, (LPARAM)utf8_to_win_char(status).data());
     child = GetDlgItem(m_window, IDC_TASKBAR_STATUS_CLIENTS);
     SendMessage(child, LB_RESETCONTENT, 0, 0);
     for (auto index = clients.begin(); index != clients.end(); ) {
-        const char* client = index->c_str();
+        const auto client = utf8_to_win_char(*index);
         if (++index == clients.end()) {
-            SendMessage(child, LB_ADDSTRING, 0, (LPARAM)client);
+            SendMessageW(child, LB_ADDSTRING, 0, (LPARAM)client.data());
         }
         else {
-            SendMessage(child, LB_INSERTSTRING, (WPARAM)-1, (LPARAM)client);
+            SendMessageW(child, LB_INSERTSTRING, (WPARAM)-1, (LPARAM)client.data());
         }
     }
 
@@ -255,7 +257,10 @@ MSWindowsServerTaskBarReceiver::copyLog() const
         // copy log to clipboard
         if (!data.empty()) {
             MSWindowsClipboard clipboard(m_window);
-            clipboard.open(0);
+            // (another program may hold the clipboard)
+            if (!clipboard.open(0)) {
+                return;
+            }
             clipboard.emptyUnowned();
             clipboard.add(IClipboard::kText, data);
             clipboard.close();
