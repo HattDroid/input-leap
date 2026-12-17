@@ -488,9 +488,20 @@ bool ServerApp::initServer()
 
     double retryTime;
     PrimaryClient* primaryClient = nullptr;
+    std::unique_ptr<Screen> server_screen;
+    // on failure after the screen was opened: its handlers go with it
+    auto drop_screen = [&]() {
+        if (server_screen) {
+            for (auto type : {EventType::SCREEN_ERROR, EventType::SCREEN_SUSPEND,
+                              EventType::SCREEN_RESUME}) {
+                m_events->remove_handler(type, server_screen->get_event_target());
+            }
+            server_screen.reset();
+        }
+    };
     try {
         std::string name = args().m_config->getCanonicalName(args().m_name);
-        auto server_screen = open_server_screen();
+        server_screen = open_server_screen();
         primaryClient   = openPrimaryClient(name, server_screen.get());
         m_primaryClient = primaryClient;
         m_serverState   = kInitialized;
@@ -501,17 +512,20 @@ bool ServerApp::initServer()
     catch (XScreenUnavailable& e) {
         LOG_WARN("primary screen unavailable: %s", e.what());
         closePrimaryClient(primaryClient);
+        drop_screen();
         updateStatus(std::string("primary screen unavailable: ") + e.what());
         retryTime = e.getRetryTime();
     }
     catch (XScreenOpenFailure& e) {
         LOG_CRIT("failed to start server: %s", e.what());
         closePrimaryClient(primaryClient);
+        drop_screen();
         return false;
     }
     catch (XBase& e) {
         LOG_CRIT("failed to start server: %s", e.what());
         closePrimaryClient(primaryClient);
+        drop_screen();
         return false;
     }
 
@@ -879,7 +893,7 @@ ServerApp::runInner(int argc, char** argv, ILogOutputter* outputter, StartupFunc
     return startup(argc, argv);
 }
 
-int daemonMainLoopStatic(int argc, const char** argv) {
+static int daemonMainLoopStatic(int argc, const char** argv) {
     return ServerApp::instance().daemonMainLoop(argc, argv);
 }
 
@@ -920,7 +934,7 @@ const char*
 ServerApp::daemonInfo() const
 {
 #if SYSAPI_WIN32
-    return "Shares this computers mouse and keyboard with other computers.";
+    return "Shares this computer's mouse and keyboard with other computers.";
 #elif SYSAPI_UNIX
     return "";
 #endif
