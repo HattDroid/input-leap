@@ -497,7 +497,8 @@ XWindowsClipboard::doClearCache()
     m_checkCache = false;
     m_cached     = false;
     for (std::int32_t index = 0; index < kNumFormats; ++index) {
-        m_data[index]  = "";
+        // freed, not just emptied: it can be a whole image
+        std::string().swap(m_data[index]);
         m_added[index] = false;
     }
 }
@@ -815,8 +816,11 @@ XWindowsClipboard::motifFillCache()
         LOG_DEBUG1("motif clipboard item is truncated");
         return;
     }
-    const std::int32_t* formats = reinterpret_cast<const std::int32_t*>(item.m_size +
-                                                            static_cast<const char*>(data.data()));
+    // copied: the loop below reuses data for each format's property, so
+    // a pointer into it read the formats after the first from that instead
+    std::vector<std::int32_t> formats(static_cast<std::size_t>(numFormats));
+    std::memcpy(formats.data(), data.data() + item.m_size,
+                formats.size() * sizeof(std::int32_t));
 
     // get the available formats
     typedef std::map<Atom, std::string> MotifFormatMap;
@@ -1208,7 +1212,7 @@ XWindowsClipboard::sendReply(Reply* reply)
                 char* name = m_impl->XGetAtomName(m_display, props[i]);
                 if (!XWindowsUtil::getWindowProperty(m_display, reply->m_requestor,
                                                      props[i], &data, &target, nullptr, False)) {
-                    LOG_DEBUG2("  %s: <can't read property>", name);
+                    LOG_DEBUG2("  %s: <can't read property>", name != nullptr ? name : "?");
                 }
                 else {
                     // if there are any non-ascii characters in string
@@ -1229,7 +1233,8 @@ XWindowsClipboard::sendReply(Reply* reply)
                         }
                     }
                     char* type = m_impl->XGetAtomName(m_display, target);
-                    LOG_DEBUG2("  %s (%s): %s", name, type, data.c_str());
+                    LOG_DEBUG2("  %s (%s): %s", name != nullptr ? name : "?",
+                               type != nullptr ? type : "?", data.c_str());
                     if (type != nullptr) {
                         m_impl->XFree(type);
                     }
@@ -1275,7 +1280,7 @@ void
 XWindowsClipboard::sendNotify(Window requestor,
                 Atom selection, Atom target, Atom property, Time time)
 {
-    XEvent event;
+    XEvent event = {};
     event.xselection.type      = SelectionNotify;
     event.xselection.display   = m_display;
     event.xselection.requestor = requestor;
@@ -1535,6 +1540,17 @@ XWindowsClipboard::CICCCMGetClipboard::processEvent(
     if (!XWindowsUtil::getWindowProperty(display, m_requestor,
                                          m_property, m_data, &target, nullptr, True)) {
         // unable to read property
+        m_failed = true;
+        return true;
+    }
+
+    // no more than the clipboard can carry to another screen (1 GiB): an
+    // owner could otherwise send INCR chunks until memory ran out
+    static const std::string::size_type kMaxClipboardSize = 1024 * 1024 * 1024;
+    if (m_data->size() > kMaxClipboardSize) {
+        LOG_WARN("clipboard data larger than %zu bytes, ignored",
+                 static_cast<std::size_t>(kMaxClipboardSize));
+        std::string().swap(*m_data);
         m_failed = true;
         return true;
     }
