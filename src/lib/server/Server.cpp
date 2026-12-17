@@ -1051,7 +1051,7 @@ std::uint32_t Server::getCorner(BaseClientProxy* client, std::int32_t x, std::in
 		}
 	}
 
-	// if against the left or right then check if y is within size
+	// if against the top or bottom then check if x is within size
 	if (ySide != 0) {
 		if (x < ax + size) {
 			return (ySide < 0) ? kTopLeftMask : kBottomLeftMask;
@@ -1510,6 +1510,9 @@ void Server::handle_client_disconnected(BaseClientProxy* client)
 	removeOldClient(client);
 	updateClipboardPngOnly();
 
+	// the drag information thread may be sending to it (it ends within
+	// a second)
+	finish_thread(m_sendDragInfoThread, false);
 	delete client;
 }
 
@@ -1519,6 +1522,7 @@ void Server::handle_client_close_timeout(BaseClientProxy* client)
 	LOG_NOTE("forced disconnection of client \"%s\"", getName(client).c_str());
 	removeOldClient(client);
 
+	finish_thread(m_sendDragInfoThread, false);
 	delete client;
 }
 
