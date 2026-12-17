@@ -1183,12 +1183,15 @@ bool KeyMap::parseKey(const std::string& x, KeyID& key)
     else if (x.size() >= 6 && x.size() <= 8 && x[0] == '\\' && x[1] == 'u') {
         // (4 to 6 digits: formatKey() writes keys past 0xffff with more
         // than 4, which couldn't be read back)
-        // escaped unicode (\uXXXX where XXXX is a hex number)
-        char* end;
-        key = static_cast<KeyID>(strtol(x.c_str() + 2, &end, 16));
-        if (*end != '\0') {
-            return false;
+        // escaped unicode (\uXXXX where XXXX is a hex number).  digits
+        // only: strtol() also took a sign or spaces, so "\u-001" was a
+        // key id past any real one
+        for (std::size_t i = 2; i < x.size(); ++i) {
+            if (!std::isxdigit(static_cast<unsigned char>(x[i]))) {
+                return false;
+            }
         }
+        key = static_cast<KeyID>(std::strtoul(x.c_str() + 2, nullptr, 16));
     }
     else if (!x.empty()) {
         // unknown key

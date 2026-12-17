@@ -121,9 +121,8 @@ PlatformScreen::isDraggingStarted()
     return false;
 }
 
-bool PlatformScreen::fakeMediaKey(KeyID id)
+bool PlatformScreen::fakeMediaKey(KeyID)
 {
-    (void) id;
     return false;
 }
 

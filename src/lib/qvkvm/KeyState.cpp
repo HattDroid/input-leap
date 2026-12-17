@@ -717,10 +717,8 @@ KeyState::fakeAllKeysUp()
 }
 
 bool
-KeyState::fakeMediaKey(KeyID id)
+KeyState::fakeMediaKey(KeyID)
 {
-    (void) id;
-
     return false;
 }
 
