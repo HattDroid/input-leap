@@ -147,33 +147,6 @@ TEST_F(MSWindowsClipboardTests, close_isOpen_noErrors)
     // can't assert anything
 }
 
-// looks like this test may fail intermittently:
-// * http://buildbot.symless.com:8000/builders/trunk-win32/builds/246/steps/shell_3/logs/stdio
-/*TEST_F(MSWindowsClipboardTests, getTime_openWithNoEmpty_returnsOne)
-{
-    MSWindowsClipboard clipboard(nullptr);
-    clipboard.open(1);
-
-    MSWindowsClipboard::Time actual = clipboard.getTime();
-
-    // this behavior is different to that of Clipboard which only
-    // returns the value passed into open(t) after empty() is called.
-    EXPECT_EQ(1, actual);
-}*/
-
-// this also fails intermittently:
-// http://buildbot.symless.com:8000/builders/trunk-win32/builds/266/steps/shell_3/logs/stdio
-/*TEST_F(MSWindowsClipboardTests, getTime_openAndEmpty_returnsOne)
-{
-    MSWindowsClipboard clipboard(nullptr);
-    clipboard.open(1);
-    clipboard.empty();
-
-    MSWindowsClipboard::Time actual = clipboard.getTime();
-
-    EXPECT_EQ(1, actual);
-}*/
-
 TEST_F(MSWindowsClipboardTests, has_withFormatAdded_returnsTrue)
 {
     MSWindowsClipboard clipboard(nullptr);

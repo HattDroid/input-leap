@@ -47,7 +47,7 @@ const qvkvm::KeyMap::KeyItem* stubMapKey(qvkvm::KeyMap::Keystrokes& keys, KeyID 
 qvkvm::KeyMap::Keystroke s_stubKeystroke(1, false, false);
 qvkvm::KeyMap::KeyItem s_stubKeyItem;
 
-TEST(CKeyStateTests, onKey_aKeyDown_keyStateOne)
+TEST(KeyStateTests, onKey_aKeyDown_keyStateOne)
 {
     MockKeyMap keyMap;
     MockEventQueue eventQueue;

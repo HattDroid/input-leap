@@ -28,9 +28,6 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-// wParam = flags, HIBYTE(lParam) = virtual key, LOBYTE(lParam) = scan code
-#define QVKVM_MSG_FAKE_KEY		QVKVM_HOOK_LAST_MSG + 4
-
 namespace qvkvm {
 
 using ::testing::_;

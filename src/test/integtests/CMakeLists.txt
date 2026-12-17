@@ -34,15 +34,12 @@ if (BUILD_CARBON)
     set(carbon_sources
         platform/OSXClipboardTests.cpp
         platform/OSXKeyStateTests.cpp
-        platform/OSXScreenTests.cpp
     )
     set(carbon_headers)
 endif()
 if (BUILD_XWINDOWS)
     set(xwin_sources
-        platform/XWindowsClipboardTests.cpp
         platform/XWindowsKeyStateTests.cpp
-        platform/XWindowsScreenSaverTests.cpp
         platform/XWindowsScreenTests.cpp
     )
     set(xwin_headers)

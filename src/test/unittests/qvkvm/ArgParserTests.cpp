@@ -65,7 +65,7 @@ TEST(ArgParserTests, isArg_missingArgs_throws)
              try {
                  const char *optarg = nullptr;
                  a.shift("-t", nullptr, &optarg);
-             } catch (XArgvParserError e) {
+             } catch (const XArgvParserError& e) {
                  EXPECT_STREQ(e.message.c_str(), "missing argument for `-t'");
                  throw;
              }
