@@ -203,6 +203,9 @@ void MSWindowsWatchdog::main_loop()
     if (!CreatePipe(&m_stdOutRead, &m_stdOutWrite, &saAttr, 0)) {
         throw std::runtime_error(error_code_to_string_windows(GetLastError()));
     }
+    // only the write end is for the child: holding the read end too, it kept
+    // the pipe open on both sides
+    SetHandleInformation(m_stdOutRead, HANDLE_FLAG_INHERIT, 0);
 
     ZeroMemory(&m_processInfo, sizeof(PROCESS_INFORMATION));
 

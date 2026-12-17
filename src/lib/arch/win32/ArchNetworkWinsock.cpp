@@ -209,6 +209,10 @@ ArchNetworkWinsock::newSocket(EAddressFamily family, ESocketType type)
     if (fd == INVALID_SOCKET) {
         throwError(getsockerror_winsock());
     }
+    // sockets are inheritable by default, and the service starts the server
+    // or client inheriting its handles (for the output pipe): they held the
+    // service's IPC sockets, so a restarted service couldn't listen again
+    SetHandleInformation(reinterpret_cast<HANDLE>(fd), HANDLE_FLAG_INHERIT, 0);
     try {
         setBlockingOnSocket(fd, false);
         if (family == kINET6) {
@@ -338,6 +342,7 @@ ArchNetworkWinsock::acceptSocket(ArchSocket s, ArchNetAddress* const addr)
         }
         throwError(err);
     }
+    SetHandleInformation(reinterpret_cast<HANDLE>(fd), HANDLE_FLAG_INHERIT, 0);
 
     try {
         setBlockingOnSocket(fd, false);
