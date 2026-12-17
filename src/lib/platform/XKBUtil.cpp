@@ -1263,10 +1263,10 @@ static const KeySym s_map1008FF[] =
     /* 0x38 */ 0, 0, 0, 0, 0, 0, 0, 0,
     /* 0x40 */ kKeyAppUser1, kKeyAppUser2, 0, 0, 0, 0, 0, 0,
     /* 0x48 */ 0, 0, kKeyMissionControl, kKeyLaunchpad, 0, 0, 0, 0,
-    /* 0x50 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0x58 */ 0, 0, 0, 0, 0, 0, 0, 0,
+    /* 0x50 */ 0, 0, 0, 0, 0, 0, 0, kKeyCopy,
+    /* 0x58 */ kKeyCut, 0, 0, 0, 0, 0, 0, 0,
     /* 0x60 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0x68 */ 0, 0, 0, 0, 0, 0, 0, 0,
+    /* 0x68 */ 0, 0, 0, kKeyOpen, 0, kKeyPaste, 0, 0,
     /* 0x70 */ 0, 0, 0, 0, 0, 0, 0, 0,
     /* 0x78 */ 0, 0, 0, 0, 0, 0, 0, 0,
     /* 0x80 */ 0, 0, 0, 0, 0, 0, 0, 0,
@@ -1287,45 +1287,21 @@ static const KeySym s_map1008FF[] =
     /* 0xf8 */ 0, 0, 0, 0, 0, 0, 0, 0
 };
 
-// map Sun keyboard keys to KeyIDs
-// This is based on the the "Internet" keymap plus the missing keys
-// Copy/Cut/Open/Paste/Props/Front
-static const KeySym s_map1009FF[] =
+// map Sun keyboard keys (Sunkeysym.h, 0x1005ffxx) to KeyIDs: Props and
+// Front have their own ids, Copy/Open/Paste/Cut are the "Internet" ones
+static KeyID
+mapSunKeySym(KeySym k)
 {
-    /* 0x00 */ 0, 0, kKeyBrightnessUp, kKeyBrightnessDown, 0, 0, 0, 0,
-    /* 0x08 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0x10 */ 0, kKeyAudioDown, kKeyAudioMute, kKeyAudioUp,
-    /* 0x14 */ kKeyAudioPlay, kKeyAudioStop, kKeyAudioPrev, kKeyAudioNext,
-    /* 0x18 */ kKeyWWWHome, kKeyAppMail, 0, kKeyWWWSearch, 0, 0, 0, 0,
-    /* 0x20 */ 0, 0, 0, 0, 0, 0, kKeyWWWBack, kKeyWWWForward,
-    /* 0x28 */ kKeyWWWStop, kKeyWWWRefresh, 0, 0, kKeyEject, 0, 0, 0,
-    /* 0x30 */ kKeyWWWFavorites, 0, kKeyAppMedia, 0, 0, 0, 0, 0,
-    /* 0x38 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0x40 */ kKeyAppUser1, kKeyAppUser2, 0, 0, 0, 0, 0, 0,
-    /* 0x48 */ 0, 0, kKeyMissionControl, kKeyLaunchpad, 0, 0, 0, 0,
-    /* 0x50 */ 0, 0, 0, 0, 0, 0, 0, kKeyCopy,
-    /* 0x58 */ kKeyCut, 0, 0, 0, 0, 0, 0, 0,
-    /* 0x60 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0x68 */ 0, 0, 0, kKeyOpen, 0, kKeyPaste, 0, 0,
-    /* 0x70 */ kKeyProps, kKeyFront, 0, 0, 0, 0, 0, 0,
-    /* 0x78 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0x80 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0x88 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0x90 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0x98 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0xa0 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0xa8 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0xb0 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0xb8 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0xc0 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0xc8 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0xd0 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0xd8 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0xe0 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0xe8 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0xf0 */ 0, 0, 0, 0, 0, 0, 0, 0,
-    /* 0xf8 */ 0, 0, 0, 0, 0, 0, 0, 0
-};
+    switch (k) {
+    case 0x1005ff70: return kKeyProps;  // SunXK_Props
+    case 0x1005ff71: return kKeyFront;  // SunXK_Front
+    case 0x1005ff72: return kKeyCopy;   // SunXK_Copy
+    case 0x1005ff73: return kKeyOpen;   // SunXK_Open
+    case 0x1005ff74: return kKeyPaste;  // SunXK_Paste
+    case 0x1005ff75: return kKeyCut;    // SunXK_Cut
+    default:         return kKeyNone;
+    }
+}
 
 //
 // XKBUtil
@@ -1429,9 +1405,9 @@ XKBUtil::mapKeySymToKeyID(KeySym k)
         // "Internet" keys
         return s_map1008FF[k & 0xff];
 
-    case 0x1009ff00:
-        // Additional Left-side keys provided by Sun Microsystems USB keyboards
-        return s_map1009FF[k & 0xff];
+    case 0x1005ff00:
+        // the extra left-side keys of Sun keyboards
+        return mapSunKeySym(k);
 
     default: {
         // lookup character in table
