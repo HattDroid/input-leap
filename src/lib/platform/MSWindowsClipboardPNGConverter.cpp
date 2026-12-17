@@ -134,6 +134,12 @@ HANDLE MSWindowsClipboardPNGConverter::decodeToDIB(const std::string& png)
     // first took as much memory again (33 MB for a 4K screenshot).
     const UINT stride = w * 4;
     const size_t imageSize = static_cast<size_t>(stride) * h;
+    // a small PNG can claim a huge size: no more than the clipboard itself
+    // may carry (1 GiB) instead of up to 4 GiB
+    if (imageSize > (static_cast<size_t>(1) << 30)) {
+        LOG_DEBUG("PNG clipboard image too large to decode: %ux%u", w, h);
+        return nullptr;
+    }
 
     BITMAPINFOHEADER info = {};
     info.biSize        = sizeof(BITMAPINFOHEADER);
