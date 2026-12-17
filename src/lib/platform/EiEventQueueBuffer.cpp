@@ -28,8 +28,12 @@
 #include <poll.h>
 #include <unistd.h>
 
+#include <cerrno>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <stdexcept>
+#include <string>
 
 namespace qvkvm {
 
@@ -38,9 +42,15 @@ EiEventQueueBuffer::EiEventQueueBuffer(EiScreen* screen, ei *ei, IEventQueue* ev
     events_(events)
 {
     // We need a pipe to signal ourselves when addEvent() is called
+    // (close-on-exec: not for the programs we start; and not just asserted,
+    // a release build went on with whatever the descriptors held)
     int pipefd[2];
-    int result = pipe2(pipefd, O_NONBLOCK);
-    assert(result == 0);
+    if (pipe2(pipefd, O_NONBLOCK | O_CLOEXEC) != 0) {
+        int error = errno;
+        ei_unref(ei_);
+        throw std::runtime_error(std::string("cannot create the event pipe: ") +
+                                 std::strerror(error));
+    }
 
     pipe_r_ = pipefd[0];
     pipe_w_ = pipefd[1];

@@ -32,6 +32,7 @@
 #include <cmath>
 #include <cstring>
 #include <cstdlib>
+#include <limits>
 #include <algorithm>
 #include <unistd.h>
 #include <vector>
@@ -52,6 +53,17 @@ EiScreen::EiScreen(bool is_primary, IEventQueue* events, bool use_portal) :
 {
     init_ei();
     key_state_ = new EiKeyState(this, events);
+
+    // a throwing constructor gets no destructor: undo the handlers and the
+    // event buffer installed so far, which pointed at a dead object
+    auto fail = [this]() {
+        events_->remove_handler(EventType::SYSTEM, events_->getSystemTarget());
+        events_->remove_handler(EventType::EI_SCREEN_CONNECTED_TO_EIS, get_event_target());
+        events_->set_buffer(nullptr);
+        cleanup_ei();
+        delete key_state_;
+        key_state_ = nullptr;
+    };
     // install event handlers
     events_->add_handler(EventType::SYSTEM, events_->getSystemTarget(),
                          [this](const auto& e){ handle_system_event(e); });
@@ -63,6 +75,7 @@ EiScreen::EiScreen(bool is_primary, IEventQueue* events, bool use_portal) :
 #if HAVE_LIBPORTAL_INPUTCAPTURE
             portal_input_capture_ = new PortalInputCapture(this, events_);
 #else
+            fail();
             throw std::invalid_argument("Missing libportal InputCapture portal support");
 #endif
         } else {
@@ -74,6 +87,7 @@ EiScreen::EiScreen(bool is_primary, IEventQueue* events, bool use_portal) :
         auto rc = ei_setup_backend_socket(ei_, nullptr);
         if (rc != 0) {
             LOG_DEBUG("ei init error: %s", strerror(-rc));
+            fail();
             throw std::runtime_error("Failed to init ei context");
         }
     }
@@ -352,7 +366,9 @@ void EiScreen::enter()
     else {
         LOG_DEBUG("Releasing input capture at (cursor_x_,cursor_y_) = (%i,%i)",
              cursor_x_, cursor_y_);
-        portal_input_capture_->release(cursor_x_, cursor_y_);
+        if (portal_input_capture_ != nullptr) {
+            portal_input_capture_->release(cursor_x_, cursor_y_);
+        }
     }
 #endif
 }
@@ -710,7 +726,8 @@ void EiScreen::on_motion_event(ei_event* event)
                    create_event_data<MotionInfo>(MotionInfo{cursor_x_, cursor_y_}));
 
 #if HAVE_LIBPORTAL_INPUTCAPTURE
-         if (portal_input_capture_->is_active()) {
+         // (null for a primary screen without the portal)
+         if (portal_input_capture_ != nullptr && portal_input_capture_->is_active()) {
              portal_input_capture_->release();
          }
 #endif
