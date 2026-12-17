@@ -26,8 +26,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 #include <atomic>
+#include <mutex>
 #include <string>
-#include <list>
 
 namespace qvkvm {
 
@@ -57,7 +57,7 @@ private:
     void closeProcessHandles();
     void shutdownExistingProcesses();
     HANDLE duplicateProcessToken(HANDLE process, LPSECURITY_ATTRIBUTES security);
-    HANDLE getUserToken(LPSECURITY_ATTRIBUTES security);
+    HANDLE getUserToken(LPSECURITY_ATTRIBUTES security, bool elevate);
     void startProcess();
     BOOL doStartProcessAsUser(std::string& command, HANDLE userToken, LPSECURITY_ATTRIBUTES sa);
     BOOL doStartProcessAsSelf(std::string& command);
@@ -65,9 +65,11 @@ private:
 private:
     Thread* m_thread;
     bool m_autoDetectCommand;
+    // set by the service's main thread (setCommand()), read by main_loop()
+    mutable std::mutex m_commandMutex;
     std::string m_command;
     std::atomic<bool> m_monitoring;
-    bool m_commandChanged;
+    std::atomic<bool> m_commandChanged;
     HANDLE m_stdOutWrite;
     HANDLE m_stdOutRead;
     Thread* m_outputThread = nullptr;
@@ -75,10 +77,10 @@ private:
     std::atomic<HANDLE> output_thread_handle_{nullptr};
     IpcServer& m_ipcServer;
     IpcLogOutputter& m_ipcLogOutputter;
-    bool m_elevateProcess;
+    bool m_elevateProcess;   // guarded by m_commandMutex
     MSWindowsSession m_session;
     PROCESS_INFORMATION m_processInfo;
-    int m_processFailures;
+    std::atomic<int> m_processFailures;
     bool m_processRunning;
     FileLogOutputter* m_fileLogOutputter;
     bool m_autoElevated;

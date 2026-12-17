@@ -48,6 +48,55 @@ enum {
 
 typedef VOID (WINAPI *SendSas)(BOOL asUser);
 
+namespace {
+
+// startup info that makes the child inherit only the given handle (the
+// write end of the output pipe): with every inheritable handle of the
+// service it also got, for example, its log file
+class InheritOnly {
+public:
+    InheritOnly(const STARTUPINFO& si, HANDLE handle) : handle_(handle)
+    {
+        ZeroMemory(&six_, sizeof(six_));
+        six_.StartupInfo = si;
+        SIZE_T size = 0;
+        InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+        buffer_.resize(size);
+        auto attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(buffer_.data());
+        initialized_ = size != 0 &&
+            InitializeProcThreadAttributeList(attributes, 1, 0, &size);
+        if (initialized_ &&
+            UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                      &handle_, sizeof(handle_), nullptr, nullptr)) {
+            six_.lpAttributeList = attributes;
+            six_.StartupInfo.cb = sizeof(six_);
+        }
+    }
+    ~InheritOnly()
+    {
+        if (initialized_) {
+            DeleteProcThreadAttributeList(
+                reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(buffer_.data()));
+        }
+    }
+    InheritOnly(const InheritOnly&) = delete;
+    InheritOnly& operator=(const InheritOnly&) = delete;
+
+    LPSTARTUPINFO startupInfo() { return reinterpret_cast<LPSTARTUPINFO>(&six_); }
+    DWORD creationFlags() const
+    {
+        return six_.lpAttributeList != nullptr ? EXTENDED_STARTUPINFO_PRESENT : 0;
+    }
+
+private:
+    HANDLE handle_;
+    STARTUPINFOEX six_;
+    std::vector<char> buffer_;
+    bool initialized_ = false;
+};
+
+} // namespace
+
 MSWindowsWatchdog::MSWindowsWatchdog(
     bool daemonized,
     bool autoDetectCommand,
@@ -156,15 +205,15 @@ MSWindowsWatchdog::duplicateProcessToken(HANDLE process, LPSECURITY_ATTRIBUTES s
 }
 
 HANDLE
-MSWindowsWatchdog::getUserToken(LPSECURITY_ATTRIBUTES security)
+MSWindowsWatchdog::getUserToken(LPSECURITY_ATTRIBUTES security, bool elevate)
 {
     // always elevate if we are at the vista/7 login screen. we could also
     // elevate for the uac dialog (consent.exe) but this would be pointless,
     // since Quantum vKVM would re-launch as non-elevated after the desk switch,
     // and so would be unusable with the new elevated process taking focus.
-    if (m_elevateProcess || m_autoElevated) {
+    if (elevate || m_autoElevated) {
         LOG_DEBUG("getting elevated token, %s",
-            (m_elevateProcess ? "elevation required" : "at login screen"));
+            (elevate ? "elevation required" : "at login screen"));
 
         HANDLE process;
         if (!m_session.isProcessInSession("winlogon.exe", &process)) {
@@ -224,8 +273,9 @@ void MSWindowsWatchdog::main_loop()
 
             if (m_processFailures != 0) {
                 // increasing backoff period, maximum of 10 seconds.
-                int timeout = (m_processFailures * 2) < 10 ? (m_processFailures * 2) : 10;
-                LOG_INFO("backing off, wait=%ds, failures=%d", timeout, m_processFailures);
+                int failures = m_processFailures.load();
+                int timeout = (failures * 2) < 10 ? (failures * 2) : 10;
+                LOG_INFO("backing off, wait=%ds, failures=%d", timeout, failures);
                 // in steps: stopping the service waited out the whole wait
                 for (int i = 0; i < timeout * 10 && m_monitoring; ++i) {
                     qvkvm::this_thread_sleep(0.1);
@@ -310,11 +360,18 @@ MSWindowsWatchdog::setFileLogOutputter(FileLogOutputter* outputter)
 void
 MSWindowsWatchdog::startProcess()
 {
-    if (m_command.empty()) {
+    // a copy: setCommand() changes it from the service's main thread
+    std::string command;
+    bool elevate;
+    {
+        std::lock_guard<std::mutex> lock(m_commandMutex);
+        command = m_command;
+        elevate = m_elevateProcess;
+        m_commandChanged = false;
+    }
+    if (command.empty()) {
         throw XMSWindowsWatchdogError("cannot start process, command is empty");
     }
-
-    m_commandChanged = false;
 
     if (m_processRunning) {
         LOG_DEBUG("closing existing process to make way for new one");
@@ -328,7 +385,7 @@ MSWindowsWatchdog::startProcess()
 
     BOOL createRet;
     if (!m_daemonized) {
-        createRet = doStartProcessAsSelf(m_command);
+        createRet = doStartProcessAsSelf(command);
     } else {
         // only "elevate as needed" (which adds --stop-on-desk-switch) may
         // elevate on its own, at the login or lock screen; with "never" the
@@ -337,11 +394,11 @@ MSWindowsWatchdog::startProcess()
         // can see that LogonUI.exe, which shows those screens, is running.
         // the process is restarted when the desktop switches, so this is
         // decided again after unlocking.
-        m_autoElevated = m_command.find("--stop-on-desk-switch") != std::string::npos &&
+        m_autoElevated = command.find("--stop-on-desk-switch") != std::string::npos &&
                          m_session.isProcessInSession("LogonUI.exe", nullptr);
 
         SECURITY_ATTRIBUTES sa{ 0 };
-        HANDLE userToken = getUserToken(&sa);
+        HANDLE userToken = getUserToken(&sa, elevate);
         m_autoElevated = false;
 
         // patch by Jack Zhou and Henry Tung
@@ -350,15 +407,15 @@ MSWindowsWatchdog::startProcess()
         DWORD uiAccess = 1;
         SetTokenInformation(userToken, TokenUIAccess, &uiAccess, sizeof(DWORD));
 
-        createRet = doStartProcessAsUser(m_command, userToken, &sa);
+        createRet = doStartProcessAsUser(command, userToken, &sa);
     }
 
     if (!createRet) {
+        // the error of the launch: it was read after another call (on the
+        // handle of a process that never started), which replaced it
+        DWORD error = GetLastError();
         LOG_ERR("could not launch");
-        DWORD exitCode = 0;
-        GetExitCodeProcess(m_processInfo.hProcess, &exitCode);
-        LOG_ERR("exit code: %d", exitCode);
-        throw std::runtime_error(error_code_to_string_windows(GetLastError()));
+        throw std::runtime_error(error_code_to_string_windows(error));
     }
     else {
         // wait for program to fail.
@@ -372,8 +429,8 @@ MSWindowsWatchdog::startProcess()
 
         LOG_DEBUG("started process, session=%i, elevated: %s, command=%s",
             m_session.getActiveSessionId(),
-            m_elevateProcess ? "yes" : "no",
-            m_command.c_str());
+            elevate ? "yes" : "no",
+            command.c_str());
     }
 }
 
@@ -392,8 +449,14 @@ BOOL MSWindowsWatchdog::doStartProcessAsSelf(std::string& command)
     si.hStdOutput = m_stdOutWrite;
     si.dwFlags |= STARTF_USESTDHANDLES;
 
+    // the output pipe was given as the standard handles without letting the
+    // child inherit it, so its output was lost
+    InheritOnly inherit(si, m_stdOutWrite);
+
     LOG_INFO("starting new process as self");
-    return CreateProcess(nullptr, LPSTR(command.c_str()), nullptr, nullptr, FALSE, creationFlags, nullptr, nullptr, &si, &m_processInfo);
+    return CreateProcess(nullptr, LPSTR(command.c_str()), nullptr, nullptr, TRUE,
+                         creationFlags | inherit.creationFlags(), nullptr, nullptr,
+                         inherit.startupInfo(), &m_processInfo);
 }
 
 BOOL MSWindowsWatchdog::doStartProcessAsUser(std::string& command, HANDLE userToken,
@@ -424,37 +487,18 @@ BOOL MSWindowsWatchdog::doStartProcessAsUser(std::string& command, HANDLE userTo
         CREATE_NO_WINDOW |
         CREATE_UNICODE_ENVIRONMENT;
 
-    // the child inherits only the write end of the output pipe: with every
-    // inheritable handle of the service it also got, for example, its log
-    // file, which the user could then write to
-    STARTUPINFOEX six;
-    ZeroMemory(&six, sizeof(six));
-    six.StartupInfo = si;
-    SIZE_T attributeSize = 0;
-    InitializeProcThreadAttributeList(nullptr, 1, 0, &attributeSize);
-    std::vector<char> attributeBuffer(attributeSize);
-    auto attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attributeBuffer.data());
-    HANDLE inherited[] = { m_stdOutWrite };
-    bool haveAttributes = attributeSize != 0 &&
-        InitializeProcThreadAttributeList(attributes, 1, 0, &attributeSize);
-    if (haveAttributes) {
-        if (UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-                                      inherited, sizeof(inherited), nullptr, nullptr)) {
-            six.lpAttributeList = attributes;
-            six.StartupInfo.cb = sizeof(six);
-            creationFlags |= EXTENDED_STARTUPINFO_PRESENT;
-        }
-    }
+    // the child inherits only the write end of the output pipe, not every
+    // inheritable handle of the service (its log file, which the user
+    // could then write to)
+    InheritOnly inherit(si, m_stdOutWrite);
 
     // re-launch in current active user session
     LOG_INFO("starting new process as privileged user");
     BOOL createRet = CreateProcessAsUser(userToken, nullptr, LPSTR(command.c_str()),
-                                         sa, nullptr, TRUE, creationFlags,
+                                         sa, nullptr, TRUE,
+                                         creationFlags | inherit.creationFlags(),
                                          environment, nullptr,
-                                         reinterpret_cast<LPSTARTUPINFO>(&six), &m_processInfo);
-    if (haveAttributes) {
-        DeleteProcThreadAttributeList(attributes);
-    }
+                                         inherit.startupInfo(), &m_processInfo);
 
     DestroyEnvironmentBlock(environment);
     CloseHandle(userToken);
@@ -466,6 +510,7 @@ void
 MSWindowsWatchdog::setCommand(const std::string& command, bool elevate)
 {
     LOG_INFO("service command updated");
+    std::lock_guard<std::mutex> lock(m_commandMutex);
     m_command = command;
     m_elevateProcess = elevate;
     m_commandChanged = true;
@@ -476,6 +521,7 @@ std::string
 MSWindowsWatchdog::getCommand() const
 {
     if (!m_autoDetectCommand) {
+        std::lock_guard<std::mutex> lock(m_commandMutex);
         return m_command;
     }
 
@@ -620,8 +666,8 @@ MSWindowsWatchdog::shutdownExistingProcesses()
             if (err != ERROR_NO_MORE_FILES) {
 
                 // only worry about error if it's not the end of the snapshot
-                LOG_ERR("could not get subsiquent process entry");
-                throw std::runtime_error(error_code_to_string_windows(GetLastError()));
+                LOG_ERR("could not get subsequent process entry");
+                throw std::runtime_error(error_code_to_string_windows(err));
             }
         }
     }
