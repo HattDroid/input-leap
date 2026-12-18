@@ -8,7 +8,85 @@ It works like a software KVM switch. Move the mouse off the edge of one screen, 
 and it continues on the next computer, with the keyboard and clipboard
 following it.
 
-## Relationship to InputLeap
+## Versions
+
+Quantum vKVM releases start at **4.0.0**. Versions 3.0.3 and earlier are
+InputLeap (and Barrier before it); see
+[doc/release_notes/index.md](doc/release_notes/index.md).
+
+Downloads are on the [releases page](https://github.com/HattDroid/quantum-vkvm/releases):
+a Windows installer and a portable Windows zip, packages for Ubuntu, Debian, Fedora and openSUSE,
+and an untested macOS disk image.
+
+## Platforms
+
+| Platform | Status |
+| --- | --- |
+| Windows 10 / 11 (64-bit) | Tested and improved from InputLeap |
+| Linux, X11 | Tested and improved from InputLeap |
+| Linux, Wayland (via `libei` / portal) | Supported; clipboard sharing not available |
+| macOS | Fixed and improved like the others, builds on every change; untested on a real Mac |
+
+<details>
+<summary><b>Help wanted: macOS and Wayland</b></summary>
+
+Quantum vKVM is tested on Windows and on Linux with X11 only. **Contributors and
+maintainers are needed for macOS and for Wayland**: people who can build,
+test and fix it there. On macOS the code got the same fixes as the other
+systems (clipboard images and Unicode text, hotkeys, modifiers, leaks) and it
+builds, but it is currently not tested on the Mac platform yet. On Wayland, input sharing works
+but clipboard sharing still has to be written (through the desktop's clipboard
+portal or the data-control protocol).
+If you can help, please open an issue or a pull request.
+
+</details>
+
+## Usage
+
+1. Install and run Quantum vKVM on every computer that will share the keyboard
+   and mouse.
+2. On the computer with the keyboard and mouse, choose **Server**.
+3. Click **Configure server** and drag a screen onto the grid for each client.
+   Each screen name must exactly match (case-sensitive) the name shown in that
+   client's window.
+4. On each client, choose **Client**, enter the server's IP address (or use
+   auto configuration), and click **Start**.
+
+The status line on each machine shows when it's running and connected.
+
+- Scroll Lock on the server keeps the mouse on the current screen.
+- To start with a saved configuration from the command line, use
+  `qvkvms --config <path>`.
+- To start the server or client from the command line with the GUI's
+  settings, use `qvkvms --settings` or `qvkvmc --settings`. Options given as
+  well override the settings.
+- Example configurations are in [`doc/`](doc/).
+
+<details>
+<summary><b>Portable Windows version</b></summary>
+
+`Quantum_vKVM-X.Y.Z-windows-x64_portable.zip` runs without installing: unzip it
+into any folder you can write to (a USB stick, your documents, not
+`Program Files`) and start `qvkvm.exe`.
+
+The `portable` file next to `qvkvm.exe` is what makes it portable. All its
+files stay in that folder: `QuantumvKVM.conf`, the server layout
+(`server.conf`), the certificate and trusted computers (`SSL\`) and the log.
+Nothing is written to `%LOCALAPPDATA%`, `%ProgramData%` or the registry. Delete
+the `portable` file to use the normal folders instead, like the installed
+version.
+
+Compared with the installer:
+- There is no Windows service: the server or client runs as you, started by
+  the window. So it can't control the sign-in and lock screens, or windows of
+  programs running as administrator, and the Elevate setting isn't shown.
+- No firewall rule is added: when you start a server, Windows may ask to
+  allow `qvkvms.exe`, which needs an administrator.
+
+</details>
+
+<details>
+<summary><b>Relationship to InputLeap</b></summary>
 
 - Same network protocol and configuration file format, so it still talks to
   InputLeap peers.
@@ -19,7 +97,10 @@ following it.
   from the menu. See [doc/importing-old-settings.md](doc/importing-old-settings.md).
 - The Windows installer replaces the InputLeap service.
 
-### Why not Deskflow?
+</details>
+
+<details>
+<summary><b>Why not Deskflow?</b></summary>
 
 [Deskflow](https://github.com/deskflow/deskflow) is the other active descendant
 of Synergy, and a good choice if you run recent systems. It follows new
@@ -38,9 +119,12 @@ hand-built dependencies, so it runs on the machines people already have.
 Packages for Ubuntu 22.04 and 24.04 and Debian 12 are published with every
 release.
 
-## What's fixed compared to InputLeap
+</details>
 
-Over 240 changes so far. The ones you are most likely to notice:
+<details>
+<summary><b>What's fixed compared to InputLeap</b></summary>
+
+Over 390 changes so far. The ones you are most likely to notice:
 
 **Clipboard**
 - Copy and paste no longer breaks or hangs when another program holds the clipboard on
@@ -94,78 +178,10 @@ Over 240 changes so far. The ones you are most likely to notice:
   cancelling dialogs, and Stop while connecting.
 
 The full list is in the [commit history](https://github.com/HattDroid/quantum-vkvm/commits/master).
+
+</details>
+
 Every change since InputLeap, grouped with its commit ids: [doc/changes-from-inputleap.md](doc/changes-from-inputleap.md).
-
-## Versions
-
-Quantum vKVM releases start at **4.0.0**. Versions 3.0.3 and earlier are
-InputLeap (and Barrier before it); see
-[doc/release_notes/index.md](doc/release_notes/index.md).
-
-Downloads are on the [releases page](https://github.com/HattDroid/quantum-vkvm/releases):
-a Windows installer and a portable Windows zip, packages for Ubuntu, Debian, Fedora and openSUSE,
-and an untested macOS disk image.
-
-## Platforms
-
-| Platform | Status |
-| --- | --- |
-| Windows 10 / 11 (64-bit) | Tested and improved from InputLeap |
-| Linux, X11 | Tested and improved from InputLeap |
-| Linux, Wayland (via `libei` / portal) | Supported; clipboard sharing not available |
-| macOS | Fixed and improved like the others, builds on every change; untested on a real Mac |
-
-### Help wanted: macOS and Wayland
-
-Quantum vKVM is tested on Windows and on Linux with X11 only. **Contributors and
-maintainers are needed for macOS and for Wayland**: people who can build,
-test and fix it there. On macOS the code got the same fixes as the other
-systems (clipboard images and Unicode text, hotkeys, modifiers, leaks) and it
-builds, but it is currently not tested on the Mac platform yet. On Wayland, input sharing works
-but clipboard sharing still has to be written (through the desktop's clipboard
-portal or the data-control protocol).
-If you can help, please open an issue or a pull request.
-
-## Usage
-
-1. Install and run Quantum vKVM on every computer that will share the keyboard
-   and mouse.
-2. On the computer with the keyboard and mouse, choose **Server**.
-3. Click **Configure server** and drag a screen onto the grid for each client.
-   Each screen name must exactly match (case-sensitive) the name shown in that
-   client's window.
-4. On each client, choose **Client**, enter the server's IP address (or use
-   auto configuration), and click **Start**.
-
-The status line on each machine shows when it's running and connected.
-
-- Scroll Lock on the server keeps the mouse on the current screen.
-- To start with a saved configuration from the command line, use
-  `qvkvms --config <path>`.
-- To start the server or client from the command line with the GUI's
-  settings, use `qvkvms --settings` or `qvkvmc --settings`. Options given as
-  well override the settings.
-- Example configurations are in [`doc/`](doc/).
-
-### Portable Windows version
-
-`Quantum_vKVM-X.Y.Z-windows-x64_portable.zip` runs without installing: unzip it
-into any folder you can write to (a USB stick, your documents, not
-`Program Files`) and start `qvkvm.exe`.
-
-The `portable` file next to `qvkvm.exe` is what makes it portable. All its
-files stay in that folder: `QuantumvKVM.conf`, the server layout
-(`server.conf`), the certificate and trusted computers (`SSL\`) and the log.
-Nothing is written to `%LOCALAPPDATA%`, `%ProgramData%` or the registry. Delete
-the `portable` file to use the normal folders instead, like the installed
-version.
-
-Compared with the installer:
-- There is no Windows service: the server or client runs as you, started by
-  the window. So it can't control the sign-in and lock screens, or windows of
-  programs running as administrator, and the Elevate setting isn't shown.
-- No firewall rule is added: when you start a server, Windows may ask to
-  allow `qvkvms.exe`, which needs an administrator.
 
 ## Building
 
