@@ -8,7 +8,7 @@ It works like a software KVM switch. Move the mouse off the edge of one screen, 
 and it continues on the next computer, with the keyboard and clipboard
 following it.
 
-## Usage
+## Installation and Usage
 
 Download Quantum vKVM from the [releases page](https://github.com/HattDroid/quantum-vkvm/releases).
 
@@ -118,7 +118,8 @@ run.
 In practice, Deskflow can't be built from the packages of older but
 still-supported releases in wide use: it requires Qt 6.7, CMake 3.24 and
 C++20, while Ubuntu 22.04 ships Qt 6.2 and CMake 3.22, and Ubuntu 24.04 and
-Debian 12 ship Qt 6.4.
+Debian 12 ship Qt 6.4. This is particularly affecting all Linux Mint users
+for years now.
 
 Quantum vKVM goes the other way: it builds with the compilers and libraries
 that long-term-support systems already ship, with no extra repositories or
