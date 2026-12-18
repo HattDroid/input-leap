@@ -1,8 +1,6 @@
 Release notes
 =============
 
-[comment]: <> (towncrier release notes start)
-
 Quantum vKVM `4.0.0`
 ====================
 
