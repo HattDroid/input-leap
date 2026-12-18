@@ -336,7 +336,10 @@ jobs:
           - name: opensuse-tumbleweed
             image: "registry.opensuse.org/opensuse/tumbleweed:latest"
             install: zypper -n install
-            refresh: zypper -n refresh -f
+            # retries go to openSUSE's own server: download.opensuse.org
+            # sends each file to a nearby mirror, and a mirror still
+            # syncing can lack files its package list names, for hours
+            refresh: sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo && zypper -n refresh -f
             tools: git rpm-build ninja
     steps:
       - name: Install the build tools
