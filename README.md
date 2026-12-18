@@ -107,29 +107,6 @@ and an untested macOS disk image.
 </details>
 
 <details>
-<summary><b>Why not Deskflow?</b></summary>
-
-[Deskflow](https://github.com/deskflow/deskflow) is the other active descendant
-of Synergy, and a good choice if you run recent systems. It follows new
-releases of Qt and other libraries closely, so it often needs a newer
-distribution, or a newer toolchain than the distribution ships, to build and
-run.
-
-In practice, Deskflow can't be built from the packages of older but
-still-supported releases in wide use: it requires Qt 6.7, CMake 3.24 and
-C++20, while Ubuntu 22.04 ships Qt 6.2 and CMake 3.22, and Ubuntu 24.04 and
-Debian 12 ship Qt 6.4. This is particularly affecting all Linux Mint users
-for years now.
-
-Quantum vKVM goes the other way: it builds with the compilers and libraries
-that long-term-support systems already ship, with no extra repositories or
-hand-built dependencies, so it runs on the machines people already have.
-Packages for Ubuntu 22.04 and 24.04 and Debian 12 are published with every
-release.
-
-</details>
-
-<details>
 <summary><b>What's fixed compared to InputLeap</b></summary>
 
 Over 390 changes so far. The ones you are most likely to notice:
@@ -186,6 +163,29 @@ Over 390 changes so far. The ones you are most likely to notice:
   cancelling dialogs, and Stop while connecting.
 
 The full list is in the [commit history](https://github.com/HattDroid/quantum-vkvm/commits/master).
+
+</details>
+
+<details>
+<summary><b>Why not Deskflow?</b></summary>
+
+[Deskflow](https://github.com/deskflow/deskflow) is the other active descendant
+of Synergy, and a good choice if you run recent systems. It follows new
+releases of Qt and other libraries closely, so it often needs a newer
+distribution, or a newer toolchain than the distribution ships, to build and
+run.
+
+In practice, Deskflow can't be built from the packages of older but
+still-supported releases in wide use: it requires Qt 6.7, CMake 3.24 and
+C++20, while Ubuntu 22.04 ships Qt 6.2 and CMake 3.22, and Ubuntu 24.04 and
+Debian 12 ship Qt 6.4. This is particularly affecting all Linux Mint users
+for years now.
+
+Quantum vKVM goes the other way: it builds with the compilers and libraries
+that long-term-support systems already ship, with no extra repositories or
+hand-built dependencies, so it runs on the machines people already have.
+Packages for Ubuntu 22.04 and 24.04 and Debian 12 are published with every
+release.
 
 </details>
 
