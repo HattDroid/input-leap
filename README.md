@@ -18,29 +18,6 @@ Downloads are on the [releases page](https://github.com/HattDroid/quantum-vkvm/r
 a Windows installer and a portable Windows zip, packages for Ubuntu, Debian, Fedora and openSUSE,
 and an untested macOS disk image.
 
-<details>
-<summary><b>Portable Windows version</b></summary>
-
-`Quantum_vKVM-X.Y.Z-windows-x64_portable.zip` runs without installing: unzip it
-into any folder you can write to (a USB stick, your documents, not
-`Program Files`) and start `qvkvm.exe`.
-
-The `portable` file next to `qvkvm.exe` is what makes it portable. All its
-files stay in that folder: `QuantumvKVM.conf`, the server layout
-(`server.conf`), the certificate and trusted computers (`SSL\`) and the log.
-Nothing is written to `%LOCALAPPDATA%`, `%ProgramData%` or the registry. Delete
-the `portable` file to use the normal folders instead, like the installed
-version.
-
-Compared with the installer:
-- There is no Windows service: the server or client runs as you, started by
-  the window. So it can't control the sign-in and lock screens, or windows of
-  programs running as administrator, and the Elevate setting isn't shown.
-- No firewall rule is added: when you start a server, Windows may ask to
-  allow `qvkvms.exe`, which needs an administrator.
-
-</details>
-
 ## Platforms
 
 | Platform | Status |
@@ -84,6 +61,29 @@ The status line on each machine shows when it's running and connected.
   settings, use `qvkvms --settings` or `qvkvmc --settings`. Options given as
   well override the settings.
 - Example configurations are in [`doc/`](doc/).
+
+<details>
+<summary><b>Portable Windows version</b></summary>
+
+`Quantum_vKVM-X.Y.Z-windows-x64_portable.zip` runs without installing: unzip it
+into any folder you can write to (a USB stick, your documents, not
+`Program Files`) and start `qvkvm.exe`.
+
+The `portable` file next to `qvkvm.exe` is what makes it portable. All its
+files stay in that folder: `QuantumvKVM.conf`, the server layout
+(`server.conf`), the certificate and trusted computers (`SSL\`) and the log.
+Nothing is written to `%LOCALAPPDATA%`, `%ProgramData%` or the registry. Delete
+the `portable` file to use the normal folders instead, like the installed
+version.
+
+Compared with the installer:
+- There is no Windows service: the server or client runs as you, started by
+  the window. So it can't control the sign-in and lock screens, or windows of
+  programs running as administrator, and the Elevate setting isn't shown.
+- No firewall rule is added: when you start a server, Windows may ask to
+  allow `qvkvms.exe`, which needs an administrator.
+
+</details>
 
 ## About Quantum vKVM
 
