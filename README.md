@@ -8,39 +8,6 @@ It works like a software KVM switch. Move the mouse off the edge of one screen, 
 and it continues on the next computer, with the keyboard and clipboard
 following it.
 
-## Versions
-
-Quantum vKVM releases start at **4.0.0**. Versions 3.0.3 and earlier are
-InputLeap (and Barrier before it); see
-[doc/release_notes/index.md](doc/release_notes/index.md).
-
-Downloads are on the [releases page](https://github.com/HattDroid/quantum-vkvm/releases):
-a Windows installer and a portable Windows zip, packages for Ubuntu, Debian, Fedora and openSUSE,
-and an untested macOS disk image.
-
-## Platforms
-
-| Platform | Status |
-| --- | --- |
-| Windows 10 / 11 (64-bit) | Tested and improved from InputLeap |
-| Linux, X11 | Tested and improved from InputLeap |
-| Linux, Wayland (via `libei` / portal) | Supported; clipboard sharing not available |
-| macOS | Fixed and improved like the others, builds on every change; untested on a real Mac |
-
-<details>
-<summary><b>Help wanted: macOS and Wayland</b></summary>
-
-Quantum vKVM is tested on Windows and on Linux with X11 only. **Contributors and
-maintainers are needed for macOS and for Wayland**: people who can build,
-test and fix it there. On macOS the code got the same fixes as the other
-systems (clipboard images and Unicode text, hotkeys, modifiers, leaks) and it
-builds, but it is currently not tested on the Mac platform yet. On Wayland, input sharing works
-but clipboard sharing still has to be written (through the desktop's clipboard
-portal or the data-control protocol).
-If you can help, please open an issue or a pull request.
-
-</details>
-
 ## Usage
 
 1. Install and run Quantum vKVM on every computer that will share the keyboard
@@ -82,6 +49,39 @@ Compared with the installer:
   programs running as administrator, and the Elevate setting isn't shown.
 - No firewall rule is added: when you start a server, Windows may ask to
   allow `qvkvms.exe`, which needs an administrator.
+
+</details>
+
+## Versions
+
+Quantum vKVM releases start at **4.0.0**. Versions 3.0.3 and earlier are
+InputLeap (and Barrier before it); see
+[doc/release_notes/index.md](doc/release_notes/index.md).
+
+Downloads are on the [releases page](https://github.com/HattDroid/quantum-vkvm/releases):
+a Windows installer and a portable Windows zip, packages for Ubuntu, Debian, Fedora and openSUSE,
+and an untested macOS disk image.
+
+## Platforms
+
+| Platform | Status |
+| --- | --- |
+| Windows 10 / 11 (64-bit) | Tested and improved from InputLeap |
+| Linux, X11 | Tested and improved from InputLeap |
+| Linux, Wayland (via `libei` / portal) | Supported; clipboard sharing not available |
+| macOS | Fixed and improved like the others, builds on every change; untested on a real Mac |
+
+<details>
+<summary><b>Help wanted: macOS and Wayland</b></summary>
+
+Quantum vKVM is tested on Windows and on Linux with X11 only. **Contributors and
+maintainers are needed for macOS and for Wayland**: people who can build,
+test and fix it there. On macOS the code got the same fixes as the other
+systems (clipboard images and Unicode text, hotkeys, modifiers, leaks) and it
+builds, but it is currently not tested on the Mac platform yet. On Wayland, input sharing works
+but clipboard sharing still has to be written (through the desktop's clipboard
+portal or the data-control protocol).
+If you can help, please open an issue or a pull request.
 
 </details>
 
