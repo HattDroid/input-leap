@@ -27,6 +27,11 @@ releases of Qt and other libraries closely, so it often needs a newer
 distribution, or a newer toolchain than the distribution ships, to build and
 run.
 
+In practice, Deskflow can't be built from the packages of older but
+still-supported releases in wide use: it requires Qt 6.7, CMake 3.24 and
+C++20, while Ubuntu 22.04 ships Qt 6.2 and CMake 3.22, and Ubuntu 24.04 and
+Debian 12 ship Qt 6.4.
+
 Quantum vKVM goes the other way: it builds with the compilers and libraries
 that long-term-support systems already ship, with no extra repositories or
 hand-built dependencies, so it runs on the machines people already have.
