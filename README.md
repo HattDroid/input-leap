@@ -169,22 +169,10 @@ Compared with the installer:
 
 ## Building
 
-You need CMake 3.21 or newer, a C++17 compiler, Qt 6 (or Qt 5), and OpenSSL.
-On Linux you also need the X11 development libraries (Xtst, Xinerama, Xrandr,
-ICE, SM) and Avahi's `dns_sd` compatibility library. For Wayland you also need
-`libei` and `libportal`.
+See [doc/building.md](doc/building.md) for what you need and the commands, on
+Linux, Windows, macOS and FreeBSD.
 
-```sh
-git submodule update --init --recursive
-cmake -B build -DCMAKE_BUILD_TYPE=Release   # add -DQVKVM_BUILD_LIBEI=ON for Wayland
-cmake --build build --parallel
-```
-
-`scripts/clean_build.sh` (Linux) and `scripts/clean_build.ps1` (Windows) do
-the same from a fresh build directory. The GitHub Actions workflows build
-Windows installers and Linux packages, and run the tests.
-
-The [`scripts`](scripts/README.md) folder also has an uninstaller for source
+The [`scripts`](scripts/README.md) folder has build scripts, an uninstaller for source
 installs on Linux, and scripts that remove what InputLeap and Barrier left
 behind once you've imported their settings.
 
