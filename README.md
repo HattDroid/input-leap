@@ -10,6 +10,8 @@ following it.
 
 ## Usage
 
+Download Quantum vKVM from the [releases page](https://github.com/HattDroid/quantum-vkvm/releases).
+
 1. Install and run Quantum vKVM on every computer that will share the keyboard
    and mouse.
 2. On the computer with the keyboard and mouse, choose **Server**.
@@ -52,16 +54,6 @@ Compared with the installer:
 
 </details>
 
-## Versions
-
-Quantum vKVM releases start at **4.0.0**. Versions 3.0.3 and earlier are
-InputLeap (and Barrier before it); see
-[doc/release_notes/index.md](doc/release_notes/index.md).
-
-Downloads are on the [releases page](https://github.com/HattDroid/quantum-vkvm/releases):
-a Windows installer and a portable Windows zip, packages for Ubuntu, Debian, Fedora and openSUSE,
-and an untested macOS disk image.
-
 ## Platforms
 
 | Platform | Status |
@@ -86,6 +78,19 @@ If you can help, please open an issue or a pull request.
 </details>
 
 ## About Quantum vKVM
+
+<details>
+<summary><b>Versions</b></summary>
+
+Quantum vKVM releases start at **4.0.0**. Versions 3.0.3 and earlier are
+InputLeap (and Barrier before it); see
+[doc/release_notes/index.md](doc/release_notes/index.md).
+
+Downloads are on the [releases page](https://github.com/HattDroid/quantum-vkvm/releases):
+a Windows installer and a portable Windows zip, packages for Ubuntu, Debian, Fedora and openSUSE,
+and an untested macOS disk image.
+
+</details>
 
 <details>
 <summary><b>Relationship to InputLeap</b></summary>
